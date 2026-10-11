@@ -1,6 +1,7 @@
 import {
   bigint,
   boolean,
+  check,
   index,
   integer,
   pgTable,
@@ -9,6 +10,7 @@ import {
   timestamp,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 
 export const services = pgTable(
   'services',
@@ -75,6 +77,7 @@ export const auditRecords = pgTable('audit_records', {
 
 export const dockerContainers = pgTable('docker_containers', {
   containerId: text('container_id').primaryKey(),
+  resourceKey: text('resource_key').notNull(),
   name: text('name').notNull(),
   image: text('image').notNull(),
   state: text('state').notNull(),
@@ -102,4 +105,80 @@ export const hostMetrics = pgTable(
     observedAt: timestamp('observed_at', { withTimezone: true }).notNull(),
   },
   (table) => [index('host_metrics_observed_idx').on(table.observedAt)],
+);
+
+export const logicalServices = pgTable(
+  'logical_services',
+  {
+    id: serial('id').primaryKey(),
+    slug: text('slug').notNull(),
+    name: text('name').notNull(),
+    description: text('description').notNull().default(''),
+    category: text('category'),
+    tags: text('tags')
+      .array()
+      .notNull()
+      .default(sql`ARRAY[]::text[]`),
+    environment: text('environment'),
+    endpoint: text('endpoint'),
+    enabled: boolean('enabled').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('logical_services_slug_unique').on(table.slug),
+    index('logical_services_name_idx').on(table.name),
+  ],
+);
+
+export const serviceResourceMappings = pgTable(
+  'service_resource_mappings',
+  {
+    id: serial('id').primaryKey(),
+    logicalServiceId: integer('logical_service_id')
+      .notNull()
+      .references(() => logicalServices.id, { onDelete: 'cascade' }),
+    resourceType: text('resource_type').notNull().default('docker_container'),
+    resourceKey: text('resource_key').notNull(),
+    description: text('description').notNull().default(''),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('service_resource_mapping_unique').on(
+      table.logicalServiceId,
+      table.resourceType,
+      table.resourceKey,
+    ),
+    index('service_resource_mappings_service_idx').on(table.logicalServiceId),
+    index('service_resource_mappings_key_idx').on(table.resourceKey),
+  ],
+);
+
+export const serviceDependencies = pgTable(
+  'service_dependencies',
+  {
+    id: serial('id').primaryKey(),
+    sourceServiceId: integer('source_service_id')
+      .notNull()
+      .references(() => logicalServices.id, { onDelete: 'cascade' }),
+    targetServiceId: integer('target_service_id')
+      .notNull()
+      .references(() => logicalServices.id, { onDelete: 'cascade' }),
+    type: text('type').notNull().default('depends_on'),
+    description: text('description').notNull().default(''),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('service_dependencies_pair_unique').on(
+      table.sourceServiceId,
+      table.targetServiceId,
+    ),
+    index('service_dependencies_source_idx').on(table.sourceServiceId),
+    index('service_dependencies_target_idx').on(table.targetServiceId),
+    check(
+      'service_dependencies_no_self_check',
+      sql`${table.sourceServiceId} <> ${table.targetServiceId}`,
+    ),
+  ],
 );

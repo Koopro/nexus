@@ -19,8 +19,21 @@ The collector defaults to loopback binding and requires a bearer token for snaps
 
 The worker selects due checks, makes bounded outbound requests, then locks the corresponding service row while persisting each result transactionally. A partial unique index permits only one open incident per service, preventing duplicated alerts during prolonged outages. Recovery resolves that same incident.
 
+## Service registry and topology
+
+Milestone 2B adds `logical_services`, separate from the existing `services` table of configured HTTP probe targets. Logical services are operator-defined records with a stable slug and descriptive metadata; their optional endpoint is informational and is not probed. Resource mappings connect a logical service to an explicitly selected Docker resource key. Dependencies are explicit directed edges: service A depends on service B. No relationship is inferred from names, hosts, networks, ports, or co-occurrence.
+
+The collector uses the allow-listed Docker Compose project and service labels, when both are present, to form a recreation-stable resource key. Other containers use their exact container ID; operators must rebind those mappings after container recreation. Only the configured resource key, ordinary container inventory fields, and last observed state are used; arbitrary Docker labels and environment variables are not collected. Resource mappings persist independently from the changing observed inventory.
+
+The topology API returns configured logical services, mappings, dependency edges, and current inventory status. Service status is an explicitly limited aggregation of mapped container observations: all mapped resources must be freshly observed and report a running, healthy healthcheck to display healthy. Missing healthchecks or missing mappings remain unknown; failed containers are unhealthy; paused or restarting containers are degraded. Stale or unavailable collector data never displays an old resource sample as current. Logical-service endpoint URLs and Milestone 1 HTTP probe results are not implicitly combined with this aggregation.
+
+Dependency edges are serialized for cycle checks with a PostgreSQL transaction advisory lock and protected by foreign keys, a self-edge check, and a unique source/target index. Deleting a logical service cascades only its configured mappings and dependency edges; legacy checks, incidents, and health history remain separate.
+
+The resource key currently has no host component because Milestone 2A has one configured collector and no host registry. Do not treat keys as globally unique across multiple collectors; multi-host collection needs an explicitly scoped host identity before it is supported.
+
 ### API conventions
 
 - Versioned paths begin `/api/v1`.
 - Input uses Zod schemas; errors use `{ error: { code, message, details? } }`.
 - `/healthz` reports process health and `/readyz` verifies database reachability.
+- Logical-service APIs use `/api/v1/logical-services`; `/api/v1/topology` returns the graph and inventory state.

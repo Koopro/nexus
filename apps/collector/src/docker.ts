@@ -7,6 +7,7 @@ type DockerListItem = {
   Id: string;
   Names?: string[];
   Image?: string;
+  Labels?: Record<string, string>;
   State?: string;
   Status?: string;
 };
@@ -65,8 +66,15 @@ export async function listDockerContainers(request: DockerRequest): Promise<Dock
             `/containers/${encodeURIComponent(container.Id)}/json`,
           );
           const startedAt = inspect.State?.StartedAt;
+          const composeProject = container.Labels?.['com.docker.compose.project'];
+          const composeService = container.Labels?.['com.docker.compose.service'];
+          const resourceKey =
+            composeProject && composeService
+              ? `docker-compose:${encodeURIComponent(composeProject)}:${encodeURIComponent(composeService)}`
+              : `docker-container:${container.Id}`;
           return {
             containerId: container.Id,
+            resourceKey,
             name: container.Names?.[0]?.replace(/^\//, '') || container.Id.slice(0, 12),
             image: container.Image ?? 'unknown',
             state: container.State ?? 'unknown',

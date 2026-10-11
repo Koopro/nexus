@@ -55,6 +55,7 @@ describe('platform endpoints', () => {
     };
     const container = {
       containerId: 'c'.repeat(64),
+      resourceKey: 'docker-container:test',
       name: 'demo',
       image: 'nginx:latest',
       state: 'running',
@@ -121,6 +122,123 @@ describe('platform endpoints', () => {
       available: true,
       stale: false,
     });
+    await app.close();
+  });
+
+  it('creates logical services with validated contracts and reports duplicate slugs as conflicts', async () => {
+    const inserted: { id: number; slug: string; name: string }[] = [];
+    const db = {
+      insert: () => ({
+        values: (input: { slug: string; name: string }) => ({
+          returning: async () => {
+            if (inserted.some((service) => service.slug === input.slug)) throw { code: '23505' };
+            const service = { ...input, id: inserted.length + 1 };
+            inserted.push(service);
+            return [service];
+          },
+        }),
+      }),
+    };
+    const app = buildApp(db as never, async () => undefined);
+    const body = {
+      slug: ' Example-Service ',
+      name: 'Example service',
+      description: '',
+      category: null,
+      tags: [],
+      environment: null,
+      endpoint: null,
+      enabled: true,
+    };
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/v1/logical-services',
+      payload: body,
+    });
+    expect(created.statusCode).toBe(201);
+    expect(created.json().data.slug).toBe('example-service');
+
+    const duplicate = await app.inject({
+      method: 'POST',
+      url: '/api/v1/logical-services',
+      payload: { ...body, slug: 'example-service', name: 'Duplicate' },
+    });
+    expect(duplicate.statusCode).toBe(409);
+    expect(duplicate.json().error.code).toBe('CONFLICT');
+
+    const invalid = await app.inject({
+      method: 'POST',
+      url: '/api/v1/logical-services',
+      payload: { ...body, slug: 'not a valid slug' },
+    });
+    expect(invalid.statusCode).toBe(400);
+    await app.close();
+  });
+
+  it('returns an empty, valid topology when no logical services or inventory exist', async () => {
+    const app = buildApp(
+      {
+        query: {
+          hostMetrics: { findFirst: async () => undefined },
+          logicalServices: { findMany: async () => [] },
+          serviceResourceMappings: { findMany: async () => [] },
+          serviceDependencies: { findMany: async () => [] },
+          dockerContainers: { findMany: async () => [] },
+        },
+      } as never,
+      async () => undefined,
+    );
+    const response = await app.inject({ method: 'GET', url: '/api/v1/topology' });
+    expect(response.statusCode).toBe(200);
+    expect(response.json().data).toEqual({
+      inventory: { status: 'missing', observedAt: null },
+      services: [],
+      dependencies: [],
+    });
+    await app.close();
+  });
+
+  it('returns a conflict for a dependency that would introduce a cycle', async () => {
+    const transaction = {
+      execute: async () => ({ rows: [] }),
+      query: {
+        logicalServices: { findMany: async () => [{ id: 1 }, { id: 2 }] },
+        serviceDependencies: {
+          findMany: async () => [{ sourceServiceId: 2, targetServiceId: 1 }],
+        },
+      },
+    };
+    const app = buildApp(
+      {
+        transaction: (run: (tx: typeof transaction) => Promise<unknown>) => run(transaction),
+      } as never,
+      async () => undefined,
+    );
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/v1/logical-services/1/dependencies',
+      payload: { dependsOnServiceId: 2 },
+    });
+    expect(response.statusCode).toBe(409);
+    expect(response.json().error.code).toBe('DEPENDENCY_CYCLE');
+    await app.close();
+  });
+
+  it('rejects logical service IDs outside the PostgreSQL integer range', async () => {
+    const app = buildApp({} as never, async () => undefined);
+    const invalidPathId = await app.inject({
+      method: 'GET',
+      url: '/api/v1/logical-services/2147483648',
+    });
+    const invalidTargetId = await app.inject({
+      method: 'POST',
+      url: '/api/v1/logical-services/1/dependencies',
+      payload: { dependsOnServiceId: 2147483648 },
+    });
+    expect(invalidPathId.statusCode).toBe(400);
+    expect(invalidPathId.json().error.code).toBe('VALIDATION_ERROR');
+    expect(invalidTargetId.statusCode).toBe(400);
+    expect(invalidTargetId.json().error.code).toBe('VALIDATION_ERROR');
     await app.close();
   });
 });

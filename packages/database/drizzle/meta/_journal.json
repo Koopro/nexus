@@ -16,6 +16,13 @@
       "when": 1791735000000,
       "tag": "0002_infrastructure_monitoring",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1791750000000,
+      "tag": "0003_service_topology",
+      "breakpoints": true
     }
   ]
 }

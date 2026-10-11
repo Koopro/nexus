@@ -7,6 +7,9 @@ const expected = [
   'audit_records',
   'docker_containers',
   'host_metrics',
+  'logical_services',
+  'service_resource_mappings',
+  'service_dependencies',
 ];
 const pool = createPool();
 try {
@@ -28,6 +31,11 @@ try {
   );
   if (!column.rowCount)
     throw new Error('Migration verification failed; Docker availability column is missing');
+  const resourceKey = await pool.query<{ column_name: string }>(
+    `SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'docker_containers' AND column_name = 'resource_key'`,
+  );
+  if (!resourceKey.rowCount)
+    throw new Error('Migration verification failed; Docker resource key is missing');
   console.log('NEXUS database schema verified');
 } finally {
   await pool.end();

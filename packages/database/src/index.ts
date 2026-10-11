@@ -6,6 +6,23 @@ import * as schema from './schema.js';
 import { healthTransition } from './incident.js';
 
 export { schema };
+export {
+  TopologyError,
+  createsDependencyCycle,
+  createLogicalService,
+  createServiceDependency,
+  createServiceResourceMapping,
+  deleteLogicalService,
+  deleteServiceDependency,
+  deleteServiceResourceMapping,
+  getLogicalService,
+  getServiceTopology,
+  listLogicalServices,
+  listServiceResourceMappings,
+  updateLogicalService,
+  updateServiceDependency,
+  updateServiceResourceMapping,
+} from './topology.js';
 export type Database = NodePgDatabase<typeof schema>;
 export const createPool = (connectionString = process.env.DATABASE_URL) =>
   new Pool({ connectionString, max: 10 });
@@ -74,6 +91,7 @@ export async function saveInfrastructureSnapshot(db: Database, snapshot: Collect
         .insert(schema.dockerContainers)
         .values({
           ...container,
+          resourceKey: container.resourceKey ?? `docker-container:${container.containerId}`,
           startedAt: container.startedAt ? new Date(container.startedAt) : null,
           observedAt,
         })
@@ -81,6 +99,7 @@ export async function saveInfrastructureSnapshot(db: Database, snapshot: Collect
           target: schema.dockerContainers.containerId,
           set: {
             name: container.name,
+            resourceKey: container.resourceKey ?? `docker-container:${container.containerId}`,
             image: container.image,
             state: container.state,
             health: container.health,
