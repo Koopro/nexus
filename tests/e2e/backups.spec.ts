@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.js';
 
 test('configures a backup job and displays reports, history, overdue state, and recovery', async ({
   page,
@@ -11,6 +11,9 @@ test('configures a backup job and displays reports, history, overdue state, and 
 
   await page.route('**/api/v1/services', (route) => route.fulfill({ json: { data: [] } }));
   await page.route('**/api/v1/incidents', (route) => route.fulfill({ json: { data: [] } }));
+  await page.route('**/api/v1/network/overview', (route) =>
+    route.fulfill({ json: { data: { targets: [], telemetry: { icmp: 'unsupported' } } } }),
+  );
   await page.route('**/api/v1/logical-services', (route) =>
     route.fulfill({ json: { data: services } }),
   );
@@ -196,6 +199,9 @@ test('configures a backup job and displays reports, history, overdue state, and 
 test('shows a backup API error with a retry action', async ({ page }) => {
   await page.route('**/api/v1/services', (route) => route.fulfill({ json: { data: [] } }));
   await page.route('**/api/v1/incidents', (route) => route.fulfill({ json: { data: [] } }));
+  await page.route('**/api/v1/network/overview', (route) =>
+    route.fulfill({ json: { data: { targets: [], telemetry: { icmp: 'unsupported' } } } }),
+  );
   await page.route('**/api/v1/logical-services', (route) => route.fulfill({ json: { data: [] } }));
   await page.route('**/api/v1/infrastructure/overview', (route) =>
     route.fulfill({

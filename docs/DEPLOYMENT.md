@@ -2,13 +2,15 @@
 
 ## Private deployment
 
-From this repository, copy `.env.example` to `.env`, choose a unique database password, then run:
+From this repository, copy `.env.example` to `.env`, set a random URL-safe `POSTGRES_PASSWORD` and a separate random `NEXUS_ADMIN_PASSWORD` of at least 32 bytes, then run:
 
 ```sh
 docker compose -p nexus up --build -d
 ```
 
 This command creates or updates the `nexus` Compose project and may recreate its containers. Do not run it against an existing NEXUS or homelab installation without explicit deployment approval and a verified backup. For isolated evaluation, use a separate host or a reviewed Compose override with unique project, network, volume, and loopback port names; do not share or reconfigure existing resources. The web port is bound to `127.0.0.1:8780`, and PostgreSQL is not published.
+
+The API refuses to start without the administrator password; there is no development-password fallback. Sign in through the local dashboard. Sessions last 12 hours; password rotation invalidates active sessions. Set `NEXUS_COOKIE_SECURE=true` only when the browser reaches NEXUS over HTTPS. The API applies database migrations during its normal container startup.
 
 ## Optional infrastructure collector
 
@@ -40,7 +42,7 @@ In the private dashboard's Network observability section, add one explicit targe
 
 Only individual hostnames/IPs are accepted; CIDR/range scans, discovery, payloads to arbitrary TCP services, shell commands, and device configuration are not supported. The registry is capped at 250 targets. Private RFC1918/ULA addresses are permitted for deliberately configured homelab targets. Loopback, link-local, multicast, unspecified, documentation/benchmark/reserved addresses, recognized IPv4-in-IPv6 translation/tunnel prefixes, common Docker service aliases, and NEXUS/admin ports are blocked. DNS results are checked at probe time and the chosen address is pinned for TCP/HTTP to mitigate rebinding. HTTP uses HEAD and does not follow redirects. DNS probes measure resolution only; TCP measures connect handshake latency only; HTTP measures the HEAD status/latency only.
 
-Repeated failures open one shared incident after the target's failure threshold. Recovery resolves that incident only after the configured consecutive-success threshold and creates an outbox recovery notification. Disable resolves an open incident as `monitoring_disabled`, not as verified recovery. Worker scheduling uses the standard `CHECK_INTERVAL_MS` cycle and processes at most five target probes concurrently; per-target interval and timeout apply. Stale is based on the configured stale age since the last recorded observation. No first result is unknown. A stale check is not evidence of device failure.
+Repeated failures open one shared incident after the target's failure threshold. Recovery resolves that incident only after the configured consecutive-success threshold and creates an outbox recovery notification. Disable resolves an open incident as `monitoring_disabled`, not as verified recovery. Worker scheduling uses the standard `CHECK_INTERVAL_MS` cycle (60 seconds by default, bounded to 5 seconds–24 hours) and processes at most five target probes concurrently; per-target interval and timeout apply. Stale is based on the configured stale age since the last recorded observation. No first result is unknown. A stale check is not evidence of device failure.
 
 No additional environment variables or credentials are required for generic probes. The adapter interface currently has no registered vendor adapters. ICMP, SNMP, Starlink telemetry, switch-port counters/link speed, AP client/signal metrics, packet loss, and throughput remain unavailable. Reachability to an internet endpoint is only evidence for that single endpoint and does not measure the Starlink connection or guarantee downstream service availability.
 
@@ -83,6 +85,24 @@ An absent reporting token disables ingestion. No backup workflow is configured b
 To enable ntfy, configure `NTFY_BASE_URL` (HTTPS recommended), `NTFY_TOPIC`, optional `NTFY_TOKEN`, `NTFY_PRIORITY` (1-5), and `NTFY_TIMEOUT_MS` (500-30000, default 8000) in worker environment configuration. These values are empty/default in `.env.example`; select the server and topic yourself. The topic/token are delivered only to the worker. The dashboard reports configuration readiness and delivery counts without revealing the topic or token. With ntfy unconfigured, report persistence and monitoring continue; queued events are marked unconfigured and can be sent if configuration is later supplied. Transient errors retry with bounded exponential backoff, up to five attempts; there is no repeated reminder policy. Tests use only mocked/in-process notification servers and must never use an actual topic.
 
 The event ledger, attempts, condition transition history, and delivery outcomes have no automatic retention/deletion. Include them in database backups and define a conservative reviewed retention policy before integrating a high-volume reporter. NEXUS does not execute backup jobs, inspect backup file contents, or access/modify backup targets.
+
+## Database backup and restore verification
+
+Use only a local PostgreSQL instance reserved for disposable NEXUS verification. Never set either variable below to a production, homelab, tunnel-forwarded, or otherwise valuable database URL. The PowerShell verifier fails closed unless the source database name starts with `nexus_m3a_test`, the target starts with `nexus_m3a_restore`, both hosts are loopback, and the target contains no user database objects.
+
+1. Create two disposable local databases, `nexus_m3a_test_<unique>` and `nexus_m3a_restore_<unique>`. Apply the current migrations to the source using the normal database migration command and populate it only with test records.
+2. Set `NEXUS_RESTORE_SOURCE_URL` and `NEXUS_RESTORE_TARGET_URL` in the current PowerShell process to the respective local database URLs. Use test-only credentials.
+3. Run `.\scripts\verify-db-restore.ps1`. It uses `pg_dump` in custom format and `pg_restore`, refuses a non-empty restore target, compares migration history and row counts across services, observations, incidents, infrastructure inventory, topology, backup reporting/outbox, and network monitoring, then removes only its uniquely named temporary dump directory. It leaves the disposable restore database for inspection.
+4. Inspect the restore if desired, then drop only the exact disposable databases you created. Do not use the verifier with a real backup or real database.
+
+This procedure verifies database backup/restore mechanics and persisted table coverage, not restoration of the application binary or secrets. Keep the matching source revision and all required settings (`POSTGRES_PASSWORD`, `NEXUS_ADMIN_PASSWORD`, optional backup-report/ntfy/collector settings) in the operator's separate secure secret store. Do not restore an old `.env` into Git or a public location. Rotate administrator and reporting credentials after a suspected exposure; administrator password rotation expires all sessions.
+
+## Recovery checks
+
+- **Database:** preserve the failed state for diagnosis, verify the configured local PostgreSQL endpoint and free storage, restore only from a reviewed NEXUS backup to a disposable database first, and start the matching application revision so migrations run. Do not point NEXUS at an unverified or unrelated volume.
+- **API:** inspect `docker compose -p nexus logs api`; `/healthz` is liveness and `/readyz` reports database readiness. After correcting the cause, allow Compose's normal restart policy to recover the API.
+- **Worker:** inspect `docker compose -p nexus logs worker`. Health checks, observation persistence, and notification delivery are separate; ntfy outages should leave monitoring active and outbox entries retrying.
+- **Notifications:** verify worker-only ntfy configuration and bounded outbox state in the authenticated dashboard. Delivery failures do not require re-running or modifying monitored backup/network jobs.
 
 ## Troubleshooting
 

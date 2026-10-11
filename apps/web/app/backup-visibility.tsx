@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { apiFetch } from './api-client';
 
 type BackupAttempt = {
   id: number;
@@ -87,8 +88,8 @@ export default function BackupVisibility() {
   const refresh = useCallback(async () => {
     try {
       const [backupResponse, serviceResponse] = await Promise.all([
-        fetch('/api/v1/backups'),
-        fetch('/api/v1/logical-services'),
+        apiFetch('/api/v1/backups'),
+        apiFetch('/api/v1/logical-services'),
       ]);
       if (!backupResponse.ok) throw new Error(await responseMessage(backupResponse));
       const backupBody: { data: BackupData } = await backupResponse.json();
@@ -105,7 +106,7 @@ export default function BackupVisibility() {
       setSelectedId(nextId);
       if (nextId === null) setHistory([]);
       else {
-        const historyResponse = await fetch(`/api/v1/backup-jobs/${nextId}/attempts`);
+        const historyResponse = await apiFetch(`/api/v1/backup-jobs/${nextId}/attempts`);
         if (!historyResponse.ok) throw new Error(await responseMessage(historyResponse));
         const historyBody: { data: BackupAttempt[] } = await historyResponse.json();
         setHistory(historyBody.data);
@@ -178,7 +179,7 @@ export default function BackupVisibility() {
         formMode === 'edit' && selected
           ? `/api/v1/backup-jobs/${selected.id}`
           : '/api/v1/backup-jobs';
-      const response = await fetch(path, {
+      const response = await apiFetch(path, {
         method: formMode === 'edit' ? 'PATCH' : 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(body),

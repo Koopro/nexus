@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.js';
 
 test('renders the NEXUS operations dashboard', async ({ page }) => {
   await page.goto('/');

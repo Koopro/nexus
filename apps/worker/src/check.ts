@@ -31,7 +31,9 @@ export async function checkHttp(
       status: 'unhealthy',
       latencyMs: Math.round(performance.now() - started),
       errorMessage:
-        error instanceof Error ? error.message.slice(0, 500) : 'Unknown request failure',
+        error instanceof Error && error.name === 'TimeoutError'
+          ? 'Request timed out'
+          : 'Request failed',
     };
   }
 }

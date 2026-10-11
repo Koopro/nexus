@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { InfrastructureOverview, Topology } from '@nexus/contracts';
+import { apiFetch } from './api-client';
 
 type ServiceForm = {
   slug: string;
@@ -42,8 +43,8 @@ export default function ServiceTopology() {
   const refresh = useCallback(async () => {
     try {
       const [topologyResponse, inventoryResponse] = await Promise.all([
-        fetch('/api/v1/topology'),
-        fetch('/api/v1/infrastructure/overview'),
+        apiFetch('/api/v1/topology'),
+        apiFetch('/api/v1/infrastructure/overview'),
       ]);
       if (!topologyResponse.ok) throw new Error(await responseMessage(topologyResponse));
       const topologyBody: { data: Topology } = await topologyResponse.json();
@@ -94,7 +95,7 @@ export default function ServiceTopology() {
     setBusy(true);
     setMutationError('');
     try {
-      const response = await fetch(path, {
+      const response = await apiFetch(path, {
         method,
         headers: body === undefined ? undefined : { 'content-type': 'application/json' },
         body: body === undefined ? undefined : JSON.stringify(body),
@@ -131,7 +132,7 @@ export default function ServiceTopology() {
       setBusy(true);
       setMutationError('');
       try {
-        const response = await fetch('/api/v1/logical-services', {
+        const response = await apiFetch('/api/v1/logical-services', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify(body),

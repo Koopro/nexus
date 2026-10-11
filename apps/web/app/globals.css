@@ -19,6 +19,44 @@ body {
   color: var(--text);
   font-family: Arial, Helvetica, sans-serif;
 }
+.auth-shell {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+.auth-card {
+  width: min(100%, 420px);
+  display: grid;
+  gap: 16px;
+}
+.auth-card h1 {
+  margin: 0;
+}
+.auth-card label {
+  display: grid;
+  gap: 8px;
+}
+.auth-card input {
+  width: 100%;
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+  padding: 11px;
+  background: #080e18;
+  color: var(--text);
+}
+.auth-toolbar {
+  position: sticky;
+  z-index: 10;
+  top: 0;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+  padding: 10px max(20px, calc((100vw - 1380px) / 2));
+  background: #070b12e8;
+  border-bottom: 1px solid var(--edge);
+}
 button,
 input,
 select,

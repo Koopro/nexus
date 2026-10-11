@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.js';
 
 const now = new Date('2026-10-11T21:00:00.000Z').toISOString();
 const logicalService = { id: 1, slug: 'example-service', name: 'Example service' };

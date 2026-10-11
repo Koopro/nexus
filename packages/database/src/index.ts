@@ -190,12 +190,38 @@ export async function recordObservation(db: Database, serviceId: number, result:
       })
       .where(eq(schema.services.id, serviceId));
     if (transition.event === 'opened') {
-      await tx.insert(schema.incidents).values({ serviceId });
+      const [incident] = await tx.insert(schema.incidents).values({ serviceId }).returning();
+      await tx
+        .insert(schema.backupNotificationOutbox)
+        .values({
+          serviceId,
+          conditionKind: 'service_failure',
+          transitionCount: incident!.id,
+          eventType: 'service_failure',
+          title: `NEXUS: ${service.name} unavailable`,
+          message: `${service.name}: health checks failed repeatedly. Review recent observations in NEXUS.`,
+          priority: 5,
+          tags: ['warning'],
+        })
+        .onConflictDoNothing();
     } else if (transition.event === 'resolved' && open) {
       await tx
         .update(schema.incidents)
         .set({ state: 'resolved', resolvedAt: new Date() })
         .where(eq(schema.incidents.id, open.id));
+      await tx
+        .insert(schema.backupNotificationOutbox)
+        .values({
+          serviceId,
+          conditionKind: 'service_recovered',
+          transitionCount: open.id,
+          eventType: 'service_recovered',
+          title: `NEXUS: ${service.name} recovered`,
+          message: `${service.name}: health checks recovered. Review recent observations in NEXUS.`,
+          priority: 3,
+          tags: ['white_check_mark'],
+        })
+        .onConflictDoNothing();
     }
     return { service, event: transition.event, consecutiveFailures };
   });

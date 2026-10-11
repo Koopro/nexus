@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.js';
 
 test('renders current host metrics and Docker inventory', async ({ page }) => {
   const now = new Date();

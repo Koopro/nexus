@@ -7,7 +7,11 @@ export const serviceInputSchema = z.object({
   url: z
     .string()
     .url()
-    .refine((value) => /^https?:\/\//.test(value), 'URL must use HTTP or HTTPS'),
+    .refine((value) => /^https?:\/\//.test(value), 'URL must use HTTP or HTTPS')
+    .refine((value) => {
+      const url = new URL(value);
+      return !url.username && !url.password;
+    }, 'URL must not contain embedded credentials'),
   intervalSeconds: z.number().int().min(15).max(86_400).default(60),
   failureThreshold: z.number().int().min(1).max(20).default(3),
   expectedStatus: z.number().int().min(100).max(599).default(200),
@@ -356,6 +360,10 @@ const optionalHttpUrl = z
   .trim()
   .url()
   .refine((value) => /^https?:\/\//.test(value), 'Endpoint must use HTTP or HTTPS')
+  .refine((value) => {
+    const url = new URL(value);
+    return !url.username && !url.password;
+  }, 'Endpoint must not contain embedded credentials')
   .nullable()
   .optional();
 

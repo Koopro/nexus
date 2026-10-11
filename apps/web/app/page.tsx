@@ -5,6 +5,7 @@ import type { InfrastructureOverview } from '@nexus/contracts';
 import ServiceTopology from './service-topology';
 import BackupVisibility from './backup-visibility';
 import NetworkObservability from './network-observability';
+import { apiFetch } from './api-client';
 
 type Service = {
   id: number;
@@ -44,7 +45,10 @@ export default function Dashboard() {
   const [infrastructureError, setInfrastructureError] = useState('');
   const refresh = async () => {
     try {
-      const [s, i] = await Promise.all([fetch('/api/v1/services'), fetch('/api/v1/incidents')]);
+      const [s, i] = await Promise.all([
+        apiFetch('/api/v1/services'),
+        apiFetch('/api/v1/incidents'),
+      ]);
       setServices((await s.json()).data);
       setIncidents((await i.json()).data);
     } catch {
@@ -55,7 +59,7 @@ export default function Dashboard() {
   };
   const refreshInfrastructure = async () => {
     try {
-      const response = await fetch('/api/v1/infrastructure/overview');
+      const response = await apiFetch('/api/v1/infrastructure/overview');
       if (!response.ok) throw new Error('Infrastructure endpoint unavailable');
       const body: { data: InfrastructureOverview } = await response.json();
       setInfrastructure(body.data);
@@ -77,7 +81,7 @@ export default function Dashboard() {
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
     setError('');
-    const response = await fetch('/api/v1/services', {
+    const response = await apiFetch('/api/v1/services', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(form),

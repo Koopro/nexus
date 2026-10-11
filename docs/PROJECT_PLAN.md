@@ -1,8 +1,8 @@
 # NEXUS Project Plan
 
-## Current release: Milestone 2D — network observability
+## Current release: Milestone 3A — security and operational readiness
 
-Milestones 1, 2A, 2B, and 2C are preserved in commits `89f82b4`, `eb9fdd0`, `e67eb2f8fdb292d0402e28d4d70c346307829958`, `348f077`, and `07cc567`. Milestone 2C adds operator-configured backup jobs, authenticated reporting of completed attempts, persistent freshness/failure conditions, and optional ntfy notifications. NEXUS observes backup outcomes only: it does not run, schedule, move, delete, or restore backups. No backup source, job, credential, ntfy topic, or real notification is preconfigured.
+Milestones 1, 2A, 2B, 2C, and 2D are preserved in commits `89f82b4`, `eb9fdd0`, `e67eb2f8fdb292d0402e28d4d70c346307829958`, `348f077`, `07cc567`, and `e6a2aa069521b82b874642be7970793931133db3`. Milestone 3A adds shared administrator authentication, CSRF protection, URL/error redaction, a durable outbox for service incidents, non-root application runtimes, and a disposable database restore-verification procedure. NEXUS observes backup outcomes only: it does not run, schedule, move, delete, or restore backups. No backup source, job, credential, ntfy topic, or real notification is preconfigured.
 
 Milestone 2D adds explicitly configured single-target DNS, TCP-connectivity, and HTTP(S) HEAD probes, persisted observations, thresholded network incidents, ntfy outbox events, and network target/service association. It does not perform subnet discovery, ICMP, device configuration, packet-loss measurement, or vendor telemetry. Private homelab addresses are supported only as explicitly selected targets and pass the documented reserved-address/management-port policy. No network device inventory is assumed.
 
@@ -10,7 +10,7 @@ The Milestone 2A collector remains optional and is not started by Compose. Live 
 
 Dependencies are configured documentation; NEXUS does not infer or runtime-verify them. A mapped Docker resource is healthy only when it is freshly observed running with an explicit healthy Docker healthcheck. Missing or unconfigured health information remains unknown; stale or unavailable inventory is never presented as current.
 
-Deferred deliberately: runtime dependency discovery, multi-host resource scoping, network topology/configuration, Minecraft operations, Home Assistant, authentication, public access, and collector deployment to the live Ubuntu host.
+Deferred deliberately: runtime dependency discovery, multi-host resource scoping, network topology/configuration, Minecraft operations, per-user identity/roles, public access, and collector deployment to the live Ubuntu host.
 
 No GitHub remote is configured locally. This does not block local implementation or commits. Configure and verify the intended remote before remote CI or pushing; do not overwrite existing Git history.
 
@@ -33,3 +33,5 @@ No GitHub remote is configured locally. This does not block local implementation
 - Compose project/service labels give a recreation-stable Docker resource key; other containers use exact IDs and require explicit remapping after recreation.
 - No public access, network configuration, runtime dependency discovery, or Minecraft server management is part of these monitoring milestones.
 - Backup reporting does not execute a backup workflow. The worker evaluates persisted reports and sends notification-outbox events on its existing interval; no notification topic or integration is assumed.
+- Local dashboard/API actions require the shared administrator password configured through `NEXUS_ADMIN_PASSWORD`; public access and multi-user authorization remain unsupported.
+- Run database backup/restore checks only against local, disposable databases with the `nexus_m3a_test` and `nexus_m3a_restore` name prefixes.

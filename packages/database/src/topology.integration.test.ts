@@ -25,7 +25,9 @@ if (testDatabaseUrl) {
   const parsed = new URL(testDatabaseUrl);
   if (
     !['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname) ||
-    !['/nexus_m2b_test', '/nexus_m2c_test'].some((prefix) => parsed.pathname.startsWith(prefix))
+    !['/nexus_m2b_test', '/nexus_m2c_test', '/nexus_m3a_test'].some((prefix) =>
+      parsed.pathname.startsWith(prefix),
+    )
   ) {
     throw new Error('NEXUS_TEST_DATABASE_URL must use a local Milestone 2 test database');
   }

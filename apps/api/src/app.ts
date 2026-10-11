@@ -62,6 +62,7 @@ import {
   updateBackupJob,
   type Database,
 } from '@nexus/database';
+import { createAdminAuth } from './auth.js';
 
 const logicalServiceIdSchema = z.coerce.number().int().positive().max(2_147_483_647);
 const backupIdSchema = z.coerce.number().int().positive().max(2_147_483_647);
@@ -74,16 +75,55 @@ export function buildApp(
   db: Database,
   readiness: () => Promise<void>,
   options: {
+    adminPassword?: string;
     backupReportToken?: string;
     ingestReport?: typeof ingestBackupReport;
     reportsPerMinute?: number;
   } = {},
 ): FastifyInstance {
-  const app = Fastify({ logger: { level: process.env.LOG_LEVEL ?? 'info' } });
+  const adminPassword = options.adminPassword ?? process.env.NEXUS_ADMIN_PASSWORD;
+  if (!adminPassword) throw new Error('NEXUS_ADMIN_PASSWORD is required');
+  const adminAuth = createAdminAuth(adminPassword);
+  const app = Fastify({ logger: { level: process.env.LOG_LEVEL ?? 'info' }, bodyLimit: 8 * 1024 });
   const backupReportToken = options.backupReportToken ?? process.env.NEXUS_BACKUP_REPORT_TOKEN;
   const ingestReport = options.ingestReport ?? ingestBackupReport;
   const reportLimit = options.reportsPerMinute ?? 60;
   const reportWindows = new Map<string, { start: number; count: number }>();
+  const loginFailures = new Map<string, { count: number; resetAt: number; blockedUntil: number }>();
+  app.addHook('onRequest', async (request, reply) => {
+    const path = request.url.split('?')[0]!;
+    if (
+      path === '/healthz' ||
+      path === '/readyz' ||
+      path === '/api/v1/auth/session' ||
+      path === '/api/v1/auth/login' ||
+      /^\/api\/v1\/backup-reports\/[^/]+$/.test(path)
+    )
+      return;
+
+    const cookies = parseCookies(request.headers.cookie);
+    const session = adminAuth.verifySession(cookies.nexus_session);
+    if (!session)
+      return reply
+        .header('cache-control', 'no-store')
+        .status(401)
+        .send({ error: { code: 'UNAUTHORIZED', message: 'Sign in to access NEXUS' } });
+
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method)) {
+      const csrfHeader = request.headers['x-nexus-csrf'];
+      if (
+        !adminAuth.verifyCsrf(
+          session.csrfToken,
+          cookies.nexus_csrf,
+          typeof csrfHeader === 'string' ? csrfHeader : undefined,
+        )
+      )
+        return reply
+          .header('cache-control', 'no-store')
+          .status(403)
+          .send({ error: { code: 'CSRF_REJECTED', message: 'Request verification failed' } });
+    }
+  });
   app.setErrorHandler((error, _request, reply) => {
     if (error instanceof ZodError)
       return reply.status(400).send({
@@ -144,11 +184,70 @@ export function buildApp(
         .send({ error: { code: 'NOT_READY', message: 'Database is unavailable' } });
     }
   });
-  app.get('/api/v1/services', async () => ({ data: await listServices(db) }));
+  app.get('/api/v1/auth/session', async (request, reply) => {
+    const session = adminAuth.verifySession(parseCookies(request.headers.cookie).nexus_session);
+    reply.header('cache-control', 'no-store');
+    return { data: { authenticated: Boolean(session) } };
+  });
+  app.post('/api/v1/auth/login', async (request, reply) => {
+    const input = z
+      .object({ password: z.string().max(256) })
+      .strict()
+      .parse(request.body);
+    const now = Date.now();
+    for (const [address, window] of loginFailures)
+      if (window.resetAt <= now && window.blockedUntil <= now) loginFailures.delete(address);
+    const address = request.ip;
+    const current = loginFailures.get(address);
+    if ((current?.blockedUntil ?? 0) > now || (!current && loginFailures.size >= 1024)) {
+      reply.header('retry-after', '300').header('cache-control', 'no-store');
+      return reply
+        .status(429)
+        .send({ error: { code: 'RATE_LIMITED', message: 'Sign-in is temporarily rate limited' } });
+    }
+    if (!adminAuth.verifyPassword(input.password)) {
+      const next =
+        current && current.resetAt > now
+          ? current
+          : { count: 0, resetAt: now + 60_000, blockedUntil: 0 };
+      next.count += 1;
+      if (next.count >= 10) next.blockedUntil = now + 5 * 60_000;
+      loginFailures.set(address, next);
+      reply.header('cache-control', 'no-store');
+      return reply.status(401).send({
+        error: { code: 'UNAUTHORIZED', message: 'Sign-in credentials are invalid' },
+      });
+    }
+
+    loginFailures.delete(address);
+    const session = adminAuth.createSession(now);
+    const secure = process.env.NEXUS_COOKIE_SECURE === 'true' ? '; Secure' : '';
+    const maxAge = String(session.expiresAt - Math.floor(now / 1000));
+    reply
+      .header('cache-control', 'no-store')
+      .header('set-cookie', [
+        `nexus_session=${session.token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secure}`,
+        `nexus_csrf=${session.csrfToken}; Path=/; SameSite=Strict; Max-Age=${maxAge}${secure}`,
+      ]);
+    return { data: { authenticated: true } };
+  });
+  app.post('/api/v1/auth/logout', async (_request, reply) => {
+    const secure = process.env.NEXUS_COOKIE_SECURE === 'true' ? '; Secure' : '';
+    reply
+      .header('cache-control', 'no-store')
+      .header('set-cookie', [
+        `nexus_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0${secure}`,
+        `nexus_csrf=; Path=/; SameSite=Strict; Max-Age=0${secure}`,
+      ]);
+    return { data: { authenticated: false } };
+  });
+  app.get('/api/v1/services', async () => ({
+    data: (await listServices(db)).map(redactServiceUrl),
+  }));
   app.post('/api/v1/services', async (request, reply) => {
     const input = serviceInputSchema.parse(request.body);
     const service = await createService(db, input);
-    return reply.status(201).send({ data: service });
+    return reply.status(201).send({ data: redactServiceUrl(service) });
   });
   app.get('/api/v1/services/:id', async (request, reply) => {
     const id = z.coerce
@@ -159,15 +258,20 @@ export function buildApp(
     const service = await getService(db, id);
     if (!service)
       return reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Service not found' } });
-    return { data: { ...service, history: await serviceHistory(db, id) } };
+    return {
+      data: {
+        ...redactServiceUrl(service),
+        history: (await serviceHistory(db, id)).map(redactObservationError),
+      },
+    };
   });
   app.get('/api/v1/logical-services', async () => ({
-    data: await listLogicalServices(db),
+    data: (await listLogicalServices(db)).map(redactLogicalServiceEndpoint),
   }));
   app.post('/api/v1/logical-services', async (request, reply) => {
     const input = logicalServiceInputSchema.parse(request.body);
     const service = await createLogicalService(db, input);
-    return reply.status(201).send({ data: service });
+    return reply.status(201).send({ data: redactLogicalServiceEndpoint(service) });
   });
   app.get('/api/v1/logical-services/:id', async (request, reply) => {
     const id = logicalServiceIdSchema.parse((request.params as { id: string }).id);
@@ -177,7 +281,7 @@ export function buildApp(
       return reply
         .status(404)
         .send({ error: { code: 'NOT_FOUND', message: 'Logical service not found' } });
-    return { data: service };
+    return { data: redactLogicalServiceEndpoint(service) };
   });
   app.patch('/api/v1/logical-services/:id', async (request, reply) => {
     const id = logicalServiceIdSchema.parse((request.params as { id: string }).id);
@@ -187,7 +291,7 @@ export function buildApp(
       return reply
         .status(404)
         .send({ error: { code: 'NOT_FOUND', message: 'Logical service not found' } });
-    return { data: service };
+    return { data: redactLogicalServiceEndpoint(service) };
   });
   app.delete('/api/v1/logical-services/:id', async (request, reply) => {
     const id = logicalServiceIdSchema.parse((request.params as { id: string }).id);
@@ -276,7 +380,9 @@ export function buildApp(
     return { data: { deleted: true } };
   });
   app.get('/api/v1/topology', async () => ({
-    data: topologySchema.parse(await getServiceTopology(db, maxInfrastructureAgeSeconds())),
+    data: topologySchema.parse(
+      redactTopologyEndpoints(await getServiceTopology(db, maxInfrastructureAgeSeconds())),
+    ),
   }));
   app.get('/api/v1/network/overview', async () => ({
     data: networkOverviewSchema.parse(await networkOverview(db)),
@@ -473,6 +579,62 @@ function maxInfrastructureAgeSeconds() {
 function networkTargetResponse<T extends { checkStartedAt: unknown }>(target: T) {
   const { checkStartedAt: _checkStartedAt, ...publicTarget } = target;
   return publicTarget;
+}
+
+function parseCookies(header: string | undefined) {
+  const result: Record<string, string> = {};
+  for (const item of header?.split(';') ?? []) {
+    const separator = item.indexOf('=');
+    if (separator < 1) continue;
+    const name = item.slice(0, separator).trim();
+    if (name && !(name in result)) result[name] = item.slice(separator + 1).trim();
+  }
+  return result;
+}
+
+function redactServiceUrl<T extends { url: string }>(service: T): T {
+  try {
+    const url = new URL(service.url);
+    url.username = '';
+    url.password = '';
+    url.search = '';
+    url.hash = '';
+    return { ...service, url: url.toString() };
+  } catch {
+    return { ...service, url: '[redacted invalid URL]' };
+  }
+}
+
+function redactObservationError<T extends { errorMessage: string | null }>(observation: T): T {
+  const errorMessage = observation.errorMessage;
+  const safeError =
+    errorMessage === 'Request timed out' ||
+    /^Expected HTTP \d{3}, got \d{3}$/.test(errorMessage ?? '')
+      ? errorMessage
+      : errorMessage
+        ? 'Request failed'
+        : null;
+  return { ...observation, errorMessage: safeError };
+}
+
+function redactLogicalServiceEndpoint<T extends { endpoint: string | null }>(service: T): T {
+  if (!service.endpoint) return service;
+  try {
+    const endpoint = new URL(service.endpoint);
+    endpoint.username = '';
+    endpoint.password = '';
+    endpoint.search = '';
+    endpoint.hash = '';
+    return { ...service, endpoint: endpoint.toString() };
+  } catch {
+    return { ...service, endpoint: '[redacted invalid URL]' };
+  }
+}
+
+function redactTopologyEndpoints<T extends { services: Array<{ endpoint: string | null }> }>(
+  topology: T,
+): T {
+  return { ...topology, services: topology.services.map(redactLogicalServiceEndpoint) };
 }
 
 function backupNtfyStatus() {

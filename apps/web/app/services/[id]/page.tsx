@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { apiFetch } from '../../api-client';
 
 type Detail = {
   id: number;
@@ -21,7 +22,7 @@ export default function ServiceDetail({ params }: { params: Promise<{ id: string
   const [message, setMessage] = useState('Loading service history…');
   useEffect(() => {
     void params.then(({ id }) =>
-      fetch(`/api/v1/services/${id}`)
+      apiFetch(`/api/v1/services/${id}`)
         .then(async (response) => {
           if (!response.ok) throw new Error('Service not found');
           return response.json();

@@ -1,5 +1,62 @@
 import { describe, expect, it, vi } from 'vitest';
-import { buildApp } from './app.js';
+import { buildApp as buildApiApp } from './app.js';
+
+const TEST_ADMIN_PASSWORD = 'nexus-test-password-with-at-least-32-bytes';
+
+type TestInjectOptions = {
+  method?: string;
+  url: string;
+  payload?: object | string | Buffer;
+  headers?: Record<string, string>;
+};
+
+function buildApp(
+  db: Parameters<typeof buildApiApp>[0],
+  readiness: Parameters<typeof buildApiApp>[1],
+  options: Parameters<typeof buildApiApp>[2] = {},
+) {
+  const app = buildApiApp(db, readiness, { ...options, adminPassword: TEST_ADMIN_PASSWORD });
+  const rawInject = app.inject.bind(app);
+  let cookieHeader = '';
+  let csrfToken = '';
+  Object.defineProperty(app, 'inject', {
+    configurable: true,
+    value: async (request: TestInjectOptions) => {
+      const path = request.url.split('?')[0]!;
+      if (
+        path !== '/healthz' &&
+        path !== '/readyz' &&
+        !/^\/api\/v1\/backup-reports\/[^/]+$/.test(path) &&
+        !cookieHeader
+      ) {
+        const login = await rawInject({
+          method: 'POST',
+          url: '/api/v1/auth/login',
+          payload: { password: TEST_ADMIN_PASSWORD },
+        });
+        const setCookies = login.headers['set-cookie'];
+        const values = Array.isArray(setCookies) ? setCookies : [setCookies ?? ''];
+        const session = values.find((value) => value.startsWith('nexus_session='));
+        const csrf = values.find((value) => value.startsWith('nexus_csrf='));
+        if (!session || !csrf) throw new Error('Test API authentication failed');
+        cookieHeader = `${session.split(';')[0]}; ${csrf.split(';')[0]}`;
+        csrfToken = csrf.split(';')[0]!.slice('nexus_csrf='.length);
+      }
+      if (
+        !cookieHeader ||
+        path === '/healthz' ||
+        path === '/readyz' ||
+        path.startsWith('/api/v1/backup-reports/')
+      )
+        return rawInject(request as never);
+      const headers: Record<string, string> = { ...request.headers, cookie: cookieHeader };
+      if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method ?? 'GET'))
+        headers['x-nexus-csrf'] = csrfToken;
+      return rawInject({ ...request, headers } as never);
+    },
+  });
+  return app;
+}
 
 describe('platform endpoints', () => {
   it('exposes liveness without database access', async () => {

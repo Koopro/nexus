@@ -5,7 +5,7 @@ services:
     environment:
       POSTGRES_DB: nexus
       POSTGRES_USER: nexus
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nexus_dev_password}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     volumes: [nexus_postgres:/var/lib/postgresql/data]
     networks: [nexus]
     healthcheck:
@@ -17,8 +17,10 @@ services:
   api:
     build: { context: ., target: api }
     environment:
-      DATABASE_URL: postgresql://nexus:${POSTGRES_PASSWORD:-nexus_dev_password}@db:5432/nexus
+      DATABASE_URL: postgresql://nexus:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/nexus
       API_PORT: 3001
+      NEXUS_ADMIN_PASSWORD: ${NEXUS_ADMIN_PASSWORD:?Set NEXUS_ADMIN_PASSWORD in .env}
+      NEXUS_COOKIE_SECURE: ${NEXUS_COOKIE_SECURE:-false}
       NEXUS_BACKUP_REPORT_TOKEN: ${NEXUS_BACKUP_REPORT_TOKEN:-}
       NTFY_CONFIGURED: ${NTFY_TOPIC:+true}
       NTFY_SERVER_URL: ${NTFY_BASE_URL:-https://ntfy.sh}
@@ -40,7 +42,7 @@ services:
   worker:
     build: { context: ., target: worker }
     environment:
-      DATABASE_URL: postgresql://nexus:${POSTGRES_PASSWORD:-nexus_dev_password}@db:5432/nexus
+      DATABASE_URL: postgresql://nexus:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/nexus
       CHECK_INTERVAL_MS: ${CHECK_INTERVAL_MS:-60000}
       NTFY_TOPIC: ${NTFY_TOPIC:-}
       NTFY_BASE_URL: ${NTFY_BASE_URL:-https://ntfy.sh}
@@ -61,7 +63,7 @@ services:
     restart: unless-stopped
 networks:
   nexus:
-    name: nexus_internal
+    name: ${NEXUS_NETWORK_NAME:-nexus_internal}
 volumes:
   nexus_postgres:
-    name: nexus_postgres
+    name: ${NEXUS_POSTGRES_VOLUME:-nexus_postgres}

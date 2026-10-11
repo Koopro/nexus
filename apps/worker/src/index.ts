@@ -6,21 +6,17 @@ import {
   recordObservation,
   saveInfrastructureSnapshot,
 } from '@nexus/database';
-import { notifyNtfy } from '@nexus/integrations';
 import { checkHttp } from './check.js';
 import { collectInfrastructure } from './infrastructure.js';
 import { processBackups } from './backups.js';
 import { processNetworkChecks } from './network-checks.js';
+import { createCycleScheduler, normalizeCycleInterval } from './scheduler.js';
 
 const log = pino({ name: 'nexus-worker', level: process.env.LOG_LEVEL ?? 'info' });
 const pool = createPool();
 const db = createDatabase(pool);
-const intervalMs = Math.max(5_000, Number(process.env.CHECK_INTERVAL_MS ?? 60_000));
-let running = false;
-
+const intervalMs = normalizeCycleInterval(process.env.CHECK_INTERVAL_MS);
 async function tick() {
-  if (running) return;
-  running = true;
   try {
     await collectInfrastructure(
       { url: process.env.NEXUS_COLLECTOR_URL, token: process.env.NEXUS_COLLECTOR_TOKEN },
@@ -40,19 +36,6 @@ async function tick() {
           },
           'health check completed',
         );
-        if (outcome.event) {
-          const title =
-            outcome.event === 'opened'
-              ? `NEXUS: ${service.name} unavailable`
-              : `NEXUS: ${service.name} recovered`;
-          await notifyNtfy({
-            title,
-            message: `${service.name}: ${result.errorMessage ?? 'HTTP health check succeeded'}`,
-            tags: [outcome.event === 'opened' ? 'warning' : 'white_check_mark'],
-          }).catch((error) =>
-            log.warn({ err: error, serviceId: service.id }, 'ntfy notification failed'),
-          );
-        }
       }),
     );
     await processNetworkChecks(db)
@@ -63,20 +46,35 @@ async function tick() {
     await processBackups(db)
       .then(({ notificationsProcessed }) => {
         if (notificationsProcessed)
-          log.info({ notificationsProcessed }, 'backup notifications processed');
+          log.info({ notificationsProcessed }, 'notification outbox deliveries processed');
       })
       .catch((error) => log.warn({ err: error }, 'backup monitoring cycle failed'));
   } catch (error) {
     log.error({ err: error }, 'health check cycle failed');
-  } finally {
-    running = false;
   }
 }
 
-await tick();
-const timer = setInterval(() => void tick(), intervalMs);
+const scheduler = createCycleScheduler(tick);
+const scheduledTimer = setInterval(() => void scheduler.run(), intervalMs);
+let shutdownPromise: Promise<void> | undefined;
+
+function shutdown() {
+  if (shutdownPromise) return shutdownPromise;
+  clearInterval(scheduledTimer);
+  shutdownPromise = (async () => {
+    await scheduler.stop();
+    await pool.end();
+    process.exit(0);
+  })();
+  return shutdownPromise;
+}
+
 for (const signal of ['SIGINT', 'SIGTERM'])
   process.on(signal, () => {
-    clearInterval(timer);
-    void pool.end().then(() => process.exit(0));
+    void shutdown().catch((error) => {
+      log.error({ err: error }, 'worker shutdown failed');
+      process.exit(1);
+    });
   });
+
+await scheduler.run();

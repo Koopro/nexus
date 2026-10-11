@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { apiFetch } from './api-client';
 
 type TargetStatus = 'healthy' | 'degraded' | 'unreachable' | 'unknown' | 'stale' | 'disabled';
 type Target = {
@@ -161,8 +162,8 @@ export default function NetworkObservability() {
   const refresh = useCallback(async () => {
     try {
       const [networkResponse, serviceResponse] = await Promise.all([
-        fetch('/api/v1/network/overview'),
-        fetch('/api/v1/logical-services'),
+        apiFetch('/api/v1/network/overview'),
+        apiFetch('/api/v1/logical-services'),
       ]);
       if (!networkResponse.ok) throw new Error(await responseError(networkResponse));
       const body: { data: { targets: Target[]; telemetry: object } } = await networkResponse.json();
@@ -181,8 +182,8 @@ export default function NetworkObservability() {
         setIncidents([]);
       } else {
         const [historyResponse, incidentResponse] = await Promise.all([
-          fetch(`/api/v1/network/targets/${nextId}/observations`),
-          fetch(`/api/v1/network/targets/${nextId}/incidents`),
+          apiFetch(`/api/v1/network/targets/${nextId}/observations`),
+          apiFetch(`/api/v1/network/targets/${nextId}/incidents`),
         ]);
         if (!historyResponse.ok) throw new Error(await responseError(historyResponse));
         if (!incidentResponse.ok) throw new Error(await responseError(incidentResponse));
@@ -271,7 +272,7 @@ export default function NetworkObservability() {
       enabled: form.enabled,
     };
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         formMode === 'edit' && selected
           ? `/api/v1/network/targets/${selected.id}`
           : '/api/v1/network/targets',
@@ -298,7 +299,9 @@ export default function NetworkObservability() {
       return;
     setBusy(true);
     try {
-      const response = await fetch(`/api/v1/network/targets/${selected.id}`, { method: 'DELETE' });
+      const response = await apiFetch(`/api/v1/network/targets/${selected.id}`, {
+        method: 'DELETE',
+      });
       if (!response.ok) throw new Error(await responseError(response));
       setSelectedId(null);
       await refresh();
@@ -313,7 +316,7 @@ export default function NetworkObservability() {
     if (!selected) return;
     setBusy(true);
     try {
-      const response = await fetch(`/api/v1/network/targets/${selected.id}`, {
+      const response = await apiFetch(`/api/v1/network/targets/${selected.id}`, {
         method: 'PATCH',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ enabled: !selected.enabled }),

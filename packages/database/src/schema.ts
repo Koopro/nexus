@@ -354,6 +354,7 @@ export const backupNotificationOutbox = pgTable(
   {
     id: serial('id').primaryKey(),
     jobId: integer('job_id').references(() => backupJobs.id, { onDelete: 'cascade' }),
+    serviceId: integer('service_id').references(() => services.id, { onDelete: 'cascade' }),
     networkTargetId: integer('network_target_id').references(() => networkTargets.id, {
       onDelete: 'cascade',
     }),
@@ -381,6 +382,9 @@ export const backupNotificationOutbox = pgTable(
     uniqueIndex('network_notification_transition_unique')
       .on(table.networkTargetId, table.conditionKind, table.transitionCount)
       .where(sql`${table.networkTargetId} IS NOT NULL`),
+    uniqueIndex('service_notification_transition_unique')
+      .on(table.serviceId, table.conditionKind, table.transitionCount)
+      .where(sql`${table.serviceId} IS NOT NULL`),
     index('backup_notification_due_idx').on(table.state, table.nextAttemptAt),
     check(
       'backup_notification_state_check',
@@ -388,11 +392,11 @@ export const backupNotificationOutbox = pgTable(
     ),
     check(
       'backup_notification_event_check',
-      sql`${table.eventType} IN ('failure', 'overdue', 'recovered', 'network_failure', 'network_recovered')`,
+      sql`${table.eventType} IN ('failure', 'overdue', 'recovered', 'network_failure', 'network_recovered', 'service_failure', 'service_recovered')`,
     ),
     check(
       'backup_notification_subject_check',
-      sql`(${table.jobId} IS NOT NULL AND ${table.networkTargetId} IS NULL) OR (${table.jobId} IS NULL AND ${table.networkTargetId} IS NOT NULL)`,
+      sql`(${table.jobId} IS NOT NULL AND ${table.serviceId} IS NULL AND ${table.networkTargetId} IS NULL) OR (${table.jobId} IS NULL AND ${table.serviceId} IS NOT NULL AND ${table.networkTargetId} IS NULL) OR (${table.jobId} IS NULL AND ${table.serviceId} IS NULL AND ${table.networkTargetId} IS NOT NULL)`,
     ),
     check('backup_notification_priority_check', sql`${table.priority} BETWEEN 1 AND 5`),
     check('backup_notification_attempts_check', sql`${table.attempts} BETWEEN 0 AND 5`),

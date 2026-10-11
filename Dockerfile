@@ -17,14 +17,18 @@ COPY . .
 FROM base AS web
 ENV NEXUS_API_URL=http://api:3001
 RUN pnpm --filter @nexus/web build
+RUN chown -R node:node /app
+USER node
 CMD ["pnpm", "--filter", "@nexus/web", "start"]
 
 FROM base AS api
+USER node
 CMD ["sh", "-c", "pnpm --filter @nexus/database migrate && pnpm --filter @nexus/api exec tsx src/server.ts"]
 
 FROM base AS worker
+USER node
 CMD ["pnpm", "--filter", "@nexus/worker", "exec", "tsx", "src/index.ts"]
 
 FROM base AS collector
+USER node
 CMD ["pnpm", "--filter", "@nexus/collector", "exec", "tsx", "src/server.ts"]
-
