@@ -2,6 +2,13 @@
   "version": "7",
   "dialect": "postgresql",
   "entries": [
-    { "idx": 0, "version": "7", "when": 1760121600000, "tag": "0000_initial", "breakpoints": true }
+    { "idx": 0, "version": "7", "when": 1760121600000, "tag": "0000_initial", "breakpoints": true },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1791730800000,
+      "tag": "0001_open_incident_constraint",
+      "breakpoints": true
+    }
   ]
 }

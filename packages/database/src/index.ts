@@ -64,6 +64,10 @@ export async function acknowledgeIncident(db: Database, id: number, actor: strin
 
 export async function recordObservation(db: Database, serviceId: number, result: ObservationInput) {
   return db.transaction(async (tx) => {
+    const locked = await tx.execute(
+      sql`SELECT id FROM services WHERE id = ${serviceId} FOR UPDATE`,
+    );
+    if (!locked.rows[0]) throw new Error(`Service ${serviceId} was removed`);
     const service = await tx.query.services.findFirst({ where: eq(schema.services.id, serviceId) });
     if (!service) throw new Error(`Service ${serviceId} was removed`);
     await tx.insert(schema.healthObservations).values({ serviceId, ...result });
@@ -99,9 +103,12 @@ export async function recordObservation(db: Database, serviceId: number, result:
 }
 
 export async function dueServices(db: Database) {
-  return db
-    .execute(
-      sql`SELECT * FROM services WHERE enabled = true AND (last_checked_at IS NULL OR last_checked_at + (interval_seconds * interval '1 second') <= now()) ORDER BY last_checked_at NULLS FIRST LIMIT 25`,
-    )
-    .then((result) => result.rows as (typeof schema.services.$inferSelect)[]);
+  return db.query.services.findMany({
+    where: and(
+      eq(schema.services.enabled, true),
+      sql`(${schema.services.lastCheckedAt} IS NULL OR ${schema.services.lastCheckedAt} + (${schema.services.intervalSeconds} * interval '1 second') <= now())`,
+    ),
+    orderBy: [sql`${schema.services.lastCheckedAt} NULLS FIRST`],
+    limit: 25,
+  });
 }

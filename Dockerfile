@@ -14,6 +14,7 @@ RUN pnpm install --frozen-lockfile
 COPY . .
 
 FROM base AS web
+ENV NEXUS_API_URL=http://api:3001
 RUN pnpm --filter @nexus/web build
 CMD ["pnpm", "--filter", "@nexus/web", "start"]
 

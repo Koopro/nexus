@@ -4,7 +4,7 @@
 
 Implemented: monorepo foundations, versioned API, PostgreSQL/Drizzle schema and migrations, configured HTTP checks, bounded worker execution, history, deduplicated incidents, acknowledgement/recovery, optional ntfy notifications, dark dashboard, Compose deployment, and automated tests.
 
-Local validation note: source checks, unit/API tests, production web build, Compose-file validation, and browser smoke test have been run. Docker Desktop's Linux daemon was unavailable on the development workstation, so a database-backed Compose run remains the final environment-dependent validation step.
+Local validation note: source checks, unit/API tests, production web build, Compose-file validation, browser smoke test, and isolated Docker integration verification have been run. CI provisions a disposable PostgreSQL instance, runs migrations, and verifies the expected schema. See `docs/VERIFICATION.md` for the live verification evidence.
 
 Deferred deliberately: host/Docker/Home Assistant integrations, network topology, Minecraft operations, authentication, and public exposure. These belong to later milestones after the MVP is operated privately.
 

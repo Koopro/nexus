@@ -9,7 +9,7 @@ Browser -> web (Next.js) -> api (/api/v1) -> PostgreSQL
                              worker -- health observations
 ```
 
-The worker selects due checks using row locking, makes bounded outbound requests, then persists each result transactionally. An open incident is unique per service, preventing duplicated alerts during prolonged outages. Recovery resolves that same incident.
+The worker selects due checks, makes bounded outbound requests, then locks the corresponding service row while persisting each result transactionally. A partial unique index permits only one open incident per service, preventing duplicated alerts during prolonged outages. Recovery resolves that same incident.
 
 ### API conventions
 

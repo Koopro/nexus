@@ -13,6 +13,7 @@
     "test": "vitest run --passWithNoTests",
     "generate": "drizzle-kit generate",
     "migrate": "tsx src/migrate.ts",
+    "verify": "tsx src/verify.ts",
     "seed": "tsx src/seed.ts"
   },
   "dependencies": {
