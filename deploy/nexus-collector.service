@@ -1,0 +1,26 @@
+[Unit]
+Description=NEXUS read-only infrastructure collector
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=@COLLECTOR_USER@
+Group=@COLLECTOR_GROUP@
+# Replace these host-specific paths before installing this service template.
+SupplementaryGroups=@DOCKER_SOCKET_GROUP@
+WorkingDirectory=@NEXUS_REPOSITORY_PATH@
+EnvironmentFile=@COLLECTOR_ENV_FILE@
+ExecStart=@PNPM_EXECUTABLE@ --filter @nexus/collector exec tsx src/server.ts
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

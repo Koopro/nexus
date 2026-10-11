@@ -1,4 +1,5 @@
 import {
+  bigint,
   boolean,
   index,
   integer,
@@ -71,3 +72,34 @@ export const auditRecords = pgTable('audit_records', {
   details: text('details').notNull().default('{}'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const dockerContainers = pgTable('docker_containers', {
+  containerId: text('container_id').primaryKey(),
+  name: text('name').notNull(),
+  image: text('image').notNull(),
+  state: text('state').notNull(),
+  health: text('health'),
+  restartCount: integer('restart_count').notNull().default(0),
+  startedAt: timestamp('started_at', { withTimezone: true }),
+  status: text('status').notNull(),
+  firstSeenAt: timestamp('first_seen_at', { withTimezone: true }).notNull().defaultNow(),
+  observedAt: timestamp('observed_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const hostMetrics = pgTable(
+  'host_metrics',
+  {
+    id: serial('id').primaryKey(),
+    cpuPercent: integer('cpu_percent'),
+    dockerAvailable: boolean('docker_available').notNull().default(false),
+    memoryTotalBytes: bigint('memory_total_bytes', { mode: 'number' }).notNull(),
+    memoryAvailableBytes: bigint('memory_available_bytes', { mode: 'number' }).notNull(),
+    diskTotalBytes: bigint('disk_total_bytes', { mode: 'number' }).notNull(),
+    diskAvailableBytes: bigint('disk_available_bytes', { mode: 'number' }).notNull(),
+    uptimeSeconds: bigint('uptime_seconds', { mode: 'number' }).notNull(),
+    networkRxBytes: bigint('network_rx_bytes', { mode: 'number' }).notNull(),
+    networkTxBytes: bigint('network_tx_bytes', { mode: 'number' }).notNull(),
+    observedAt: timestamp('observed_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [index('host_metrics_observed_idx').on(table.observedAt)],
+);

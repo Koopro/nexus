@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import type { InfrastructureOverview } from '@nexus/contracts';
 
 type Service = {
   id: number;
@@ -36,6 +37,8 @@ export default function Dashboard() {
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [error, setError] = useState('');
+  const [infrastructure, setInfrastructure] = useState<InfrastructureOverview | null>(null);
+  const [infrastructureError, setInfrastructureError] = useState('');
   const refresh = async () => {
     try {
       const [s, i] = await Promise.all([fetch('/api/v1/services'), fetch('/api/v1/incidents')]);
@@ -47,8 +50,22 @@ export default function Dashboard() {
       setLoading(false);
     }
   };
+  const refreshInfrastructure = async () => {
+    try {
+      const response = await fetch('/api/v1/infrastructure/overview');
+      if (!response.ok) throw new Error('Infrastructure endpoint unavailable');
+      const body: { data: InfrastructureOverview } = await response.json();
+      setInfrastructure(body.data);
+      setInfrastructureError('');
+    } catch {
+      setInfrastructureError('Infrastructure data could not be loaded.');
+    }
+  };
   useEffect(() => {
     void refresh();
+    void refreshInfrastructure();
+    const timer = window.setInterval(() => void refreshInfrastructure(), 30_000);
+    return () => window.clearInterval(timer);
   }, []);
   const healthy = useMemo(
     () => services.filter((service) => service.lastStatus === 'healthy').length,
@@ -131,6 +148,115 @@ export default function Dashboard() {
         )}
       </section>
       <section className="section">
+        <div className="topline">
+          <h2>Infrastructure</h2>
+          <span className="muted">
+            {!infrastructure
+              ? 'Loading collector data…'
+              : !infrastructure.host
+                ? 'No host sample'
+                : infrastructure.stale
+                  ? 'Host metrics are stale'
+                  : infrastructure.available
+                    ? 'Read-only host metrics'
+                    : 'Host collector unavailable'}
+          </span>
+        </div>
+        {infrastructureError ? (
+          <div className="empty">{infrastructureError}</div>
+        ) : !infrastructure ? (
+          <div className="empty">Loading host metrics and Docker inventory…</div>
+        ) : !infrastructure.host ? (
+          <div className="empty">
+            No host collector has reported yet. Configure the optional, read-only collector on the
+            monitored Ubuntu host.
+          </div>
+        ) : (
+          <>
+            <div className="summary infra-summary">
+              <div className="card">
+                <div className="muted">CPU</div>
+                <div className="metric">
+                  {infrastructure.host.cpuPercent ?? '—'}
+                  {infrastructure.host.cpuPercent !== null && '%'}
+                </div>
+              </div>
+              <div className="card">
+                <div className="muted">Memory available</div>
+                <div className="metric">
+                  {formatBytes(infrastructure.host.memoryAvailableBytes)}{' '}
+                  <small>/ {formatBytes(infrastructure.host.memoryTotalBytes)}</small>
+                </div>
+              </div>
+              <div className="card">
+                <div className="muted">Disk available</div>
+                <div className="metric">
+                  {formatBytes(infrastructure.host.diskAvailableBytes)}{' '}
+                  <small>/ {formatBytes(infrastructure.host.diskTotalBytes)}</small>
+                </div>
+              </div>
+              <div className="card">
+                <div className="muted">Host uptime</div>
+                <div className="metric">{formatDuration(infrastructure.host.uptimeSeconds)}</div>
+              </div>
+              <div className="card">
+                <div className="muted">Network received</div>
+                <div className="metric">{formatBytes(infrastructure.host.networkRxBytes)}</div>
+                <small className="muted">Aggregate non-loopback bytes</small>
+              </div>
+              <div className="card">
+                <div className="muted">Network sent</div>
+                <div className="metric">{formatBytes(infrastructure.host.networkTxBytes)}</div>
+                <small className="muted">Aggregate non-loopback bytes</small>
+              </div>
+            </div>
+            <div className="topline">
+              <h3>Docker inventory</h3>
+              <span className="muted">
+                {!infrastructure.dockerAvailable
+                  ? 'Docker inventory unavailable'
+                  : `${infrastructure.containers.length} containers`}
+              </span>
+            </div>
+            {!infrastructure.dockerAvailable ? (
+              <div className="empty">
+                Docker inventory is unavailable. Host metrics may still be current; the dashboard
+                retries automatically.
+              </div>
+            ) : infrastructure.containers.length ? (
+              <div className="container-list">
+                {infrastructure.containers.map((container) => (
+                  <div className="card container-row" key={container.containerId}>
+                    <strong>{container.name}</strong>
+                    <span
+                      className={`status ${
+                        container.state === 'running' &&
+                        (container.health === null || container.health === 'healthy')
+                          ? 'healthy'
+                          : 'unhealthy'
+                      }`}
+                    >
+                      <i className="dot" />
+                      {container.health ?? container.state}
+                    </span>
+                    <span className="muted">
+                      {container.image} · restarts {container.restartCount} · {container.status} ·{' '}
+                      {container.startedAt
+                        ? container.state === 'running'
+                          ? `up ${formatElapsed(container.startedAt)}`
+                          : `last started ${formatElapsed(container.startedAt)} ago`
+                        : 'uptime unavailable'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="empty">The collector reported no containers.</div>
+            )}
+          </>
+        )}
+      </section>
+      <section className="section">
         <h2>Incidents</h2>
         {incidents.length ? (
           <div className="grid">
@@ -197,4 +323,26 @@ export default function Dashboard() {
       )}
     </main>
   );
+}
+
+function formatBytes(value: number) {
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let amount = value;
+  let unit = 0;
+  while (amount >= 1024 && unit < units.length - 1) {
+    amount /= 1024;
+    unit += 1;
+  }
+  return `${amount.toFixed(amount >= 10 || unit === 0 ? 0 : 1)} ${units[unit]}`;
+}
+
+function formatDuration(seconds: number) {
+  const days = Math.floor(seconds / 86_400);
+  const hours = Math.floor((seconds % 86_400) / 3_600);
+  const minutes = Math.floor((seconds % 3_600) / 60);
+  return [days && `${days}d`, hours && `${hours}h`, `${minutes}m`].filter(Boolean).join(' ');
+}
+
+function formatElapsed(startedAt: string) {
+  return formatDuration(Math.max(0, Math.floor((Date.now() - Date.parse(startedAt)) / 1000)));
 }

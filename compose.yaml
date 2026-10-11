@@ -40,6 +40,8 @@ services:
       CHECK_INTERVAL_MS: ${CHECK_INTERVAL_MS:-60000}
       NTFY_TOPIC: ${NTFY_TOPIC:-}
       NTFY_BASE_URL: ${NTFY_BASE_URL:-https://ntfy.sh}
+      NEXUS_COLLECTOR_URL: ${NEXUS_COLLECTOR_URL:-}
+      NEXUS_COLLECTOR_TOKEN: ${NEXUS_COLLECTOR_TOKEN:-}
     depends_on: { db: { condition: service_healthy } }
     networks: [nexus]
     restart: unless-stopped

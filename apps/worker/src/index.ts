@@ -1,7 +1,14 @@
 import pino from 'pino';
-import { createDatabase, createPool, dueServices, recordObservation } from '@nexus/database';
+import {
+  createDatabase,
+  createPool,
+  dueServices,
+  recordObservation,
+  saveInfrastructureSnapshot,
+} from '@nexus/database';
 import { notifyNtfy } from '@nexus/integrations';
 import { checkHttp } from './check.js';
+import { collectInfrastructure } from './infrastructure.js';
 
 const log = pino({ name: 'nexus-worker', level: process.env.LOG_LEVEL ?? 'info' });
 const pool = createPool();
@@ -13,6 +20,10 @@ async function tick() {
   if (running) return;
   running = true;
   try {
+    await collectInfrastructure(
+      { url: process.env.NEXUS_COLLECTOR_URL, token: process.env.NEXUS_COLLECTOR_TOKEN },
+      (snapshot) => saveInfrastructureSnapshot(db, snapshot),
+    ).catch((error) => log.warn({ err: error }, 'infrastructure collection failed'));
     const services = await dueServices(db);
     await Promise.all(
       services.map(async (service) => {

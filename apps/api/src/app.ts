@@ -1,11 +1,17 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import { ZodError, z } from 'zod';
-import { acknowledgementSchema, serviceInputSchema } from '@nexus/contracts';
+import {
+  acknowledgementSchema,
+  infrastructureOverviewSchema,
+  serviceInputSchema,
+} from '@nexus/contracts';
 import {
   acknowledgeIncident,
   createService,
   getService,
   listIncidents,
+  latestHostMetrics,
+  listDockerContainers,
   listServices,
   serviceHistory,
   type Database,
@@ -56,6 +62,26 @@ export function buildApp(db: Database, readiness: () => Promise<void>): FastifyI
     return { data: { ...service, history: await serviceHistory(db, id) } };
   });
   app.get('/api/v1/incidents', async () => ({ data: await listIncidents(db) }));
+  app.get('/api/v1/infrastructure/overview', async () => {
+    const host = await latestHostMetrics(db);
+    const maxAgeMs = Number(process.env.NEXUS_INFRASTRUCTURE_MAX_AGE_SECONDS ?? 180) * 1000;
+    const stale = !host || Date.now() - host.observedAt.getTime() > maxAgeMs;
+    const dockerAvailable = Boolean(host && !stale && host.dockerAvailable);
+    const containers = dockerAvailable ? await listDockerContainers(db) : [];
+    const data = infrastructureOverviewSchema.parse({
+      host: host ? { ...host, observedAt: host.observedAt.toISOString() } : null,
+      containers: containers.map((container) => ({
+        ...container,
+        startedAt: container.startedAt?.toISOString() ?? null,
+        firstSeenAt: container.firstSeenAt.toISOString(),
+        observedAt: container.observedAt.toISOString(),
+      })),
+      dockerAvailable,
+      available: Boolean(host) && !stale,
+      stale,
+    });
+    return { data };
+  });
   app.post('/api/v1/incidents/:id/acknowledge', async (request, reply) => {
     const id = z.coerce
       .number()

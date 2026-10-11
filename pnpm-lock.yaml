@@ -45,6 +45,22 @@ importers:
         specifier: ^4.19.4
         version: 4.23.15
 
+  apps/collector:
+    dependencies:
+      '@nexus/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      fastify:
+        specifier: ^5.3.2
+        version: 5.12.5
+      pino:
+        specifier: ^9.7.0
+        version: 9.14.0
+    devDependencies:
+      tsx:
+        specifier: ^4.19.4
+        version: 4.23.15
+
   apps/web:
     dependencies:
       '@nexus/contracts':
@@ -75,6 +91,9 @@ importers:
 
   apps/worker:
     dependencies:
+      '@nexus/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@nexus/database':
         specifier: workspace:*
         version: link:../../packages/database

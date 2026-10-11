@@ -1,7 +1,7 @@
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, notInArray, sql } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
-import type { ServiceInput } from '@nexus/contracts';
+import type { CollectorSnapshot, ServiceInput } from '@nexus/contracts';
 import * as schema from './schema.js';
 import { healthTransition } from './incident.js';
 
@@ -41,6 +41,57 @@ export async function serviceHistory(db: Database, id: number, limit = 100) {
 
 export async function listIncidents(db: Database) {
   return db.query.incidents.findMany({ orderBy: [desc(schema.incidents.openedAt)] });
+}
+
+export async function latestHostMetrics(db: Database) {
+  return db.query.hostMetrics.findFirst({ orderBy: [desc(schema.hostMetrics.observedAt)] });
+}
+
+export async function listDockerContainers(db: Database) {
+  return db.query.dockerContainers.findMany({ orderBy: [schema.dockerContainers.name] });
+}
+
+export async function saveInfrastructureSnapshot(db: Database, snapshot: CollectorSnapshot) {
+  return db.transaction(async (tx) => {
+    const observedAt = new Date(snapshot.collectedAt);
+    await tx.insert(schema.hostMetrics).values({
+      ...snapshot.host,
+      dockerAvailable: snapshot.docker.available,
+      observedAt,
+    });
+    if (snapshot.docker.available) {
+      const containerIds = snapshot.docker.containers.map((container) => container.containerId);
+      if (containerIds.length) {
+        await tx
+          .delete(schema.dockerContainers)
+          .where(notInArray(schema.dockerContainers.containerId, containerIds));
+      } else {
+        await tx.delete(schema.dockerContainers);
+      }
+    }
+    for (const container of snapshot.docker.containers) {
+      await tx
+        .insert(schema.dockerContainers)
+        .values({
+          ...container,
+          startedAt: container.startedAt ? new Date(container.startedAt) : null,
+          observedAt,
+        })
+        .onConflictDoUpdate({
+          target: schema.dockerContainers.containerId,
+          set: {
+            name: container.name,
+            image: container.image,
+            state: container.state,
+            health: container.health,
+            restartCount: container.restartCount,
+            startedAt: container.startedAt ? new Date(container.startedAt) : null,
+            status: container.status,
+            observedAt,
+          },
+        });
+    }
+  });
 }
 
 export async function acknowledgeIncident(db: Database, id: number, actor: string, note?: string) {

@@ -5,6 +5,7 @@ RUN corepack enable
 WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json prettier.config.mjs ./
 COPY apps/api/package.json apps/api/package.json
+COPY apps/collector/package.json apps/collector/package.json
 COPY apps/web/package.json apps/web/package.json
 COPY apps/worker/package.json apps/worker/package.json
 COPY packages/contracts/package.json packages/contracts/package.json
@@ -23,4 +24,7 @@ CMD ["sh", "-c", "pnpm --filter @nexus/database migrate && pnpm --filter @nexus/
 
 FROM base AS worker
 CMD ["pnpm", "--filter", "@nexus/worker", "exec", "tsx", "src/index.ts"]
+
+FROM base AS collector
+CMD ["pnpm", "--filter", "@nexus/collector", "exec", "tsx", "src/server.ts"]
 

@@ -197,6 +197,25 @@ h1 {
   border-radius: 14px;
   text-align: center;
 }
+.infra-summary {
+  margin-bottom: 16px;
+}
+.metric small {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+.container-list {
+  display: grid;
+  gap: 8px;
+}
+.container-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 0.8fr) minmax(100px, 0.5fr) minmax(180px, 1.7fr);
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+}
 @media (max-width: 650px) {
   .shell {
     padding: 26px 16px;

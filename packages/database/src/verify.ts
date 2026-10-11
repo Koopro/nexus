@@ -1,6 +1,13 @@
 import { createPool } from './index.js';
 
-const expected = ['services', 'health_observations', 'incidents', 'audit_records'];
+const expected = [
+  'services',
+  'health_observations',
+  'incidents',
+  'audit_records',
+  'docker_containers',
+  'host_metrics',
+];
 const pool = createPool();
 try {
   const result = await pool.query<{ table_name: string }>(
@@ -16,6 +23,11 @@ try {
   );
   if (!index.rowCount)
     throw new Error('Migration verification failed; incident uniqueness index is missing');
+  const column = await pool.query<{ column_name: string }>(
+    `SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'host_metrics' AND column_name = 'docker_available'`,
+  );
+  if (!column.rowCount)
+    throw new Error('Migration verification failed; Docker availability column is missing');
   console.log('NEXUS database schema verified');
 } finally {
   await pool.end();

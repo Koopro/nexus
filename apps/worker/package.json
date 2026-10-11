@@ -10,6 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@nexus/contracts": "workspace:*",
     "@nexus/database": "workspace:*",
     "@nexus/integrations": "workspace:*",
     "pino": "^9.7.0"
