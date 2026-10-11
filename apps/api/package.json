@@ -1,0 +1,22 @@
+{
+  "name": "@nexus/api",
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "lint": "prettier --check .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@nexus/contracts": "workspace:*",
+    "@nexus/database": "workspace:*",
+    "fastify": "^5.3.2",
+    "pino": "^9.7.0",
+    "zod": "^3.24.3"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.4"
+  }
+}

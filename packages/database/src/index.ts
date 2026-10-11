@@ -1,0 +1,107 @@
+import { and, desc, eq, sql } from 'drizzle-orm';
+import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { Pool } from 'pg';
+import type { ServiceInput } from '@nexus/contracts';
+import * as schema from './schema.js';
+import { healthTransition } from './incident.js';
+
+export { schema };
+export type Database = NodePgDatabase<typeof schema>;
+export const createPool = (connectionString = process.env.DATABASE_URL) =>
+  new Pool({ connectionString, max: 10 });
+export const createDatabase = (pool: Pool): Database => drizzle(pool, { schema });
+
+export type ObservationInput = {
+  status: 'healthy' | 'unhealthy';
+  statusCode?: number;
+  latencyMs?: number;
+  errorMessage?: string;
+};
+
+export async function listServices(db: Database) {
+  return db.query.services.findMany({ orderBy: [schema.services.name] });
+}
+
+export async function createService(db: Database, input: ServiceInput) {
+  const [service] = await db.insert(schema.services).values(input).returning();
+  return service;
+}
+
+export async function getService(db: Database, id: number) {
+  return db.query.services.findFirst({ where: eq(schema.services.id, id) });
+}
+
+export async function serviceHistory(db: Database, id: number, limit = 100) {
+  return db.query.healthObservations.findMany({
+    where: eq(schema.healthObservations.serviceId, id),
+    orderBy: [desc(schema.healthObservations.observedAt)],
+    limit,
+  });
+}
+
+export async function listIncidents(db: Database) {
+  return db.query.incidents.findMany({ orderBy: [desc(schema.incidents.openedAt)] });
+}
+
+export async function acknowledgeIncident(db: Database, id: number, actor: string, note?: string) {
+  return db.transaction(async (tx) => {
+    const [incident] = await tx
+      .update(schema.incidents)
+      .set({ acknowledgedAt: new Date(), acknowledgedBy: actor, acknowledgementNote: note })
+      .where(and(eq(schema.incidents.id, id), eq(schema.incidents.state, 'open')))
+      .returning();
+    if (!incident) return undefined;
+    await tx.insert(schema.auditRecords).values({
+      action: 'incident.acknowledged',
+      actor,
+      resourceType: 'incident',
+      resourceId: String(id),
+      details: JSON.stringify({ note }),
+    });
+    return incident;
+  });
+}
+
+export async function recordObservation(db: Database, serviceId: number, result: ObservationInput) {
+  return db.transaction(async (tx) => {
+    const service = await tx.query.services.findFirst({ where: eq(schema.services.id, serviceId) });
+    if (!service) throw new Error(`Service ${serviceId} was removed`);
+    await tx.insert(schema.healthObservations).values({ serviceId, ...result });
+    const open = await tx.query.incidents.findFirst({
+      where: and(eq(schema.incidents.serviceId, serviceId), eq(schema.incidents.state, 'open')),
+    });
+    const transition = healthTransition({
+      status: result.status,
+      previousFailures: service.consecutiveFailures,
+      failureThreshold: service.failureThreshold,
+      hasOpenIncident: Boolean(open),
+    });
+    const { consecutiveFailures } = transition;
+    await tx
+      .update(schema.services)
+      .set({
+        consecutiveFailures,
+        lastStatus: result.status,
+        lastCheckedAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(eq(schema.services.id, serviceId));
+    if (transition.event === 'opened') {
+      await tx.insert(schema.incidents).values({ serviceId });
+    } else if (transition.event === 'resolved' && open) {
+      await tx
+        .update(schema.incidents)
+        .set({ state: 'resolved', resolvedAt: new Date() })
+        .where(eq(schema.incidents.id, open.id));
+    }
+    return { service, event: transition.event, consecutiveFailures };
+  });
+}
+
+export async function dueServices(db: Database) {
+  return db
+    .execute(
+      sql`SELECT * FROM services WHERE enabled = true AND (last_checked_at IS NULL OR last_checked_at + (interval_seconds * interval '1 second') <= now()) ORDER BY last_checked_at NULLS FIRST LIMIT 25`,
+    )
+    .then((result) => result.rows as (typeof schema.services.$inferSelect)[]);
+}
