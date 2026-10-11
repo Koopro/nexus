@@ -754,3 +754,214 @@ h1 {
     flex-wrap: wrap;
   }
 }
+
+.network-counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+  gap: 10px;
+  margin: 18px 0;
+}
+.network-count {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 14px;
+  text-transform: capitalize;
+}
+.network-count strong {
+  font-size: 20px;
+}
+.network-telemetry {
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+  padding: 11px 14px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.network-form {
+  margin-top: 16px;
+}
+.network-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 18px 0;
+}
+.network-form-grid label,
+.network-filter {
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.network-form-grid input,
+.network-form-grid select,
+.network-filter input {
+  min-width: 0;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: #09101b;
+  color: var(--text);
+  padding: 10px;
+}
+.network-layout {
+  display: grid;
+  grid-template-columns: minmax(280px, 1fr) minmax(0, 1.5fr);
+  gap: 16px;
+  align-items: start;
+  margin-top: 16px;
+}
+.network-list-panel {
+  min-width: 0;
+}
+.network-filter {
+  margin-bottom: 10px;
+}
+.network-target-list {
+  overflow-x: auto;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+}
+.network-table-head,
+.network-target-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 1.4fr) minmax(95px, 0.8fr) minmax(70px, 0.6fr) minmax(
+      130px,
+      1fr
+    );
+  gap: 10px;
+  align-items: center;
+  min-width: 560px;
+  padding: 10px 12px;
+  font-size: 12px;
+}
+.network-table-head {
+  color: var(--muted);
+  border-bottom: 1px solid var(--edge);
+}
+.network-target-row {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--edge);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.network-target-row:last-child {
+  border-bottom: 0;
+}
+.network-target-row:hover,
+.network-target-row.selected {
+  background: #152237;
+}
+.network-target-row > span:first-child {
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.network-target-row small {
+  color: var(--muted);
+}
+.network-state {
+  display: inline-flex;
+  width: fit-content;
+  border: 1px solid #526078;
+  border-radius: 999px;
+  padding: 3px 8px;
+  color: #bdc7d6;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.network-state.healthy {
+  border-color: #28704f;
+  color: #77e0ae;
+}
+.network-state.degraded,
+.network-state.stale {
+  border-color: #92682b;
+  color: #f5c878;
+}
+.network-state.unreachable {
+  border-color: #804455;
+  color: #ff91a8;
+}
+.network-state.unknown,
+.network-state.disabled {
+  border-style: dashed;
+  color: var(--muted);
+}
+.network-detail {
+  min-width: 0;
+}
+.network-detail h3 {
+  margin: 0 0 7px;
+}
+.network-detail h4 {
+  margin: 18px 0 9px;
+}
+.network-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.network-actions .button {
+  padding: 7px 9px;
+  font-size: 12px;
+}
+.network-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 18px 0;
+  font-size: 12px;
+}
+.network-detail-grid div {
+  min-width: 0;
+}
+.network-detail-grid dt {
+  color: var(--muted);
+}
+.network-detail-grid dd {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+.network-history {
+  display: grid;
+  gap: 5px;
+}
+.network-history-row {
+  display: grid;
+  grid-template-columns: 100px minmax(120px, 1fr) 75px minmax(80px, 0.7fr);
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--edge);
+  padding: 7px 0;
+  font-size: 11px;
+}
+.network-history-row > span:last-child {
+  overflow-wrap: anywhere;
+}
+.network-incidents {
+  padding-left: 20px;
+  font-size: 12px;
+}
+@media (max-width: 900px) {
+  .network-layout {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 560px) {
+  .network-form-grid,
+  .network-detail-grid {
+    grid-template-columns: 1fr;
+  }
+  .network-actions {
+    margin-top: 10px;
+  }
+  .network-history-row {
+    grid-template-columns: 85px 1fr;
+  }
+}

@@ -30,6 +30,13 @@
       "when": 1791752400000,
       "tag": "0004_backup_visibility",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1791754800000,
+      "tag": "0005_network_observability",
+      "breakpoints": true
     }
   ]
 }

@@ -23,6 +23,19 @@ export {
   updateBackupJob,
 } from './backups.js';
 export {
+  NetworkTargetError,
+  createNetworkTarget,
+  deleteNetworkTarget,
+  dueNetworkTargets,
+  getNetworkTarget,
+  listNetworkObservations,
+  listNetworkTargets,
+  networkOverview,
+  networkTargetIncidents,
+  recordNetworkObservation,
+  updateNetworkTarget,
+} from './network.js';
+export {
   TopologyError,
   createsDependencyCycle,
   createLogicalService,

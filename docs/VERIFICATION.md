@@ -59,3 +59,16 @@ Milestone 2C verification used a dedicated disposable PostgreSQL 17 container an
 - `git diff --check` passed.
 
 The notification adapter was exercised against injected fetch and an in-process local mock ntfy HTTP server, including success, authorization/server errors, timeouts, and unconfigured behavior. Reporting/API tests cover missing and invalid credentials, request-size and rate limits, validation, idempotency, and secret redaction. No real backup workflow, backup target, ntfy topic, ntfy server, live Docker socket, or Ubuntu collector was accessed. The reporting integration and ntfy configuration therefore still require operator setup and private-route review. The test container was disposable; no existing homelab containers or services were changed.
+
+## Milestone 2D network observability (2026-10-12)
+
+Validation used a disposable PostgreSQL 17 container bound only to `127.0.0.1:6971` and databases named with the required `nexus_m2d_test` prefix. The standard migration runner and schema verifier passed on an empty database through migration 0005. An upgrade database applied migrations 0000-0004, then received fixture service, health-history, open-incident, Docker-resource, logical-service, backup-job, and outbox records before migration 0005 was applied. The verifier passed afterward and SQL checks confirmed all fixture records and the Docker resource key remained intact.
+
+- `pnpm -r test`: passed with 63 tests; 17 database integration cases for suites requiring milestone-specific databases were skipped.
+- `pnpm --filter @nexus/database exec vitest run src/network.integration.test.ts` with `NEXUS_TEST_DATABASE_URL` set to the disposable test database: all 7 PostgreSQL-backed network integration tests passed, including thresholded incident open/recovery, stale state, disabled targets, concurrent parent-cycle rejection, history retention, and atomic probe claims.
+- `pnpm test:e2e`: all 9 browser regression tests passed, including both network-target flows. Network API responses and observations were mocked in Playwright.
+- `pnpm -r typecheck`, `pnpm -r lint`, `pnpm exec prettier --check .`, and `pnpm -r build`: passed.
+- `git diff --check`: passed.
+- `docker compose -p nexus config --quiet`: passed. Resolved Compose configuration publishes only `127.0.0.1:8780:3000`; the database has no published port.
+
+Probe tests used injected DNS/TCP results and one local HTTP mock server to verify HEAD handling, redirect rejection, timeout/error classification, address pinning policy, and blocked destinations. No subnet discovery or live device/host probes were performed. No Starlink Mini, TL-SG108E, or Cudy AP3600 telemetry interface was verified; no ICMP, packet-loss, throughput, SNMP, or vendor telemetry is implemented. No live Ubuntu collector, Docker socket, homelab service, real ntfy topic, or notification delivery was accessed. The local test database container was disposable; the normal Compose project was not started or modified.

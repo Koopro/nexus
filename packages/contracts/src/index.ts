@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import { z } from 'zod';
 
 export const serviceInputSchema = z.object({
@@ -77,6 +78,270 @@ export const infrastructureOverviewSchema = z.object({
 });
 
 export type InfrastructureOverview = z.infer<typeof infrastructureOverviewSchema>;
+
+const networkHostnameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(253)
+  .refine(
+    (value) =>
+      value === value.trim() &&
+      !value.includes('://') &&
+      !/[/?#@]/.test(value) &&
+      ![
+        'localhost',
+        'api',
+        'db',
+        'web',
+        'worker',
+        'host.docker.internal',
+        'gateway.docker.internal',
+      ].includes(value.toLowerCase().replace(/\.$/, '')) &&
+      !value.toLowerCase().endsWith('.localhost') &&
+      !value.toLowerCase().endsWith('.docker.internal') &&
+      (value.includes(':')
+        ? /^\[[0-9a-fA-F:]+\]$/.test(value) &&
+          isIP(value.replace(/^\[|\]$/g, '')) === 6 &&
+          isNetworkAddressAllowed(value)
+        : /^(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)(?:\.(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?))*\.?$/.test(
+            value,
+          ) &&
+          (!/^[0-9.]+$/.test(value) || (isIP(value) === 4 && isNetworkAddressAllowed(value)))),
+    'Enter a hostname or IP address without a scheme, credentials, path, or port',
+  );
+
+export function isNetworkAddressAllowed(address: string) {
+  const unwrapped = address.replace(/^\[|\]$/g, '');
+  const version = isIP(unwrapped);
+  if (version === 4) {
+    const [a, b, c, d] = unwrapped.split('.').map(Number);
+    if ([a, b, c, d].some((octet) => octet! < 0 || octet! > 255)) return false;
+    return !(
+      a === 0 ||
+      a === 127 ||
+      (a === 169 && b === 254) ||
+      a! >= 224 ||
+      (a === 100 && b! >= 64 && b! <= 127) ||
+      (a === 192 && b === 88 && c === 99) ||
+      (a === 192 && b === 0 && (c === 0 || c === 2)) ||
+      (a === 198 && (b === 18 || b === 19 || (b === 51 && c === 100))) ||
+      (a === 203 && b === 0 && c === 113) ||
+      (a === 255 && b === 255 && c === 255 && d === 255)
+    );
+  }
+  if (version !== 6) return false;
+  const groups = expandIpv6(unwrapped);
+  if (!groups) return false;
+  if (groups.slice(0, 6).every((group) => group === 0)) return false;
+  if ((groups[0]! & 0xffc0) === 0xfe80 || (groups[0]! & 0xff00) === 0xff00) return false;
+  if ((groups[0]! & 0xffc0) === 0xfec0 || groups[0] === 0x2002) return false;
+  if (groups[0] === 0x2001 && groups[1]! <= 0x01ff) return false;
+  if (groups[0] === 0x0064 && groups[1] === 0xff9b && (groups[2] === 0 || groups[2] === 1))
+    return false;
+  if (groups[0] === 0x2001 && groups[1] === 0x0db8) return false;
+  if (groups.slice(0, 5).every((group) => group === 0) && groups[5] === 0xffff) {
+    const high = groups[6]!;
+    const low = groups[7]!;
+    return isNetworkAddressAllowed(`${high >>> 8}.${high & 255}.${low >>> 8}.${low & 255}`);
+  }
+  return true;
+}
+
+function expandIpv6(address: string) {
+  if (address.includes('.')) {
+    const separator = address.lastIndexOf(':');
+    const embedded = address.slice(separator + 1);
+    if (isIP(embedded) !== 4) return null;
+    const [a, b, c, d] = embedded.split('.').map(Number);
+    address = `${address.slice(0, separator)}:${((a! << 8) | b!).toString(16)}:${((c! << 8) | d!).toString(16)}`;
+  }
+  const parts = address.split('::');
+  if (parts.length > 2) return null;
+  const left = parts[0] ? parts[0].split(':') : [];
+  const right = parts[1] ? parts[1].split(':') : [];
+  const missing = 8 - left.length - right.length;
+  if ((parts.length === 1 && missing !== 0) || missing < 0) return null;
+  const groups = [...left, ...Array(Math.max(0, missing)).fill('0'), ...right].map((item) =>
+    Number.parseInt(item || '0', 16),
+  );
+  return groups.length === 8 && groups.every(Number.isFinite) ? groups : null;
+}
+
+const networkTargetFields = {
+  name: z.string().trim().min(1).max(120),
+  targetType: z.enum([
+    'network_device',
+    'host',
+    'gateway',
+    'dns_resolver',
+    'tcp_service',
+    'http_endpoint',
+  ]),
+  checkType: z.enum(['http', 'tcp', 'dns']),
+  host: networkHostnameSchema,
+  url: z.string().trim().max(512).nullable().default(null),
+  port: z.number().int().min(1).max(65535).nullable().default(null),
+  resolver: z.string().trim().max(45).nullable().default(null),
+  expectedStatus: z.number().int().min(100).max(599).nullable().default(null),
+  description: z.string().trim().max(500).default(''),
+  tags: z.array(z.string().trim().min(1).max(40)).max(20).default([]),
+  location: z.string().trim().max(120).nullable().default(null),
+  logicalServiceId: z.number().int().positive().max(2_147_483_647).nullable().default(null),
+  parentTargetId: z.number().int().positive().max(2_147_483_647).nullable().default(null),
+  enabled: z.boolean().default(true),
+  intervalSeconds: z.number().int().min(30).max(86400).default(60),
+  timeoutMs: z.number().int().min(250).max(30000).default(3000),
+  staleAfterSeconds: z.number().int().min(60).max(604800).default(180),
+  failureThreshold: z.number().int().min(1).max(10).default(3),
+  recoveryThreshold: z.number().int().min(1).max(10).default(1),
+};
+
+export const networkTargetInputSchema = z
+  .object(networkTargetFields)
+  .strict()
+  .superRefine((target, context) => {
+    const expected = {
+      http: { url: true, port: false, expectedStatus: true },
+      tcp: { url: false, port: true, expectedStatus: false },
+      dns: { url: false, port: false, expectedStatus: false },
+    }[target.checkType];
+    if (Boolean(target.url) !== expected.url)
+      context.addIssue({
+        code: 'custom',
+        path: ['url'],
+        message: 'URL is required only for HTTP checks',
+      });
+    if ((target.port !== null) !== expected.port)
+      context.addIssue({
+        code: 'custom',
+        path: ['port'],
+        message: 'Port is required only for TCP checks',
+      });
+    if ((target.expectedStatus !== null) !== expected.expectedStatus)
+      context.addIssue({
+        code: 'custom',
+        path: ['expectedStatus'],
+        message: 'Expected status is required only for HTTP checks',
+      });
+    if (target.checkType === 'http' && target.url) {
+      try {
+        const url = new URL(target.url);
+        const targetHost = target.host
+          .replace(/^\[|\]$/g, '')
+          .toLowerCase()
+          .replace(/\.$/, '');
+        if (
+          !['http:', 'https:'].includes(url.protocol) ||
+          url.username ||
+          url.password ||
+          url.hash ||
+          url.search ||
+          url.hostname
+            .toLowerCase()
+            .replace(/^\[|\]$/g, '')
+            .replace(/\.$/, '') !== targetHost
+        )
+          throw new Error('invalid URL policy');
+      } catch {
+        context.addIssue({
+          code: 'custom',
+          path: ['url'],
+          message:
+            'Use an HTTP(S) URL for the configured host without credentials, query, or fragment',
+        });
+      }
+    }
+    if (target.checkType !== 'dns' && target.resolver !== null)
+      context.addIssue({
+        code: 'custom',
+        path: ['resolver'],
+        message: 'A resolver can be configured only for DNS checks',
+      });
+    if (
+      target.checkType === 'dns' &&
+      target.resolver &&
+      (isIP(target.resolver.replace(/^\[|\]$/g, '')) === 0 ||
+        !isNetworkAddressAllowed(target.resolver))
+    )
+      context.addIssue({
+        code: 'custom',
+        path: ['resolver'],
+        message: 'Resolver must be an IP address',
+      });
+    if (target.checkType === 'dns' && isIP(target.host.replace(/^\[|\]$/g, '')) !== 0)
+      context.addIssue({
+        code: 'custom',
+        path: ['host'],
+        message: 'DNS checks require a hostname, not an IP literal',
+      });
+    if (target.targetType === 'http_endpoint' && target.checkType !== 'http')
+      context.addIssue({
+        code: 'custom',
+        path: ['checkType'],
+        message: 'HTTP endpoint targets require an HTTP check',
+      });
+    if (target.targetType === 'tcp_service' && target.checkType !== 'tcp')
+      context.addIssue({
+        code: 'custom',
+        path: ['checkType'],
+        message: 'TCP service targets require a TCP check',
+      });
+    if (target.targetType === 'dns_resolver' && target.checkType !== 'dns')
+      context.addIssue({
+        code: 'custom',
+        path: ['checkType'],
+        message: 'DNS resolver targets require a DNS check',
+      });
+  });
+export type NetworkTargetInput = z.infer<typeof networkTargetInputSchema>;
+export const networkTargetUpdateSchema = networkTargetInputSchema
+  .innerType()
+  .partial()
+  .refine((input) => Object.keys(input).length > 0, 'At least one field is required');
+export type NetworkTargetUpdate = z.infer<typeof networkTargetUpdateSchema>;
+
+export const networkObservationSchema = z.object({
+  id: z.number().int().positive(),
+  targetId: z.number().int().positive(),
+  status: z.enum(['healthy', 'degraded', 'unreachable']),
+  latencyMs: z.number().int().nonnegative().nullable(),
+  statusCode: z.number().int().nullable(),
+  errorCode: z.string().nullable(),
+  observedAt: z.string().datetime(),
+});
+
+export const networkTargetStatusSchema = z.enum([
+  'healthy',
+  'degraded',
+  'unreachable',
+  'unknown',
+  'stale',
+  'disabled',
+]);
+
+export const networkOverviewSchema = z.object({
+  targets: z.array(
+    networkTargetInputSchema.innerType().extend({
+      id: z.number().int().positive(),
+      consecutiveFailures: z.number().int().nonnegative(),
+      consecutiveSuccesses: z.number().int().nonnegative(),
+      lastStatus: z.enum(['healthy', 'degraded', 'unreachable']).nullable(),
+      lastCheckedAt: z.string().datetime().nullable(),
+      lastLatencyMs: z.number().int().nonnegative().nullable(),
+      createdAt: z.string().datetime(),
+      updatedAt: z.string().datetime(),
+      status: networkTargetStatusSchema,
+      stale: z.boolean(),
+      logicalService: z.object({ id: z.number(), slug: z.string(), name: z.string() }).nullable(),
+      parent: z.object({ id: z.number(), name: z.string() }).nullable(),
+    }),
+  ),
+  telemetry: z.object({
+    vendorAdapters: z.literal('unsupported'),
+    icmp: z.literal('unsupported'),
+  }),
+});
 
 const slugSchema = z
   .string()

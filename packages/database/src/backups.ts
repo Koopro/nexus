@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, lte, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, isNotNull, lte, or, sql } from 'drizzle-orm';
 import type { BackupJobInput, BackupJobUpdate, BackupReportInput } from '@nexus/contracts';
 import type { Database } from './index.js';
 import * as schema from './schema.js';
@@ -556,6 +556,7 @@ export async function backupNotificationSummary(db: Database) {
       count: sql<number>`count(*)::integer`,
     })
     .from(schema.backupNotificationOutbox)
+    .where(isNotNull(schema.backupNotificationOutbox.jobId))
     .groupBy(schema.backupNotificationOutbox.state);
   const summary = { pending: 0, retrying: 0, unconfigured: 0, failed: 0 };
   for (const { state, count } of rows) {

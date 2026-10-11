@@ -4,6 +4,7 @@ import Link from 'next/link';
 import type { InfrastructureOverview } from '@nexus/contracts';
 import ServiceTopology from './service-topology';
 import BackupVisibility from './backup-visibility';
+import NetworkObservability from './network-observability';
 
 type Service = {
   id: number;
@@ -117,6 +118,7 @@ export default function Dashboard() {
         </div>
       </section>
       <ServiceTopology />
+      <NetworkObservability />
       <BackupVisibility />
       <section className="section">
         <div className="topline">

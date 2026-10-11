@@ -357,7 +357,7 @@ describe('platform endpoints', () => {
     vi.stubEnv('NTFY_TOPIC', 'fake-private-topic');
     vi.stubEnv('NTFY_TOKEN', 'fake-token-never-return-this');
     const emptySelect = {
-      from: () => ({ groupBy: async () => [] }),
+      from: () => ({ where: () => ({ groupBy: async () => [] }) }),
     };
     const app = buildApp(
       {
@@ -449,6 +449,53 @@ describe('platform endpoints', () => {
     });
     expect(renameSlug.statusCode).toBe(400);
     expect(created.body).not.toContain('private-report-token-is-never-returned-by-the-api');
+    await app.close();
+  });
+
+  it('validates network target requests before persistence', async () => {
+    const db = {
+      $count: async () => 0,
+      insert: () => ({
+        values: (values: Record<string, unknown>) => ({
+          returning: async () => [
+            { ...values, id: 14, createdAt: new Date(), updatedAt: new Date() },
+          ],
+        }),
+      }),
+    };
+    const app = buildApp(db as never, async () => undefined);
+    const invalid = await app.inject({
+      method: 'POST',
+      url: '/api/v1/network/targets',
+      payload: {
+        name: 'Invalid endpoint',
+        targetType: 'http_endpoint',
+        checkType: 'http',
+        host: 'device.example.lan',
+        url: 'file:///etc/passwd',
+        expectedStatus: 200,
+      },
+    });
+    expect(invalid.statusCode).toBe(400);
+    const valid = await app.inject({
+      method: 'POST',
+      url: '/api/v1/network/targets',
+      payload: {
+        name: 'Test endpoint',
+        targetType: 'tcp_service',
+        checkType: 'tcp',
+        host: '192.168.1.20',
+        port: 443,
+      },
+    });
+    expect(valid.statusCode).toBe(201);
+    expect(valid.json().data).toMatchObject({
+      id: 14,
+      targetType: 'tcp_service',
+      checkType: 'tcp',
+      intervalSeconds: 60,
+      timeoutMs: 3000,
+    });
     await app.close();
   });
 });

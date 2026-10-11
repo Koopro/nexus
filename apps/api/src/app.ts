@@ -8,6 +8,9 @@ import {
   backupReportInputSchema,
   backupInventorySchema,
   infrastructureOverviewSchema,
+  networkOverviewSchema,
+  networkTargetInputSchema,
+  networkTargetUpdateSchema,
   logicalServiceInputSchema,
   logicalServiceUpdateSchema,
   serviceDependencyInputSchema,
@@ -40,6 +43,14 @@ import {
   listServiceResourceMappings,
   listBackupAttempts,
   listBackupJobs,
+  NetworkTargetError,
+  createNetworkTarget,
+  deleteNetworkTarget,
+  getNetworkTarget,
+  listNetworkObservations,
+  networkOverview,
+  networkTargetIncidents,
+  updateNetworkTarget,
   listServices,
   serviceHistory,
   getBackupJob,
@@ -87,6 +98,10 @@ export function buildApp(
         error: { code: error.code, message: error.message },
       });
     if (error instanceof BackupError)
+      return reply.status(error.statusCode).send({
+        error: { code: error.code, message: error.message },
+      });
+    if (error instanceof NetworkTargetError)
       return reply.status(error.statusCode).send({
         error: { code: error.code, message: error.message },
       });
@@ -263,6 +278,64 @@ export function buildApp(
   app.get('/api/v1/topology', async () => ({
     data: topologySchema.parse(await getServiceTopology(db, maxInfrastructureAgeSeconds())),
   }));
+  app.get('/api/v1/network/overview', async () => ({
+    data: networkOverviewSchema.parse(await networkOverview(db)),
+  }));
+  app.get('/api/v1/network/targets', async () => ({
+    data: networkOverviewSchema.parse(await networkOverview(db)).targets,
+  }));
+  app.get('/api/v1/network/targets/:id', async (request, reply) => {
+    const id = logicalServiceIdSchema.parse((request.params as { id: string }).id);
+    const target = await getNetworkTarget(db, id);
+    if (!target)
+      return reply.status(404).send({
+        error: { code: 'NETWORK_TARGET_NOT_FOUND', message: 'Network target not found' },
+      });
+    return { data: networkTargetResponse(target) };
+  });
+  app.post('/api/v1/network/targets', async (request, reply) => {
+    const input = networkTargetInputSchema.parse(request.body);
+    const target = await createNetworkTarget(db, input);
+    return reply.status(201).send({ data: networkTargetResponse(target) });
+  });
+  app.patch('/api/v1/network/targets/:id', async (request, reply) => {
+    const id = logicalServiceIdSchema.parse((request.params as { id: string }).id);
+    const input = networkTargetUpdateSchema.parse(request.body);
+    const target = await updateNetworkTarget(db, id, input);
+    if (!target)
+      return reply.status(404).send({
+        error: { code: 'NETWORK_TARGET_NOT_FOUND', message: 'Network target not found' },
+      });
+    return { data: networkTargetResponse(target) };
+  });
+  app.delete('/api/v1/network/targets/:id', async (request, reply) => {
+    const id = logicalServiceIdSchema.parse((request.params as { id: string }).id);
+    const target = await deleteNetworkTarget(db, id);
+    if (!target)
+      return reply.status(404).send({
+        error: { code: 'NETWORK_TARGET_NOT_FOUND', message: 'Network target not found' },
+      });
+    return { data: { deleted: true } };
+  });
+  app.get('/api/v1/network/targets/:id/observations', async (request, reply) => {
+    const id = logicalServiceIdSchema.parse((request.params as { id: string }).id);
+    if (!(await getNetworkTarget(db, id)))
+      return reply.status(404).send({
+        error: { code: 'NETWORK_TARGET_NOT_FOUND', message: 'Network target not found' },
+      });
+    const observations = await listNetworkObservations(db, id);
+    return {
+      data: observations.map((item) => ({ ...item, observedAt: item.observedAt.toISOString() })),
+    };
+  });
+  app.get('/api/v1/network/targets/:id/incidents', async (request, reply) => {
+    const id = logicalServiceIdSchema.parse((request.params as { id: string }).id);
+    if (!(await getNetworkTarget(db, id)))
+      return reply.status(404).send({
+        error: { code: 'NETWORK_TARGET_NOT_FOUND', message: 'Network target not found' },
+      });
+    return { data: await networkTargetIncidents(db, id) };
+  });
   app.get('/api/v1/backups', async () => ({
     data: backupInventorySchema.parse({
       notifications: backupNtfyStatus(),
@@ -395,6 +468,11 @@ export function buildApp(
 
 function maxInfrastructureAgeSeconds() {
   return Number(process.env.NEXUS_INFRASTRUCTURE_MAX_AGE_SECONDS ?? 180);
+}
+
+function networkTargetResponse<T extends { checkStartedAt: unknown }>(target: T) {
+  const { checkStartedAt: _checkStartedAt, ...publicTarget } = target;
+  return publicTarget;
 }
 
 function backupNtfyStatus() {

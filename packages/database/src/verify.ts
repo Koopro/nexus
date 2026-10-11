@@ -16,6 +16,8 @@ const expected = [
   'backup_conditions',
   'backup_condition_events',
   'backup_notification_outbox',
+  'network_targets',
+  'network_observations',
 ];
 const pool = createPool();
 try {
@@ -49,6 +51,16 @@ try {
     throw new Error(
       'Migration verification failed; backup idempotency or notification index is missing',
     );
+  const networkIndexes = await pool.query<{ indexname: string }>(
+    `SELECT indexname FROM pg_indexes WHERE schemaname = 'public' AND indexname IN ('network_observations_target_time_idx', 'network_targets_due_idx', 'incidents_one_open_per_network_target', 'network_notification_transition_unique')`,
+  );
+  if (networkIndexes.rowCount !== 4)
+    throw new Error('Migration verification failed; network indexes are missing');
+  const claimColumn = await pool.query<{ column_name: string }>(
+    `SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'network_targets' AND column_name = 'check_started_at'`,
+  );
+  if (!claimColumn.rowCount)
+    throw new Error('Migration verification failed; network probe claim column is missing');
   console.log('NEXUS database schema verified');
 } finally {
   await pool.end();
