@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { buildApp } from './app.js';
 
 describe('platform endpoints', () => {
@@ -239,6 +239,216 @@ describe('platform endpoints', () => {
     expect(invalidPathId.json().error.code).toBe('VALIDATION_ERROR');
     expect(invalidTargetId.statusCode).toBe(400);
     expect(invalidTargetId.json().error.code).toBe('VALIDATION_ERROR');
+    await app.close();
+  });
+
+  it('authenticates backup reports, validates payloads and returns idempotent responses', async () => {
+    const token = 'fake-backup-report-token-long-enough-for-tests';
+    const ingestReport = vi
+      .fn()
+      .mockResolvedValueOnce({ duplicate: false, jobId: 7 })
+      .mockResolvedValueOnce({ duplicate: true, jobId: 7 });
+    const app = buildApp({} as never, async () => undefined, {
+      backupReportToken: token,
+      ingestReport,
+    });
+    const now = new Date();
+    const payload = {
+      eventId: 'event-key-0001',
+      attemptKey: 'nightly-20261011',
+      status: 'success',
+      startedAt: new Date(now.getTime() - 60_000).toISOString(),
+      completedAt: new Date(now.getTime() - 30_000).toISOString(),
+      eventAt: now.toISOString(),
+      durationSeconds: 30,
+      sizeBytes: 1024,
+    };
+    const unauthorized = await app.inject({
+      method: 'POST',
+      url: '/api/v1/backup-reports/nightly',
+      payload,
+    });
+    expect(unauthorized.statusCode).toBe(401);
+    expect(unauthorized.body).not.toContain(token);
+
+    const invalid = await app.inject({
+      method: 'POST',
+      url: '/api/v1/backup-reports/nightly',
+      headers: { 'x-nexus-backup-token': token },
+      payload: { ...payload, eventAt: 'not-a-date' },
+    });
+    expect(invalid.statusCode).toBe(400);
+
+    const submitted = await app.inject({
+      method: 'POST',
+      url: '/api/v1/backup-reports/nightly',
+      headers: { 'x-nexus-backup-token': token },
+      payload,
+    });
+    const duplicate = await app.inject({
+      method: 'POST',
+      url: '/api/v1/backup-reports/nightly',
+      headers: { 'x-nexus-backup-token': token },
+      payload,
+    });
+    expect(submitted.statusCode).toBe(202);
+    expect(duplicate.statusCode).toBe(200);
+    expect(ingestReport).toHaveBeenCalledTimes(2);
+    expect(submitted.body).not.toContain(token);
+    await app.close();
+  });
+
+  it('rejects unconfigured, weak and rate-limited backup reporting credentials', async () => {
+    const payload = {
+      eventId: 'event-key-0002',
+      attemptKey: 'nightly',
+      status: 'running',
+      startedAt: new Date().toISOString(),
+      completedAt: null,
+      eventAt: new Date().toISOString(),
+    };
+    for (const token of ['', 'too-short']) {
+      const app = buildApp({} as never, async () => undefined, { backupReportToken: token });
+      const response = await app.inject({
+        method: 'POST',
+        url: '/api/v1/backup-reports/nightly',
+        headers: { 'x-nexus-backup-token': token },
+        payload,
+      });
+      expect(response.statusCode).toBe(503);
+      await app.close();
+    }
+    const token = 'another-fake-token-long-enough-for-rate-limit-test';
+    const app = buildApp({} as never, async () => undefined, {
+      backupReportToken: token,
+      reportsPerMinute: 1,
+      ingestReport: async () => ({ duplicate: false, jobId: 1 }),
+    });
+    const request = () =>
+      app.inject({
+        method: 'POST',
+        url: '/api/v1/backup-reports/nightly',
+        headers: { 'x-nexus-backup-token': token },
+        payload,
+      });
+    expect((await request()).statusCode).toBe(202);
+    expect((await request()).statusCode).toBe(429);
+    await app.close();
+  });
+
+  it('enforces the backup report body-size limit', async () => {
+    const token = 'fake-token-for-oversize-report-test-long';
+    const app = buildApp({} as never, async () => undefined, { backupReportToken: token });
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/v1/backup-reports/nightly',
+      headers: { 'x-nexus-backup-token': token },
+      payload: { data: 'x'.repeat(9_000) },
+    });
+    expect(response.statusCode).toBe(413);
+    expect(response.json().error.code).toBe('PAYLOAD_TOO_LARGE');
+    await app.close();
+  });
+
+  it('exposes notification readiness without returning topic or credential values', async () => {
+    vi.stubEnv('NTFY_CONFIGURED', 'true');
+    vi.stubEnv('NTFY_AUTH_CONFIGURED', 'true');
+    vi.stubEnv('NTFY_SERVER_URL', 'https://notify.example.invalid/private-proxy-path');
+    vi.stubEnv('NTFY_TOPIC', 'fake-private-topic');
+    vi.stubEnv('NTFY_TOKEN', 'fake-token-never-return-this');
+    const emptySelect = {
+      from: () => ({ groupBy: async () => [] }),
+    };
+    const app = buildApp(
+      {
+        query: {
+          backupJobs: { findMany: async () => [] },
+          backupConditions: { findMany: async () => [] },
+          logicalServices: { findMany: async () => [] },
+        },
+        select: () => emptySelect,
+      } as never,
+      async () => undefined,
+    );
+    const response = await app.inject({ method: 'GET', url: '/api/v1/backups' });
+    expect(response.statusCode).toBe(200);
+    expect(response.json().data).toMatchObject({
+      notifications: {
+        configured: true,
+        serverUrl: 'https://notify.example.invalid',
+        topicConfigured: true,
+        authenticationConfigured: true,
+      },
+      notificationDelivery: { pending: 0, retrying: 0, unconfigured: 0, failed: 0 },
+      jobs: [],
+    });
+    expect(response.body).not.toContain('fake-private-topic');
+    expect(response.body).not.toContain('fake-token-never-return-this');
+    expect(response.body).not.toContain('private-proxy-path');
+    await app.close();
+    vi.unstubAllEnvs();
+  });
+
+  it('creates and configures backup-job metadata without exposing reporting credentials', async () => {
+    let stored: Record<string, unknown> | undefined;
+    const db = {
+      insert: () => ({
+        values: (values: Record<string, unknown>) => ({
+          returning: async () => {
+            stored = {
+              ...values,
+              id: 9,
+              sourceType: 'http_report',
+              createdAt: new Date(),
+              updatedAt: new Date(),
+            };
+            return [stored];
+          },
+        }),
+      }),
+      update: () => ({
+        set: (values: Record<string, unknown>) => ({
+          where: () => ({
+            returning: async () => {
+              stored = { ...stored, ...values, updatedAt: new Date() };
+              return [stored];
+            },
+          }),
+        }),
+      }),
+      transaction: async (callback: (tx: object) => Promise<unknown>) => callback(db),
+    };
+    const app = buildApp(db as never, async () => undefined, {
+      backupReportToken: 'private-report-token-is-never-returned-by-the-api',
+    });
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/v1/backup-jobs',
+      payload: { slug: 'daily-snapshot', name: 'Daily snapshot' },
+    });
+    expect(created.statusCode).toBe(201);
+    expect(stored).toMatchObject({
+      slug: 'daily-snapshot',
+      expectedIntervalSeconds: null,
+      gracePeriodSeconds: 3600,
+      staleAfterSeconds: 86400,
+    });
+
+    const edited = await app.inject({
+      method: 'PATCH',
+      url: '/api/v1/backup-jobs/9',
+      payload: { expectedIntervalSeconds: 86400, gracePeriodSeconds: 1800 },
+    });
+    expect(edited.statusCode).toBe(200);
+    expect(stored).toMatchObject({ expectedIntervalSeconds: 86400, gracePeriodSeconds: 1800 });
+
+    const renameSlug = await app.inject({
+      method: 'PATCH',
+      url: '/api/v1/backup-jobs/9',
+      payload: { slug: 'renamed-job' },
+    });
+    expect(renameSlug.statusCode).toBe(400);
+    expect(created.body).not.toContain('private-report-token-is-never-returned-by-the-api');
     await app.close();
   });
 });

@@ -182,3 +182,198 @@ export const serviceDependencies = pgTable(
     ),
   ],
 );
+
+export const backupJobs = pgTable(
+  'backup_jobs',
+  {
+    id: serial('id').primaryKey(),
+    slug: text('slug').notNull(),
+    name: text('name').notNull(),
+    description: text('description').notNull().default(''),
+    sourceType: text('source_type').notNull().default('http_report'),
+    logicalServiceId: integer('logical_service_id').references(() => logicalServices.id, {
+      onDelete: 'set null',
+    }),
+    expectedIntervalSeconds: integer('expected_interval_seconds'),
+    gracePeriodSeconds: integer('grace_period_seconds').notNull().default(3600),
+    runningTimeoutSeconds: integer('running_timeout_seconds'),
+    staleAfterSeconds: integer('stale_after_seconds').notNull().default(86400),
+    enabled: boolean('enabled').notNull().default(true),
+    lastAttemptAt: timestamp('last_attempt_at', { withTimezone: true }),
+    lastSuccessAt: timestamp('last_success_at', { withTimezone: true }),
+    lastStatus: text('last_status'),
+    observedAt: timestamp('observed_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('backup_jobs_slug_unique').on(table.slug),
+    index('backup_jobs_enabled_idx').on(table.enabled),
+    index('backup_jobs_service_idx').on(table.logicalServiceId),
+    check(
+      'backup_jobs_interval_check',
+      sql`${table.expectedIntervalSeconds} IS NULL OR ${table.expectedIntervalSeconds} BETWEEN 60 AND 2592000`,
+    ),
+    check('backup_jobs_grace_check', sql`${table.gracePeriodSeconds} BETWEEN 0 AND 2592000`),
+    check(
+      'backup_jobs_running_timeout_check',
+      sql`${table.runningTimeoutSeconds} IS NULL OR ${table.runningTimeoutSeconds} BETWEEN 60 AND 2592000`,
+    ),
+    check('backup_jobs_stale_after_check', sql`${table.staleAfterSeconds} BETWEEN 60 AND 7776000`),
+    check(
+      'backup_jobs_status_check',
+      sql`${table.lastStatus} IS NULL OR ${table.lastStatus} IN ('running', 'success', 'failure')`,
+    ),
+  ],
+);
+
+export const backupAttempts = pgTable(
+  'backup_attempts',
+  {
+    id: serial('id').primaryKey(),
+    jobId: integer('job_id')
+      .notNull()
+      .references(() => backupJobs.id, { onDelete: 'cascade' }),
+    attemptKey: text('attempt_key').notNull(),
+    status: text('status').notNull(),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
+    completedAt: timestamp('completed_at', { withTimezone: true }),
+    durationSeconds: integer('duration_seconds'),
+    sizeBytes: bigint('size_bytes', { mode: 'number' }),
+    summary: text('summary'),
+    latestEventId: text('latest_event_id').notNull(),
+    observedAt: timestamp('observed_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    uniqueIndex('backup_attempts_job_key_unique').on(table.jobId, table.attemptKey),
+    index('backup_attempts_job_started_idx').on(table.jobId, table.startedAt),
+    check(
+      'backup_attempts_status_check',
+      sql`${table.status} IN ('running', 'success', 'failure')`,
+    ),
+    check('backup_attempts_size_check', sql`${table.sizeBytes} IS NULL OR ${table.sizeBytes} >= 0`),
+    check(
+      'backup_attempts_duration_check',
+      sql`${table.durationSeconds} IS NULL OR ${table.durationSeconds} BETWEEN 0 AND 2592000`,
+    ),
+    check(
+      'backup_attempts_completion_check',
+      sql`(${table.status} = 'running' AND ${table.completedAt} IS NULL) OR (${table.status} <> 'running' AND ${table.completedAt} IS NOT NULL)`,
+    ),
+  ],
+);
+
+export const backupReportEvents = pgTable(
+  'backup_report_events',
+  {
+    eventId: text('event_id').primaryKey(),
+    jobId: integer('job_id')
+      .notNull()
+      .references(() => backupJobs.id, { onDelete: 'cascade' }),
+    attemptKey: text('attempt_key').notNull(),
+    fingerprint: text('fingerprint').notNull(),
+    receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index('backup_report_events_job_received_idx').on(table.jobId, table.receivedAt)],
+);
+
+export const backupConditions = pgTable(
+  'backup_conditions',
+  {
+    jobId: integer('job_id')
+      .notNull()
+      .references(() => backupJobs.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    active: boolean('active').notNull().default(false),
+    transitionCount: integer('transition_count').notNull().default(0),
+    attemptKey: text('attempt_key'),
+    openedAt: timestamp('opened_at', { withTimezone: true }),
+    resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('backup_conditions_job_kind_unique').on(table.jobId, table.kind),
+    index('backup_conditions_active_idx').on(table.active),
+    check(
+      'backup_conditions_kind_check',
+      sql`${table.kind} IN ('failure', 'overdue', 'stale', 'running_timeout')`,
+    ),
+    check('backup_conditions_transition_check', sql`${table.transitionCount} >= 0`),
+  ],
+);
+
+export const backupConditionEvents = pgTable(
+  'backup_condition_events',
+  {
+    id: serial('id').primaryKey(),
+    jobId: integer('job_id')
+      .notNull()
+      .references(() => backupJobs.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    transition: text('transition').notNull(),
+    transitionCount: integer('transition_count').notNull(),
+    attemptKey: text('attempt_key'),
+    occurredAt: timestamp('occurred_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    uniqueIndex('backup_condition_events_transition_unique').on(
+      table.jobId,
+      table.kind,
+      table.transitionCount,
+    ),
+    index('backup_condition_events_job_time_idx').on(table.jobId, table.occurredAt),
+    check(
+      'backup_condition_events_kind_check',
+      sql`${table.kind} IN ('failure', 'overdue', 'stale', 'running_timeout')`,
+    ),
+    check(
+      'backup_condition_events_transition_check',
+      sql`${table.transition} IN ('opened', 'resolved', 'disabled')`,
+    ),
+    check('backup_condition_events_count_check', sql`${table.transitionCount} > 0`),
+  ],
+);
+
+export const backupNotificationOutbox = pgTable(
+  'backup_notification_outbox',
+  {
+    id: serial('id').primaryKey(),
+    jobId: integer('job_id')
+      .notNull()
+      .references(() => backupJobs.id, { onDelete: 'cascade' }),
+    conditionKind: text('condition_kind').notNull(),
+    transitionCount: integer('transition_count').notNull(),
+    eventType: text('event_type').notNull(),
+    title: text('title').notNull(),
+    message: text('message').notNull(),
+    priority: integer('priority').notNull().default(3),
+    tags: text('tags')
+      .array()
+      .notNull()
+      .default(sql`ARRAY[]::text[]`),
+    state: text('state').notNull().default('pending'),
+    attempts: integer('attempts').notNull().default(0),
+    nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }).notNull().defaultNow(),
+    lastError: text('last_error'),
+    sentAt: timestamp('sent_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('backup_notification_transition_unique').on(
+      table.jobId,
+      table.conditionKind,
+      table.transitionCount,
+    ),
+    index('backup_notification_due_idx').on(table.state, table.nextAttemptAt),
+    check(
+      'backup_notification_state_check',
+      sql`${table.state} IN ('pending', 'retrying', 'unconfigured', 'sent', 'failed')`,
+    ),
+    check(
+      'backup_notification_event_check',
+      sql`${table.eventType} IN ('failure', 'overdue', 'recovered')`,
+    ),
+    check('backup_notification_priority_check', sql`${table.priority} BETWEEN 1 AND 5`),
+    check('backup_notification_attempts_check', sql`${table.attempts} BETWEEN 0 AND 5`),
+  ],
+);

@@ -211,3 +211,158 @@ export const topologySchema = z.object({
   ),
 });
 export type Topology = z.infer<typeof topologySchema>;
+
+const backupSlugSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(1)
+  .max(100)
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+const utcTimestampSchema = z
+  .string()
+  .datetime()
+  .refine((value) => value.endsWith('Z'), 'Timestamp must be UTC');
+
+export const backupJobInputSchema = z.object({
+  slug: backupSlugSchema,
+  name: z.string().trim().min(1).max(120),
+  description: z.string().trim().max(500).default(''),
+  logicalServiceId: z.number().int().positive().max(2_147_483_647).nullable().default(null),
+  expectedIntervalSeconds: z.number().int().min(60).max(2_592_000).nullable().default(null),
+  gracePeriodSeconds: z.number().int().min(0).max(2_592_000).default(3600),
+  runningTimeoutSeconds: z.number().int().min(60).max(2_592_000).nullable().default(null),
+  staleAfterSeconds: z.number().int().min(60).max(7_776_000).default(86_400),
+  enabled: z.boolean().default(true),
+});
+export type BackupJobInput = z.infer<typeof backupJobInputSchema>;
+
+export const backupJobUpdateSchema = backupJobInputSchema
+  .omit({ slug: true })
+  .partial()
+  .refine((input) => Object.keys(input).length > 0, 'At least one field is required');
+export type BackupJobUpdate = z.infer<typeof backupJobUpdateSchema>;
+
+export const backupReportInputSchema = z
+  .object({
+    eventId: z
+      .string()
+      .trim()
+      .min(8)
+      .max(128)
+      .regex(/^[A-Za-z0-9._:-]+$/),
+    attemptKey: z
+      .string()
+      .trim()
+      .min(1)
+      .max(128)
+      .regex(/^[A-Za-z0-9._:-]+$/),
+    status: z.enum(['running', 'success', 'failure']),
+    startedAt: utcTimestampSchema,
+    completedAt: utcTimestampSchema.nullable().optional(),
+    eventAt: utcTimestampSchema,
+    durationSeconds: z.number().int().min(0).max(2_592_000).nullable().optional(),
+    sizeBytes: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).nullable().optional(),
+    summary: z.string().max(500).nullable().optional(),
+  })
+  .strict()
+  .superRefine((report, context) => {
+    const started = Date.parse(report.startedAt);
+    const eventAt = Date.parse(report.eventAt);
+    const completed = report.completedAt ? Date.parse(report.completedAt) : null;
+    if (eventAt < started)
+      context.addIssue({ code: 'custom', path: ['eventAt'], message: 'Event precedes attempt' });
+    if (report.status === 'running' && completed !== null)
+      context.addIssue({
+        code: 'custom',
+        path: ['completedAt'],
+        message: 'Running attempts cannot have a completion time',
+      });
+    if (report.status !== 'running' && completed === null)
+      context.addIssue({
+        code: 'custom',
+        path: ['completedAt'],
+        message: 'Completed attempts require a completion time',
+      });
+    if (completed !== null && (completed < started || completed > eventAt))
+      context.addIssue({
+        code: 'custom',
+        path: ['completedAt'],
+        message: 'Completion must be between start and report time',
+      });
+    if (
+      completed !== null &&
+      report.durationSeconds !== undefined &&
+      report.durationSeconds !== null &&
+      Math.abs(report.durationSeconds - (completed - started) / 1000) > 60
+    )
+      context.addIssue({
+        code: 'custom',
+        path: ['durationSeconds'],
+        message: 'Duration differs from the reported timestamps by more than 60 seconds',
+      });
+  });
+export type BackupReportInput = z.infer<typeof backupReportInputSchema>;
+
+export const backupAttemptSchema = z.object({
+  id: z.number().int().positive(),
+  jobId: z.number().int().positive(),
+  attemptKey: z.string(),
+  status: z.enum(['running', 'success', 'failure']),
+  startedAt: z.string().datetime(),
+  completedAt: z.string().datetime().nullable(),
+  durationSeconds: z.number().int().nullable(),
+  sizeBytes: z.number().int().nullable(),
+  summary: z.string().nullable(),
+  observedAt: z.string().datetime(),
+});
+
+export const backupJobStatusSchema = z.enum([
+  'success',
+  'failure',
+  'running',
+  'unknown',
+  'stale',
+  'overdue',
+]);
+
+export const backupNotificationConfigSchema = z.object({
+  configured: z.boolean(),
+  serverUrl: z.string(),
+  topicConfigured: z.boolean(),
+  authenticationConfigured: z.boolean(),
+});
+
+export const backupInventorySchema = z.object({
+  notifications: backupNotificationConfigSchema,
+  notificationDelivery: z.object({
+    pending: z.number().int().nonnegative(),
+    retrying: z.number().int().nonnegative(),
+    unconfigured: z.number().int().nonnegative(),
+    failed: z.number().int().nonnegative(),
+  }),
+  jobs: z.array(
+    backupJobInputSchema.extend({
+      id: z.number().int().positive(),
+      sourceType: z.string(),
+      lastAttemptAt: z.string().datetime().nullable(),
+      lastSuccessAt: z.string().datetime().nullable(),
+      lastStatus: z.enum(['success', 'failure', 'running']).nullable(),
+      observedAt: z.string().datetime().nullable(),
+      createdAt: z.string().datetime(),
+      updatedAt: z.string().datetime(),
+      status: backupJobStatusSchema,
+      logicalService: z
+        .object({ id: z.number().int(), slug: z.string(), name: z.string() })
+        .nullable(),
+      activeConditions: z.array(
+        z.object({
+          kind: z.string(),
+          openedAt: z.string().datetime().nullable(),
+        }),
+      ),
+      latestAttempt: backupAttemptSchema.nullable(),
+    }),
+  ),
+});
+export type BackupInventory = z.infer<typeof backupInventorySchema>;

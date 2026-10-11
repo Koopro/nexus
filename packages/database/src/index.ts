@@ -7,6 +7,22 @@ import { healthTransition } from './incident.js';
 
 export { schema };
 export {
+  BackupError,
+  backupConditionStates,
+  backupNotificationSummary,
+  backupOverview,
+  claimBackupNotifications,
+  completeBackupNotification,
+  createBackupJob,
+  evaluateBackupJobs,
+  getBackupJob,
+  ingestBackupReport,
+  listBackupAttempts,
+  listBackupJobs,
+  sanitizeBackupSummary,
+  updateBackupJob,
+} from './backups.js';
+export {
   TopologyError,
   createsDependencyCycle,
   createLogicalService,

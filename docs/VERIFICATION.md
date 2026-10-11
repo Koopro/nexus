@@ -45,3 +45,17 @@ Local validation for Milestone 2B completed on 2026-10-11:
 The PostgreSQL-backed topology tests require explicit `NEXUS_TEST_DATABASE_URL` pointing to a local database whose name starts with `nexus_m2b_test`; otherwise they are skipped. Validation used only the named disposable test container/database. No existing NEXUS or homelab containers were modified, no live host collector or Docker socket was accessed, and no production deployment was performed.
 
 Logical-service endpoints are descriptive metadata, not probes. Docker resource mappings are operator-selected; Compose project/service labels form a stable key when available, and other containers use the container ID and require remapping after recreation. Dependency edges are operator-configured and cycle-checked, not automatically discovered or runtime-verified. Stale, missing, and unavailable inventory is represented distinctly, and does not assert a healthy current state.
+
+## Milestone 2C backup visibility and notifications
+
+Milestone 2C verification used a dedicated disposable PostgreSQL 17 container and databases bound only to `127.0.0.1:6970`. The normal migration runner and schema verifier passed on a newly created empty database. A separate upgrade database applied migrations 0000-0003, inserted a pre-existing service, health observation, open incident, Docker container, logical service, and resource mapping, then applied migration 0004. Verification confirmed those rows survived and the existing Docker resource key was backfilled; the new backup condition-event table and indexes were present.
+
+- `pnpm -r test` passed: 53 unit/API/database tests, including PostgreSQL-backed backup idempotency, persistence across database clients, out-of-order reports, server-receipt freshness, failure recovery, condition transition history, notification outbox, and existing service-topology regressions.
+- `pnpm test:e2e` passed: all 7 browser tests, including backup-job configuration, mocked report ingestion, attempt history, failure/recovery, overdue/stale states, and API error handling. No external notification was sent.
+- `pnpm -r typecheck` passed.
+- `pnpm -r lint` and `pnpm exec prettier --check .` passed.
+- `pnpm -r build` passed, including the optimized Next.js production build.
+- `docker compose -p nexus config --quiet` passed. The resolved configuration publishes only `127.0.0.1:8780` for the web dashboard; PostgreSQL has no published port.
+- `git diff --check` passed.
+
+The notification adapter was exercised against injected fetch and an in-process local mock ntfy HTTP server, including success, authorization/server errors, timeouts, and unconfigured behavior. Reporting/API tests cover missing and invalid credentials, request-size and rate limits, validation, idempotency, and secret redaction. No real backup workflow, backup target, ntfy topic, ntfy server, live Docker socket, or Ubuntu collector was accessed. The reporting integration and ntfy configuration therefore still require operator setup and private-route review. The test container was disposable; no existing homelab containers or services were changed.

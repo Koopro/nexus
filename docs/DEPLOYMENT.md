@@ -38,7 +38,39 @@ Stale or unavailable Docker inventory is marked and never produces a healthy log
 
 Back up with `docker compose -p nexus exec -T db pg_dump -U nexus nexus > nexus.sql`. Restore only to the NEXUS database after stopping the API and worker: `psql -U nexus -d nexus < nexus.sql`. Test restores in an isolated environment before relying on them.
 
-Milestone 2B migrations are additive. The migration backfills an exact-ID resource key for existing Docker rows and adds logical-service, mapping, and dependency tables. There is no automatic down migration: back up before rollout and use a forward migration to correct mistakes. If reverting application code, leave the additive schema in place; do not drop the new tables or resource-key column without a reviewed restore/rollback procedure.
+Milestone 2C migrations are additive. They add backup job, attempt, report-event, condition, condition-transition, and notification-outbox tables without rewriting prior incidents, services, mappings, dependencies, or health history. There is no automatic down migration: back up before rollout and use a forward migration to correct mistakes. If reverting application code, leave the additive schema in place; do not drop the new tables without a reviewed restore/rollback procedure.
+
+## Backup visibility and reporting
+
+Create a backup job from the dashboard's Backup visibility section. Give it a stable lowercase slug and name. Optionally associate a logical service and configure its expected interval, grace period, stale threshold, and running timeout. Leave the expected interval blank if there is no reliable schedule; the job will not be marked overdue. Job configuration does not configure or run the underlying backup mechanism.
+
+After reviewing the intended private reporting path, generate a random token of at least 32 bytes and set `NEXUS_BACKUP_REPORT_TOKEN` in the API environment. Store the same value in the existing backup reporter's secret configuration; do not put it in a script committed to source control, command arguments, or logs. Restart/redeploy NEXUS only under an approved deployment process. The reporter can post to the existing web route, for example:
+
+```sh
+curl --fail-with-body \
+  -H "Content-Type: application/json" \
+  -H "X-Nexus-Backup-Token: ${NEXUS_BACKUP_REPORT_TOKEN}" \
+  -d '{
+    "eventId": "fake-event-0001",
+    "attemptKey": "fake-run-2026-01-01",
+    "status": "success",
+    "startedAt": "2026-01-01T01:00:00Z",
+    "completedAt": "2026-01-01T01:02:00Z",
+    "eventAt": "2026-01-01T01:02:00Z",
+    "durationSeconds": 120,
+    "sizeBytes": 1024,
+    "summary": "Example report only"
+  }' \
+  "http://127.0.0.1:8780/api/v1/backup-reports/replace-with-configured-job-slug"
+```
+
+The example identifiers and size are fictitious. Use a unique `eventId` for each distinct report event and one stable `attemptKey` for a single backup run (including its running and terminal reports). Allowed statuses are `running`, `success`, and `failure`; timestamps must be UTC ISO-8601. Running reports omit `completedAt`; terminal reports require it. An identical retried event is acknowledged without duplicating history; reusing an event ID with different content conflicts. A running attempt can accept its first terminal result, but a terminal event cannot be overwritten by a delayed competing result. Reports for an older run do not replace newer current status. Include only a short nonsensitive summary: notification text does not include this field, and the API sanitizes common secret/path patterns.
+
+An absent reporting token disables ingestion. No backup workflow is configured by default, and an unreported job remains unknown; it is not proof that a backup did not run. A failed attempt is distinct from overdue freshness. Overdue means the configured expected interval plus grace has passed since the last success, or the latest confirmed terminal attempt if no success has ever been reported. Stale means no accepted report arrived within the configured stale threshold. An optional running timeout applies only when configured. The worker evaluates persisted data on its normal `CHECK_INTERVAL_MS` (default 60 seconds). If NEXUS is down, the reporting client must retry safely with the same event ID; NEXUS does not observe an unreported backup after the fact.
+
+To enable ntfy, configure `NTFY_BASE_URL` (HTTPS recommended), `NTFY_TOPIC`, optional `NTFY_TOKEN`, `NTFY_PRIORITY` (1-5), and `NTFY_TIMEOUT_MS` (500-30000, default 8000) in worker environment configuration. These values are empty/default in `.env.example`; select the server and topic yourself. The topic/token are delivered only to the worker. The dashboard reports configuration readiness and delivery counts without revealing the topic or token. With ntfy unconfigured, report persistence and monitoring continue; queued events are marked unconfigured and can be sent if configuration is later supplied. Transient errors retry with bounded exponential backoff, up to five attempts; there is no repeated reminder policy. Tests use only mocked/in-process notification servers and must never use an actual topic.
+
+The event ledger, attempts, condition transition history, and delivery outcomes have no automatic retention/deletion. Include them in database backups and define a conservative reviewed retention policy before integrating a high-volume reporter. NEXUS does not execute backup jobs, inspect backup file contents, or access/modify backup targets.
 
 ## Troubleshooting
 

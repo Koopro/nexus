@@ -9,6 +9,7 @@ import {
 import { notifyNtfy } from '@nexus/integrations';
 import { checkHttp } from './check.js';
 import { collectInfrastructure } from './infrastructure.js';
+import { processBackups } from './backups.js';
 
 const log = pino({ name: 'nexus-worker', level: process.env.LOG_LEVEL ?? 'info' });
 const pool = createPool();
@@ -53,6 +54,12 @@ async function tick() {
         }
       }),
     );
+    await processBackups(db)
+      .then(({ notificationsProcessed }) => {
+        if (notificationsProcessed)
+          log.info({ notificationsProcessed }, 'backup notifications processed');
+      })
+      .catch((error) => log.warn({ err: error }, 'backup monitoring cycle failed'));
   } catch (error) {
     log.error({ err: error }, 'health check cycle failed');
   } finally {

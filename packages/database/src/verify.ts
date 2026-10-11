@@ -10,6 +10,12 @@ const expected = [
   'logical_services',
   'service_resource_mappings',
   'service_dependencies',
+  'backup_jobs',
+  'backup_attempts',
+  'backup_report_events',
+  'backup_conditions',
+  'backup_condition_events',
+  'backup_notification_outbox',
 ];
 const pool = createPool();
 try {
@@ -36,6 +42,13 @@ try {
   );
   if (!resourceKey.rowCount)
     throw new Error('Migration verification failed; Docker resource key is missing');
+  const reportIndexes = await pool.query<{ indexname: string }>(
+    `SELECT indexname FROM pg_indexes WHERE schemaname = 'public' AND indexname IN ('backup_attempts_job_key_unique', 'backup_notification_transition_unique', 'backup_condition_events_transition_unique')`,
+  );
+  if (reportIndexes.rowCount !== 3)
+    throw new Error(
+      'Migration verification failed; backup idempotency or notification index is missing',
+    );
   console.log('NEXUS database schema verified');
 } finally {
   await pool.end();

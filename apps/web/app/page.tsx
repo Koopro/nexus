@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import type { InfrastructureOverview } from '@nexus/contracts';
 import ServiceTopology from './service-topology';
+import BackupVisibility from './backup-visibility';
 
 type Service = {
   id: number;
@@ -116,6 +117,7 @@ export default function Dashboard() {
         </div>
       </section>
       <ServiceTopology />
+      <BackupVisibility />
       <section className="section">
         <div className="topline">
           <h2>Service inventory</h2>

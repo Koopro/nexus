@@ -1,7 +1,12 @@
+import { timingSafeEqual } from 'node:crypto';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { ZodError, z } from 'zod';
 import {
   acknowledgementSchema,
+  backupJobInputSchema,
+  backupJobUpdateSchema,
+  backupReportInputSchema,
+  backupInventorySchema,
   infrastructureOverviewSchema,
   logicalServiceInputSchema,
   logicalServiceUpdateSchema,
@@ -14,9 +19,13 @@ import {
 } from '@nexus/contracts';
 import {
   acknowledgeIncident,
+  BackupError,
+  backupNotificationSummary,
+  backupOverview,
   createLogicalService,
   createServiceDependency,
   createServiceResourceMapping,
+  createBackupJob,
   createService,
   deleteLogicalService,
   deleteServiceDependency,
@@ -29,19 +38,41 @@ import {
   listDockerContainers,
   listLogicalServices,
   listServiceResourceMappings,
+  listBackupAttempts,
+  listBackupJobs,
   listServices,
   serviceHistory,
+  getBackupJob,
+  ingestBackupReport,
   TopologyError,
   updateLogicalService,
   updateServiceDependency,
   updateServiceResourceMapping,
+  updateBackupJob,
   type Database,
 } from '@nexus/database';
 
 const logicalServiceIdSchema = z.coerce.number().int().positive().max(2_147_483_647);
+const backupIdSchema = z.coerce.number().int().positive().max(2_147_483_647);
+const backupSlugSchema = z
+  .string()
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+  .max(100);
 
-export function buildApp(db: Database, readiness: () => Promise<void>): FastifyInstance {
+export function buildApp(
+  db: Database,
+  readiness: () => Promise<void>,
+  options: {
+    backupReportToken?: string;
+    ingestReport?: typeof ingestBackupReport;
+    reportsPerMinute?: number;
+  } = {},
+): FastifyInstance {
   const app = Fastify({ logger: { level: process.env.LOG_LEVEL ?? 'info' } });
+  const backupReportToken = options.backupReportToken ?? process.env.NEXUS_BACKUP_REPORT_TOKEN;
+  const ingestReport = options.ingestReport ?? ingestBackupReport;
+  const reportLimit = options.reportsPerMinute ?? 60;
+  const reportWindows = new Map<string, { start: number; count: number }>();
   app.setErrorHandler((error, _request, reply) => {
     if (error instanceof ZodError)
       return reply.status(400).send({
@@ -55,6 +86,17 @@ export function buildApp(db: Database, readiness: () => Promise<void>): FastifyI
       return reply.status(error.statusCode).send({
         error: { code: error.code, message: error.message },
       });
+    if (error instanceof BackupError)
+      return reply.status(error.statusCode).send({
+        error: { code: error.code, message: error.message },
+      });
+    if (typeof error === 'object' && error !== null && 'statusCode' in error) {
+      const statusCode = (error as { statusCode?: unknown }).statusCode;
+      if (statusCode === 413)
+        return reply.status(413).send({
+          error: { code: 'PAYLOAD_TOO_LARGE', message: 'Request body exceeds the allowed size' },
+        });
+    }
     const databaseCode =
       typeof error === 'object' && error !== null && 'code' in error
         ? (error as { code?: unknown }).code
@@ -221,6 +263,98 @@ export function buildApp(db: Database, readiness: () => Promise<void>): FastifyI
   app.get('/api/v1/topology', async () => ({
     data: topologySchema.parse(await getServiceTopology(db, maxInfrastructureAgeSeconds())),
   }));
+  app.get('/api/v1/backups', async () => ({
+    data: backupInventorySchema.parse({
+      notifications: backupNtfyStatus(),
+      notificationDelivery: await backupNotificationSummary(db),
+      jobs: await backupOverview(db),
+    }),
+  }));
+  app.get('/api/v1/backup-jobs', async () => ({ data: await listBackupJobs(db) }));
+  app.post('/api/v1/backup-jobs', async (request, reply) => {
+    const input = backupJobInputSchema.parse(request.body);
+    const job = await createBackupJob(db, input);
+    return reply.status(201).send({ data: job });
+  });
+  app.patch('/api/v1/backup-jobs/:id', async (request, reply) => {
+    const id = backupIdSchema.parse((request.params as { id: string }).id);
+    const input = backupJobUpdateSchema.parse(request.body);
+    const job = await updateBackupJob(db, id, input);
+    if (!job)
+      return reply
+        .status(404)
+        .send({ error: { code: 'BACKUP_JOB_NOT_FOUND', message: 'Backup job not found' } });
+    return { data: job };
+  });
+  app.get('/api/v1/backup-jobs/:id/attempts', async (request, reply) => {
+    const id = backupIdSchema.parse((request.params as { id: string }).id);
+    if (!(await getBackupJob(db, id)))
+      return reply
+        .status(404)
+        .send({ error: { code: 'BACKUP_JOB_NOT_FOUND', message: 'Backup job not found' } });
+    const attempts = await listBackupAttempts(db, id);
+    return {
+      data: attempts.map((attempt) => ({
+        ...attempt,
+        startedAt: attempt.startedAt.toISOString(),
+        completedAt: attempt.completedAt?.toISOString() ?? null,
+        observedAt: attempt.observedAt.toISOString(),
+      })),
+    };
+  });
+  app.post(
+    '/api/v1/backup-reports/:slug',
+    {
+      bodyLimit: 8 * 1024,
+      preHandler: async (request, reply) => {
+        if (!backupReportToken || Buffer.byteLength(backupReportToken) < 32)
+          return reply.status(503).send({
+            error: {
+              code: 'REPORTING_UNAVAILABLE',
+              message:
+                'Backup report ingestion is not configured with a sufficiently strong credential',
+            },
+          });
+        const supplied = request.headers['x-nexus-backup-token'];
+        if (
+          typeof supplied !== 'string' ||
+          Buffer.byteLength(supplied) !== Buffer.byteLength(backupReportToken) ||
+          !timingSafeEqual(Buffer.from(supplied), Buffer.from(backupReportToken))
+        )
+          return reply.status(401).send({
+            error: { code: 'UNAUTHORIZED', message: 'Backup reporting credentials are invalid' },
+          });
+        const now = Date.now();
+        const key = request.ip;
+        if (reportWindows.size > 10_000) {
+          for (const [address, interval] of reportWindows)
+            if (now - interval.start >= 60_000) reportWindows.delete(address);
+        }
+        const window = reportWindows.get(key);
+        if (!window && reportWindows.size >= 10_000)
+          return reply.status(429).send({
+            error: {
+              code: 'RATE_LIMITED',
+              message: 'Backup report capacity is temporarily limited',
+            },
+          });
+        if (!window || now - window.start >= 60_000)
+          reportWindows.set(key, { start: now, count: 1 });
+        else if (window.count >= reportLimit) {
+          reply.header('retry-after', '60');
+          return reply.status(429).send({
+            error: { code: 'RATE_LIMITED', message: 'Backup report rate limit exceeded' },
+          });
+        } else window.count += 1;
+      },
+    },
+    async (request, reply) => {
+      const slug = backupSlugSchema.parse((request.params as { slug: string }).slug);
+      const report = backupReportInputSchema.parse(request.body);
+      const result = await ingestReport(db, slug, report);
+      return reply.status(result.duplicate ? 200 : 202).send({ data: result });
+    },
+  );
   app.get('/api/v1/incidents', async () => ({ data: await listIncidents(db) }));
   app.get('/api/v1/infrastructure/overview', async () => {
     const host = await latestHostMetrics(db);
@@ -261,4 +395,33 @@ export function buildApp(db: Database, readiness: () => Promise<void>): FastifyI
 
 function maxInfrastructureAgeSeconds() {
   return Number(process.env.NEXUS_INFRASTRUCTURE_MAX_AGE_SECONDS ?? 180);
+}
+
+function backupNtfyStatus() {
+  const serverUrl = (
+    process.env.NTFY_SERVER_URL ||
+    process.env.NTFY_BASE_URL ||
+    'https://ntfy.sh'
+  ).replace(/\/+$/, '');
+  let validServer = false;
+  try {
+    const parsed = new URL(serverUrl);
+    validServer =
+      ['http:', 'https:'].includes(parsed.protocol) &&
+      !parsed.username &&
+      !parsed.password &&
+      !parsed.search &&
+      !parsed.hash;
+  } catch {
+    validServer = false;
+  }
+  const topicConfigured = process.env.NTFY_CONFIGURED === 'true' || Boolean(process.env.NTFY_TOPIC);
+  const authenticationConfigured =
+    process.env.NTFY_AUTH_CONFIGURED === 'true' || Boolean(process.env.NTFY_TOKEN);
+  return {
+    configured: Boolean(topicConfigured && validServer),
+    serverUrl: validServer ? new URL(serverUrl).origin : '',
+    topicConfigured,
+    authenticationConfigured,
+  };
 }

@@ -1,14 +1,60 @@
-export type Notification = { title: string; message: string; tags?: string[] };
+export type Notification = {
+  title: string;
+  message: string;
+  tags?: string[];
+  priority?: number;
+};
 
-export async function notifyNtfy(notification: Notification, config = process.env): Promise<void> {
+export type NtfyConfig = Record<string, string | undefined>;
+
+export function ntfyConfiguration(config: NtfyConfig = process.env) {
   const topic = config.NTFY_TOPIC;
-  if (!topic) return;
-  const baseUrl = (config.NTFY_BASE_URL || 'https://ntfy.sh').replace(/\/$/, '');
-  const response = await fetch(`${baseUrl}/${encodeURIComponent(topic)}`, {
+  const baseUrl = (config.NTFY_BASE_URL || 'https://ntfy.sh').replace(/\/+$/, '');
+  let validBaseUrl = false;
+  try {
+    const parsed = new URL(baseUrl);
+    validBaseUrl =
+      ['http:', 'https:'].includes(parsed.protocol) &&
+      !parsed.username &&
+      !parsed.password &&
+      !parsed.search &&
+      !parsed.hash;
+  } catch {
+    validBaseUrl = false;
+  }
+  return {
+    configured: Boolean(topic && validBaseUrl),
+    serverUrl: validBaseUrl ? baseUrl : '',
+    topicConfigured: Boolean(topic),
+    authenticationConfigured: Boolean(config.NTFY_TOKEN),
+  };
+}
+
+export async function notifyNtfy(
+  notification: Notification,
+  config: NtfyConfig = process.env,
+  fetcher: typeof fetch = fetch,
+): Promise<boolean> {
+  const status = ntfyConfiguration(config);
+  if (!status.configured) return false;
+  const priority = Number(notification.priority ?? config.NTFY_PRIORITY ?? 3);
+  const timeoutMs = Number(config.NTFY_TIMEOUT_MS ?? 8_000);
+  if (!Number.isInteger(priority) || priority < 1 || priority > 5)
+    throw new Error('ntfy priority configuration is invalid');
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 500 || timeoutMs > 30_000)
+    throw new Error('ntfy timeout configuration is invalid');
+  const headers: Record<string, string> = {
+    Title: notification.title.slice(0, 120),
+    Tags: notification.tags?.join(',').slice(0, 200) ?? 'information',
+    Priority: String(priority),
+  };
+  if (config.NTFY_TOKEN) headers.Authorization = `Bearer ${config.NTFY_TOKEN}`;
+  const response = await fetcher(`${status.serverUrl}/${encodeURIComponent(config.NTFY_TOPIC!)}`, {
     method: 'POST',
-    headers: { Title: notification.title, Tags: notification.tags?.join(',') ?? 'information' },
-    body: notification.message,
-    signal: AbortSignal.timeout(8_000),
+    headers,
+    body: notification.message.slice(0, 1000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
-  if (!response.ok) throw new Error(`ntfy returned ${response.status}`);
+  if (!response.ok) throw new Error(`ntfy returned HTTP ${response.status}`);
+  return true;
 }

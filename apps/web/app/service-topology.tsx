@@ -269,7 +269,11 @@ export default function ServiceTopology() {
   );
 
   return (
-    <section className="section topology-section" aria-labelledby="topology-heading">
+    <section
+      id="service-topology"
+      className="section topology-section"
+      aria-labelledby="topology-heading"
+    >
       <div className="topline topology-heading">
         <div>
           <h2 id="topology-heading">Service topology</h2>

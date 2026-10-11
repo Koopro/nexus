@@ -19,6 +19,10 @@ services:
     environment:
       DATABASE_URL: postgresql://nexus:${POSTGRES_PASSWORD:-nexus_dev_password}@db:5432/nexus
       API_PORT: 3001
+      NEXUS_BACKUP_REPORT_TOKEN: ${NEXUS_BACKUP_REPORT_TOKEN:-}
+      NTFY_CONFIGURED: ${NTFY_TOPIC:+true}
+      NTFY_SERVER_URL: ${NTFY_BASE_URL:-https://ntfy.sh}
+      NTFY_AUTH_CONFIGURED: ${NTFY_TOKEN:+true}
     depends_on: { db: { condition: service_healthy } }
     networks: [nexus]
     healthcheck:
@@ -40,6 +44,9 @@ services:
       CHECK_INTERVAL_MS: ${CHECK_INTERVAL_MS:-60000}
       NTFY_TOPIC: ${NTFY_TOPIC:-}
       NTFY_BASE_URL: ${NTFY_BASE_URL:-https://ntfy.sh}
+      NTFY_TOKEN: ${NTFY_TOKEN:-}
+      NTFY_PRIORITY: ${NTFY_PRIORITY:-3}
+      NTFY_TIMEOUT_MS: ${NTFY_TIMEOUT_MS:-8000}
       NEXUS_COLLECTOR_URL: ${NEXUS_COLLECTOR_URL:-}
       NEXUS_COLLECTOR_TOKEN: ${NEXUS_COLLECTOR_TOKEN:-}
     depends_on: { db: { condition: service_healthy } }
