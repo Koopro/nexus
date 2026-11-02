@@ -14,21 +14,35 @@ COPY packages/integrations/package.json packages/integrations/package.json
 RUN pnpm install --frozen-lockfile
 COPY . .
 
-FROM base AS web
-ENV NEXUS_API_URL=http://api:3001
-RUN pnpm --filter @nexus/web build
-RUN chown -R node:node /app
-USER node
-CMD ["pnpm", "--filter", "@nexus/web", "start"]
+FROM base AS build
+RUN pnpm bundle
+RUN NEXUS_STANDALONE=true NEXUS_API_URL=http://api:3001 pnpm --filter @nexus/web build
 
-FROM base AS api
-USER node
-CMD ["sh", "-c", "pnpm --filter @nexus/database migrate && pnpm --filter @nexus/api exec tsx src/server.ts"]
+# Runtime images hold bundled JavaScript only: no package manager, TypeScript, or dev dependencies.
+FROM node:22-bookworm-slim AS runtime
+ENV NODE_ENV=production
+WORKDIR /app
 
-FROM base AS worker
+FROM runtime AS api
+COPY --from=build /app/dist/api ./dist
+COPY --from=build /app/packages/database/drizzle ./drizzle
 USER node
-CMD ["pnpm", "--filter", "@nexus/worker", "exec", "tsx", "src/index.ts"]
+CMD ["node", "dist/server.mjs"]
 
-FROM base AS collector
+FROM runtime AS worker
+COPY --from=build /app/dist/worker ./dist
 USER node
-CMD ["pnpm", "--filter", "@nexus/collector", "exec", "tsx", "src/server.ts"]
+CMD ["node", "dist/worker.mjs"]
+
+FROM runtime AS collector
+COPY --from=build /app/dist/collector ./dist
+USER node
+CMD ["node", "dist/nexus-collector.mjs"]
+
+FROM runtime AS web
+ENV HOSTNAME=0.0.0.0
+ENV PORT=3000
+COPY --from=build /app/apps/web/.next/standalone ./
+COPY --from=build /app/apps/web/.next/static ./apps/web/.next/static
+USER node
+CMD ["node", "apps/web/server.js"]

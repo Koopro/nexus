@@ -1,69 +1,155 @@
 # Architecture
 
-NEXUS is a pnpm modular monolith. `apps/web` is a Next.js dashboard and contains no database access. `apps/api` owns REST routes, validation, audit records, and service/incident queries. `apps/worker` executes scheduled health checks. Shared request types live in `packages/contracts`; schema, migration and data operations live in `packages/database`; external notification code lives in `packages/integrations`.
+NEXUS is a pnpm modular monolith.
 
 ```
-Browser -> web (Next.js) -> api (/api/v1) -> PostgreSQL
-                                      ^          ^
-                                      |          |
-                             worker -- health observations
+Browser ──> web (Next.js) ──> api (Fastify) ──> PostgreSQL <── worker
+                                                                │  │
+                              monitored HTTP, TCP, DNS targets <┘  ├─> ntfy
+                                                                   └─> collector (host, Unix socket)
+Backup workflow ──> web ──> api                                         │
+                                                                   /proc, Docker API (read-only)
 ```
 
-## Administrator authentication
+| Package                 | Responsibility                                               |
+| ----------------------- | ------------------------------------------------------------ |
+| `apps/web`              | Dashboard. No database access; all data comes through `/api` |
+| `apps/api`              | REST routes, validation, authentication                      |
+| `apps/worker`           | All scheduled work: probes, evaluation, delivery, retention  |
+| `apps/collector`        | Host process: read-only metrics and Docker inventory         |
+| `packages/contracts`    | Zod schemas, shared types, destination policy                |
+| `packages/database`     | Schema, migrations, and all data operations                  |
+| `packages/integrations` | ntfy client                                                  |
 
-The API requires `NEXUS_ADMIN_PASSWORD` (at least 32 bytes) at startup and uses it as the HMAC key for 12-hour, host-only administrator sessions. The browser receives an `HttpOnly; SameSite=Strict` session cookie and a separate readable CSRF cookie; unsafe API requests require the matching `X-Nexus-CSRF` header. The dashboard gates all pages and uses a same-origin API helper to attach that header. Login attempts are rate-limited in API-process memory. The shared administrator password is not exposed to the frontend or API responses; rotating it invalidates existing sessions.
+## API conventions
 
-Every application route under `/api/v1` is guarded except the session status/login bootstrap routes and the backup report route, which has its own shared `X-Nexus-Backup-Token`. `/healthz` and `/readyz` remain public for liveness/readiness and return no credentials. There are no user accounts or role tiers. This authentication is for the loopback-only deployment and is not a substitute for a public-facing identity system.
+Paths begin `/api/v1`. Input is validated with Zod. Errors use
+`{ error: { code, message, details? } }`. `/healthz` reports liveness, `/readyz` database reachability.
+Lists that can grow are paged with `limit` and a `before` cursor, returning `nextBefore`.
 
-## Read-only infrastructure monitoring
+## Worker
 
-Milestone 2A adds an optional `apps/collector` process intended to run directly on a monitored Ubuntu host. It reads host `/proc` and root-filesystem capacity data and Docker's local API, then exposes an authenticated, read-only snapshot endpoint. The worker polls it using bounded requests and persists host samples plus the latest successful container inventory. The API serves persisted data; neither the dashboard nor public API contacts Docker or mounts its socket. A failed Docker poll is recorded separately from host availability, and old container rows are not presented as current.
+The worker runs independent task loops, each on its own timer. A task never overlaps itself, and a
+slow or failing task cannot delay another.
 
-Docker Compose does not start or mount this collector by default. A host agent is necessary for accurate host disk, uptime, network, and Docker metrics: a containerized collector would otherwise observe its own namespaces rather than the Ubuntu host. Host CPU, memory, uptime, root filesystem capacity, and cumulative non-loopback network counters are read from Linux procfs/statfs. Network totals aggregate interface counters and may double-count traffic traversing bridges or virtual interfaces. The collector has no lifecycle, shell, or arbitrary Docker API endpoints; its Docker client permits only container-list and container-inspect GET paths.
+| Task                    | Interval            | Work                                                           |
+| ----------------------- | ------------------- | -------------------------------------------------------------- |
+| `heartbeat`             | 30 s                | Proves liveness to the dashboard and the container healthcheck |
+| `collector`             | `CHECK_INTERVAL_MS` | Snapshot, Docker state, logical-service incidents              |
+| `service-checks`        | `CHECK_INTERVAL_MS` | Due HTTP checks, 10 at a time                                  |
+| `network-checks`        | `CHECK_INTERVAL_MS` | Due targets, claimed 5 at a time                               |
+| `backup-evaluation`     | `CHECK_INTERVAL_MS` | Failure, overdue, stale, and timeout conditions                |
+| `notification-delivery` | `CHECK_INTERVAL_MS` | Outbox delivery for every subject, 20 at a time                |
+| `retention`             | 1 h                 | Bounded history pruning                                        |
 
-The collector defaults to loopback binding and requires a bearer token for snapshots. The worker uses HTTP only for loopback collectors and HTTPS for remote routes. It must only be given a reviewed private route when the worker runs on another host. The default Docker Engine socket grants broad daemon privileges to any process with access, regardless of the collector's read-only code paths; deployment uses a dedicated host account and must document the chosen socket access. A narrowly allow-listed host socket proxy is preferable where available. This collector is not deployed by Compose.
+Each task records its result in `component_status`, which is how monitoring failures stay visible.
+Three consecutive failures open a warning incident. The dashboard treats the worker as stale after 120
+seconds of silence. A stopped worker cannot report itself, so that state is computed when read.
 
-The worker selects due checks, makes bounded outbound requests, then locks the corresponding service row while persisting each result transactionally. A partial unique index permits only one open incident per service, preventing duplicated alerts during prolonged outages. Recovery resolves that same incident. Service failure and recovery transitions enqueue durable notifications in the shared outbox in the same transaction as incident state; ntfy failures are retried by the regular bounded outbox worker.
+Shutdown stops timers, stops claiming new probes, drains in-flight work, then closes the pool.
+PostgreSQL connections have connect and statement timeouts, so a stalled database cannot hang a task.
 
-## Service registry and topology
+Network targets are claimed in small batches with `FOR UPDATE SKIP LOCKED`. A claim expires after the
+target timeout plus 30 seconds, which recovers from a crash mid-probe. One worker is expected. Service
+checks are not claimed, so a second worker would duplicate them.
 
-Milestone 2B adds `logical_services`, separate from the existing `services` table of configured HTTP probe targets. Logical services are operator-defined records with a stable slug and descriptive metadata; their optional endpoint is informational and is not probed. Resource mappings connect a logical service to an explicitly selected Docker resource key. Dependencies are explicit directed edges: service A depends on service B. No relationship is inferred from names, hosts, networks, ports, or co-occurrence.
+## Incidents
 
-The collector uses the allow-listed Docker Compose project and service labels, when both are present, to form a recreation-stable resource key. Other containers use their exact container ID; operators must rebind those mappings after container recreation. Only the configured resource key, ordinary container inventory fields, and last observed state are used; arbitrary Docker labels and environment variables are not collected. Resource mappings persist independently from the changing observed inventory.
+`incidents` is the single ledger. Every module opens and resolves incidents in the same transaction as
+the state change that caused them, with one notification per transition in the same outbox.
 
-The topology API returns configured logical services, mappings, dependency edges, and current inventory status. Service status is an explicitly limited aggregation of mapped container observations: all mapped resources must be freshly observed and report a running, healthy healthcheck to display healthy. Missing healthchecks or missing mappings remain unknown; failed containers are unhealthy; paused or restarting containers are degraded. Stale or unavailable collector data never displays an old resource sample as current. Logical-service endpoint URLs and Milestone 1 HTTP probe results are not implicitly combined with this aggregation.
+| Subject         | Opens when                               | Severity                           |
+| --------------- | ---------------------------------------- | ---------------------------------- |
+| HTTP service    | Consecutive failures reach the threshold | Critical                           |
+| Network target  | Consecutive failures reach the threshold | Critical                           |
+| Backup job      | A condition activates                    | Critical for failure, else warning |
+| Logical service | Fresh inventory shows it unhealthy       | Critical                           |
+| Component       | Three consecutive task failures          | Warning                            |
 
-Dependency edges are serialized for cycle checks with a PostgreSQL transaction advisory lock and protected by foreign keys, a self-edge check, and a unique source/target index. Deleting a logical service cascades only its configured mappings and dependency edges; legacy checks, incidents, and health history remain separate.
+Partial unique indexes allow one open incident per subject, so concurrent paths cannot duplicate one.
+Backup conditions remain the detector, and incidents are the record.
 
-The resource key currently has no host component because Milestone 2A has one configured collector and no host registry. Do not treat keys as globally unique across multiple collectors; multi-host collection needs an explicitly scoped host identity before it is supported.
+`resolved_reason` separates `recovered` from `monitoring_disabled` and `operator`. Disabling monitoring
+never claims a recovery. Stale inventory neither opens nor resolves logical-service incidents, because
+it proves nothing. After operator resolution, a persisting fault opens a new incident.
 
-## Backup reporting and notification delivery
+Affected services are found by following configured dependents from the incident's logical service.
+That means services an operator said depend on this one, never discovered runtime dependencies.
 
-Milestone 2C adds `backup_jobs`, `backup_attempts`, `backup_report_events`, `backup_conditions`, `backup_condition_events`, and `backup_notification_outbox`. A backup job is an operator-configured report source, optionally linked to a logical service. NEXUS never executes or schedules backups. The reporting client posts a bounded event to `POST /api/v1/backup-reports/:slug` through the private dashboard proxy. The API requires `X-Nexus-Backup-Token`, compares it using a constant-time comparison, limits the body to 8 KiB and rate limits authenticated reports per source address. `NEXUS_BACKUP_REPORT_TOKEN` must be at least 32 bytes of unpredictable material and exists only in API environment configuration. The single shared credential applies to all configured jobs; this private MVP does not provide per-job tokens or operator accounts.
+## Overall health
 
-Each request has a globally unique `eventId`, a stable per-run `attemptKey`, status (`running`, `success`, or `failure`), UTC `startedAt`/`eventAt`, and a `completedAt` for terminal status. Optional duration, byte size, and summary are bounded; summaries are stripped of control characters and common URL/path/credential patterns. The event ledger stores an idempotency fingerprint and receive time. Repeating an identical event ID/payload is acknowledged without a second attempt transition; reusing that ID for different content conflicts. One attempt row is retained per `(job, attemptKey)` while every unique event ID remains in the ledger. A running attempt can advance to its first terminal report; terminal status is not overwritten by delayed or competing terminal reports. Delayed reports for older attempt start times cannot replace a newer job status or last-success time.
+`deriveOverallHealth` in `packages/database/src/overview.ts` is the single definition.
 
-The worker evaluates conditions once each normal `CHECK_INTERVAL_MS` cycle (60 seconds by default; an effective 5-second to 24-hour bound prevents invalid timer overflow and it does not start a tight backup polling loop). No reports means unknown, not overdue. Overdue detection is disabled without an expected interval. With a schedule, overdue means the last confirmed success (or, if no success exists, the latest confirmed terminal attempt) is older than expected interval plus grace. Report freshness is calculated from the most recent accepted event; a running-timeout condition is optional per job. Failure, overdue, stale, and running-timeout conditions are persisted separately, and each open, resolve, or disable transition is retained in `backup_condition_events`. Failure and overdue transitions enqueue one outbox notification per transition; a successful subsequent attempt resolves active conditions and enqueues recovery notices. No repeated reminder policy is enabled.
+| State         | Means                                                                                 |
+| ------------- | ------------------------------------------------------------------------------------- |
+| `critical`    | A critical incident is open. Outranks everything, since it was recorded as true       |
+| `unknown`     | Worker silent, nothing monitored, or results missing, and nothing worse is known      |
+| `degraded`    | A warning incident, a sub-threshold fault, collector failure, or failed notifications |
+| `operational` | Worker alive, something monitored, every item current and healthy                     |
 
-The shared outbox also persists legacy service incident and network-target transitions. The worker sends queued outbox notifications to ntfy with a bounded timeout and at most five attempts using exponential backoff, then records sent, unconfigured, retrying, or failed outcomes. Failure and recovery events use distinct tags/priorities. Up to 20 notifications are processed concurrently after the worker has completed its health checks. If ntfy is absent, persistence and condition evaluation continue; outbox entries are marked unconfigured and are eligible for delivery when configuration becomes valid. Ntfy credentials are supplied only to the worker. The API receives configuration booleans and a server URL for safe dashboard status; it does not need the ntfy token or topic.
+Unconfigured modules are left out and shown as "Not configured". Logical services without health data
+stay `unknown` and do not block `operational`, since they are descriptive.
 
-Backup attempts, idempotency records, condition transitions, and notification outcomes are retained without automatic pruning. Operators should include them in PostgreSQL backups and establish a reviewed retention policy before scaling report volume. There is no migration down script; reverting code should leave the additive schema in place. The dashboard configuration edits monitoring metadata only and never starts, schedules, deletes, or operates on backup files.
+## Freshness
 
-### API conventions
+| Data            | Stale after                                         |
+| --------------- | --------------------------------------------------- |
+| HTTP service    | Three intervals, at least 180 seconds               |
+| Network target  | The target's configured threshold                   |
+| Host and Docker | `NEXUS_INFRASTRUCTURE_MAX_AGE_SECONDS`, default 180 |
+| Backup job      | The job's stale threshold                           |
+| Worker          | 120 seconds                                         |
 
-- Versioned paths begin `/api/v1`.
-- Input uses Zod schemas; errors use `{ error: { code, message, details? } }`.
-- `/healthz` reports process health and `/readyz` verifies database reachability; both are intentionally unauthenticated. All other API routes require the administrator session except login/session bootstrap and the separately token-authenticated backup report ingestion route.
-- Logical-service APIs use `/api/v1/logical-services`; `/api/v1/topology` returns the graph and inventory state.
+## Services and topology
 
-## Network observability
+`services` are HTTP checks. `logical_services` are the operator's registry. A check, a network target,
+and a backup job can each link to a logical service, which is how incidents find what they affect.
 
-Milestone 2D adds operator-configured `network_targets` and timestamped `network_observations`. A target is a single explicitly configured hostname/IP—not a CIDR, scan, or discovered device. Supported checks are bounded DNS resolution, a TCP connection handshake (no application payload), and HTTP(S) `HEAD` with a pinned resolved address and no redirect following. HTTP status mismatch is degraded; failed name resolution or connection is unreachable. ICMP and vendor telemetry adapters are unsupported; the worker exposes a narrow read-only adapter interface for a future documented integration, but registers no vendor adapter.
+A mapping connects a logical service to a Docker resource key. Compose labels give a key that survives
+container recreation. Other containers use their exact ID and need remapping when recreated.
 
-Targets may be associated with a logical service and an optional operator-selected grouping parent. Parent updates are serialized and checked for cycles. Those associations are labels/grouping only; they do not establish physical connectivity or runtime service dependency. The API topology continues to distinguish logical-service dependency edges from this separate target registry.
+A logical service is `healthy` only when every mapped resource is freshly observed, running, and passing
+a Docker healthcheck. Running without a healthcheck stays `unknown`. A mapped resource missing from
+fresh inventory is `degraded`. Stale or unavailable inventory is reported as such, never as healthy.
 
-Due targets are atomically claimed in PostgreSQL with `FOR UPDATE SKIP LOCKED`, preventing concurrent worker cycles from probing the same target. Claims expire after the configured timeout plus a 30-second crash-recovery margin. At most five probes run concurrently, target intervals are at least 30 seconds, timeouts are bounded to 250–30,000 ms, and total target count is capped at 250. Histories are persisted. Failure and recovery thresholds use the existing `incidents` table with exactly one subject (legacy `service_id` or new `network_target_id`) and partial unique open-incident indexes. Network transitions use the existing notification outbox and bounded ntfy worker delivery. Disabling a target resolves its open incident as `monitoring_disabled` without claiming the network recovered.
+Dependencies are directed edges, A depends on B. A cycle check runs under a transaction advisory lock,
+with foreign keys, a self-edge check, and a unique pair index behind it.
 
-The network destination policy allows explicitly configured RFC1918 IPv4 and IPv6 ULA addresses for homelab monitoring, as well as ordinary global unicast destinations. It rejects loopback, unspecified, link-local, multicast, reserved/documentation/benchmark ranges, recognized IPv4-in-IPv6 translation and tunnel prefixes, common Docker internal host aliases, and known NEXUS administrative ports (22, 2375, 2376, 3000, 3001, 5432, 6443). All DNS answers are checked and the selected address is pinned for the HTTP/TCP connection to reduce DNS-rebinding/TOCTOU risk. DNS lookups and socket/HTTP operations are time-bounded. This is a bounded monitoring feature, not a general network scanner; only explicit individual target records are accepted.
+## Backups
 
-Network latency is the worker-observed duration for one DNS lookup, TCP handshake, or HTTP HEAD response; it is not a bandwidth measurement or packet-loss estimate. Packet loss, interface counters, Wi-Fi clients, negotiated port speeds, WAN quality, device uptime, and physical topology are not inferred from reachability. Last observations become stale based on each target's configured threshold; no observation is unknown, not healthy. No vendor-specific interface has been verified or enabled for Starlink Mini, TP-Link TL-SG108E, or Cudy AP3600 in this deployment. An operator must supply the exact hardware revision/firmware and vendor-documented read-only protocol before such telemetry can be added.
+Reports are authenticated, size-limited, rate-limited, and idempotent by event ID. Each run has one
+attempt row. A terminal report always ends a running attempt, and a terminal status is never replaced.
+A late report for an old run cannot change current status.
+
+Failure state follows the latest finished run, so a run that has only started does not clear it.
+
+## Notifications
+
+`backup_notification_outbox` carries every notification, despite its historical name. Rows are created
+in the same transaction as the incident change. Delivery claims rows with `SKIP LOCKED`, allows five
+attempts with exponential backoff up to 30 minutes, and fails rows stranded by a crash. Delivery is
+at-least-once.
+
+## Integrations
+
+There is no plugin framework. Each integration is a typed function behind the module that needs it:
+`notifyNtfy` for notifications, `collectInfrastructure` for host data, and `NetworkTelemetryAdapter` in
+`apps/worker/src/network.ts` for future read-only device telemetry. No vendor adapter is registered.
+Add one only after verifying a documented read-only interface for the exact hardware and firmware.
+
+## Data
+
+Migrations are hand-written SQL in `packages/database/drizzle`, applied by the `migrate` job. An
+integration test compares `schema.ts` with the migrated database, because no Drizzle snapshots exist.
+Retention is described in [RECOVERY.md](RECOVERY.md#retention).
+
+## Deployment
+
+Compose project `nexus`: `db`, `migrate` (one-shot), `api`, `worker`, `web`. See
+[DEPLOYMENT.md](DEPLOYMENT.md). Images are built from esbuild bundles and the Next.js standalone output.
+
+## Limits
+
+One host, one worker, one API replica. Host network counters are cumulative and may double-count
+virtual interfaces. Latency is one observation, not throughput or packet loss. ICMP, SNMP, and vendor
+telemetry are not implemented.

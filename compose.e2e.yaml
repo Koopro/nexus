@@ -1,0 +1,53 @@
+# Real-stack verification only. Run through scripts/stack-e2e.mjs, which uses a unique project name.
+# Every external system is replaced by the fixture service, so no real destination is contacted.
+services:
+  fixtures:
+    image: node:22-bookworm-slim
+    command: ['node', '/fixtures/server.mjs']
+    volumes:
+      - ./tests/stack/fixtures:/fixtures:ro
+      - collector_socket:/shared
+    networks: [edge]
+    ports: ['127.0.0.1::8082']
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://localhost:8082/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 1s
+      timeout: 2s
+      retries: 30
+
+  collector:
+    build: { context: ., target: collector }
+    environment:
+      NEXUS_COLLECTOR_TOKEN: ${NEXUS_COLLECTOR_TOKEN:?Set NEXUS_COLLECTOR_TOKEN}
+      COLLECTOR_SOCKET: /shared/collector.sock
+      NEXUS_DOCKER_SOCKET: /shared/docker.sock
+    volumes: [collector_socket:/shared]
+    depends_on: { fixtures: { condition: service_healthy } }
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+
+  worker:
+    environment:
+      CHECK_INTERVAL_MS: 5000
+      NEXUS_COLLECTOR_URL: unix:///shared/collector.sock
+      NEXUS_COLLECTOR_TOKEN: ${NEXUS_COLLECTOR_TOKEN:?Set NEXUS_COLLECTOR_TOKEN}
+      NTFY_TOPIC: e2e-topic
+      NTFY_BASE_URL: http://fixtures:8081
+      NTFY_TOKEN: e2e-only-fake-ntfy-token
+    volumes: [collector_socket:/shared:ro]
+    depends_on:
+      collector: { condition: service_started }
+
+  web:
+    ports: !override ['127.0.0.1::3000']
+
+volumes:
+  collector_socket:

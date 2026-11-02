@@ -1,4 +1,13 @@
 name: nexus
+
+x-hardening: &hardening
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+  tmpfs: ['/tmp:size=16m,mode=1777']
+  restart: unless-stopped
+
 services:
   db:
     image: postgres:17-alpine
@@ -7,43 +16,67 @@ services:
       POSTGRES_USER: nexus
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     volumes: [nexus_postgres:/var/lib/postgresql/data]
-    networks: [nexus]
+    networks: [data]
+    security_opt: ['no-new-privileges:true']
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U nexus -d nexus']
       interval: 5s
       timeout: 3s
       retries: 15
     restart: unless-stopped
+
+  # Runs once per `up`. The API and worker start only after it exits successfully.
+  migrate:
+    <<: *hardening
+    build: { context: ., target: api }
+    command: ['node', 'dist/migrate.mjs']
+    environment:
+      DATABASE_URL: postgresql://nexus:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/nexus
+    depends_on: { db: { condition: service_healthy } }
+    networks: [data]
+    restart: 'no'
+
   api:
+    <<: *hardening
     build: { context: ., target: api }
     environment:
       DATABASE_URL: postgresql://nexus:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/nexus
       API_PORT: 3001
+      LOG_LEVEL: ${LOG_LEVEL:-info}
       NEXUS_ADMIN_PASSWORD: ${NEXUS_ADMIN_PASSWORD:?Set NEXUS_ADMIN_PASSWORD in .env}
       NEXUS_COOKIE_SECURE: ${NEXUS_COOKIE_SECURE:-false}
       NEXUS_BACKUP_REPORT_TOKEN: ${NEXUS_BACKUP_REPORT_TOKEN:-}
+      NEXUS_INFRASTRUCTURE_MAX_AGE_SECONDS: ${NEXUS_INFRASTRUCTURE_MAX_AGE_SECONDS:-180}
       NTFY_CONFIGURED: ${NTFY_TOPIC:+true}
       NTFY_SERVER_URL: ${NTFY_BASE_URL:-https://ntfy.sh}
       NTFY_AUTH_CONFIGURED: ${NTFY_TOKEN:+true}
-    depends_on: { db: { condition: service_healthy } }
-    networks: [nexus]
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    networks: [edge, data]
     healthcheck:
       test:
         [
           'CMD',
           'node',
           '-e',
-          "fetch('http://localhost:3001/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+          "fetch('http://localhost:3001/readyz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
         ]
       interval: 15s
       timeout: 5s
       retries: 5
-    restart: unless-stopped
+      start_period: 10s
+
   worker:
+    <<: *hardening
     build: { context: ., target: worker }
     environment:
       DATABASE_URL: postgresql://nexus:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/nexus
+      LOG_LEVEL: ${LOG_LEVEL:-info}
       CHECK_INTERVAL_MS: ${CHECK_INTERVAL_MS:-60000}
+      NEXUS_INFRASTRUCTURE_MAX_AGE_SECONDS: ${NEXUS_INFRASTRUCTURE_MAX_AGE_SECONDS:-180}
+      NEXUS_RETENTION_OBSERVATION_DAYS: ${NEXUS_RETENTION_OBSERVATION_DAYS:-30}
+      NEXUS_RETENTION_INCIDENT_DAYS: ${NEXUS_RETENTION_INCIDENT_DAYS:-365}
+      NEXUS_RETENTION_NOTIFICATION_DAYS: ${NEXUS_RETENTION_NOTIFICATION_DAYS:-90}
+      NEXUS_RETENTION_BACKUP_HISTORY_DAYS: ${NEXUS_RETENTION_BACKUP_HISTORY_DAYS:-365}
       NTFY_TOPIC: ${NTFY_TOPIC:-}
       NTFY_BASE_URL: ${NTFY_BASE_URL:-https://ntfy.sh}
       NTFY_TOKEN: ${NTFY_TOKEN:-}
@@ -51,19 +84,49 @@ services:
       NTFY_TIMEOUT_MS: ${NTFY_TIMEOUT_MS:-8000}
       NEXUS_COLLECTOR_URL: ${NEXUS_COLLECTOR_URL:-}
       NEXUS_COLLECTOR_TOKEN: ${NEXUS_COLLECTOR_TOKEN:-}
-    depends_on: { db: { condition: service_healthy } }
-    networks: [nexus]
-    restart: unless-stopped
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    networks: [edge, data]
+    stop_grace_period: 45s
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "process.exit(Date.now()-require('fs').statSync('/tmp/nexus-worker-heartbeat').mtimeMs<120000?0:1)",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 45s
+
   web:
+    <<: *hardening
     build: { context: ., target: web }
-    environment: { NEXUS_API_URL: http://api:3001 }
     depends_on: { api: { condition: service_healthy } }
     ports: ['127.0.0.1:8780:3000']
-    networks: [nexus]
-    restart: unless-stopped
+    networks: [edge]
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://localhost:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
 networks:
-  nexus:
+  edge:
     name: ${NEXUS_NETWORK_NAME:-nexus_internal}
+  # Only the API, worker, and migration job can reach PostgreSQL.
+  data:
+    name: ${NEXUS_NETWORK_NAME:-nexus_internal}_data
+    internal: true
+
 volumes:
   nexus_postgres:
     name: ${NEXUS_POSTGRES_VOLUME:-nexus_postgres}

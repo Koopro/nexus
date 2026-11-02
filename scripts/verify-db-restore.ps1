@@ -186,6 +186,7 @@ UNION ALL SELECT 'backup_condition_events=' || count(*) FROM public.backup_condi
 UNION ALL SELECT 'backup_notification_outbox=' || count(*) FROM public.backup_notification_outbox
 UNION ALL SELECT 'network_targets=' || count(*) FROM public.network_targets
 UNION ALL SELECT 'network_observations=' || count(*) FROM public.network_observations
+UNION ALL SELECT 'component_status=' || count(*) FROM public.component_status
 ORDER BY 1;
 "@
   $sourceCounts = Invoke-DatabaseTool psql @(
@@ -271,7 +272,7 @@ SELECT
     throw 'Restored migration history differs from the source.'
   }
   if (-not ([string]$sourceMigrations).StartsWith('7:', [StringComparison]::Ordinal)) {
-    throw 'The disposable source does not show all seven expected migrations.'
+    throw 'The disposable source does not show all eight expected migrations.'
   }
 
   $stopwatch.Stop()
