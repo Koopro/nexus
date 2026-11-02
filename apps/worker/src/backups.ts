@@ -6,13 +6,15 @@ import {
 } from '@nexus/database';
 import { notifyNtfy, ntfyConfiguration } from '@nexus/integrations';
 
-export async function processBackups(
+export const evaluateBackups = (db: Database, now = new Date()) => evaluateBackupJobs(db, now);
+
+/** Delivers the shared outbox: service, network, backup, and component notifications alike. */
+export async function deliverNotifications(
   db: Database,
   config: Record<string, string | undefined> = process.env,
   send: typeof notifyNtfy = notifyNtfy,
   now = new Date(),
 ) {
-  await evaluateBackupJobs(db, now);
   const deliveries = await claimBackupNotifications(
     db,
     now,

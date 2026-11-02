@@ -29,6 +29,7 @@ describeWithDatabase('service notification outbox PostgreSQL integration', () =>
       failureThreshold: 3,
       expectedStatus: 200,
       enabled: true,
+      logicalServiceId: null,
     });
 
     try {

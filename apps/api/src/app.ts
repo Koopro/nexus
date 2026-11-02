@@ -4,6 +4,16 @@ import type { Writable } from 'node:stream';
 import { ZodError, z } from 'zod';
 import {
   acknowledgementSchema,
+  incidentListQuerySchema,
+  incidentPageSchema,
+  incidentResolutionSchema,
+  incidentSchema,
+  notificationHistorySchema,
+  notificationListQuerySchema,
+  NEXUS_VERSION,
+  operationsOverviewSchema,
+  serviceUpdateSchema,
+  systemStatusSchema,
   backupJobInputSchema,
   backupJobUpdateSchema,
   backupReportInputSchema,
@@ -31,15 +41,25 @@ import {
   createServiceResourceMapping,
   createBackupJob,
   createService,
+  deleteService,
   deleteLogicalService,
   deleteServiceDependency,
   deleteServiceResourceMapping,
+  getIncident,
   getService,
   getLogicalService,
   getServiceTopology,
   listIncidents,
   latestHostMetrics,
+  listComponentHealth,
   listDockerContainers,
+  listNotifications,
+  notificationSummary,
+  operationsOverview,
+  resolveIncident,
+  serviceStatus,
+  storageStatus,
+  updateService,
   listLogicalServices,
   listServiceResourceMappings,
   listBackupAttempts,
@@ -63,7 +83,7 @@ import {
   updateBackupJob,
   type Database,
 } from '@nexus/database';
-import { createAdminAuth } from './auth.js';
+import { ADMIN_SESSION_TTL_SECONDS, createAdminAuth } from './auth.js';
 
 const logicalServiceIdSchema = z.coerce.number().int().positive().max(2_147_483_647);
 const backupIdSchema = z.coerce.number().int().positive().max(2_147_483_647);
@@ -133,6 +153,9 @@ export function buildApp(
           .send({ error: { code: 'CSRF_REJECTED', message: 'Request verification failed' } });
     }
   });
+  app.setNotFoundHandler((_request, reply) =>
+    reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Route not found' } }),
+  );
   app.setErrorHandler((error, _request, reply) => {
     if (error instanceof ZodError)
       return reply.status(400).send({
@@ -159,6 +182,11 @@ export function buildApp(
       if (statusCode === 413)
         return reply.status(413).send({
           error: { code: 'PAYLOAD_TOO_LARGE', message: 'Request body exceeds the allowed size' },
+        });
+      // Malformed JSON and unsupported media types are client errors, not server faults.
+      if (typeof statusCode === 'number' && statusCode >= 400 && statusCode < 500)
+        return reply.status(statusCode).send({
+          error: { code: 'BAD_REQUEST', message: 'The request could not be processed' },
         });
     }
     const databaseCode =
@@ -222,6 +250,7 @@ export function buildApp(
       next.count += 1;
       if (next.count >= 10) next.blockedUntil = now + 5 * 60_000;
       loginFailures.set(address, next);
+      request.log.warn({ failures: next.count }, 'administrator sign-in rejected');
       reply.header('cache-control', 'no-store');
       return reply.status(401).send({
         error: { code: 'UNAUTHORIZED', message: 'Sign-in credentials are invalid' },
@@ -229,6 +258,7 @@ export function buildApp(
     }
 
     loginFailures.delete(address);
+    request.log.info('administrator signed in');
     const session = adminAuth.createSession(now);
     const secure = process.env.NEXUS_COOKIE_SECURE === 'true' ? '; Secure' : '';
     const maxAge = String(session.expiresAt - Math.floor(now / 1000));
@@ -256,26 +286,60 @@ export function buildApp(
       ]);
     return { data: { authenticated: false } };
   });
+  app.get('/api/v1/overview', async () => ({
+    data: operationsOverviewSchema.parse(
+      await operationsOverview(db, maxInfrastructureAgeSeconds()),
+    ),
+  }));
+  app.get('/api/v1/system/status', async () => {
+    const [components, storage] = await Promise.all([listComponentHealth(db), storageStatus(db)]);
+    return {
+      data: systemStatusSchema.parse({
+        version: NEXUS_VERSION,
+        ...storage,
+        components,
+        notifications: backupNtfyStatus(),
+        backupReporting: {
+          configured: Boolean(backupReportToken && Buffer.byteLength(backupReportToken) >= 32),
+        },
+        session: {
+          cookieSecure: process.env.NEXUS_COOKIE_SECURE === 'true',
+          ttlSeconds: ADMIN_SESSION_TTL_SECONDS,
+        },
+        infrastructure: { maxAgeSeconds: maxInfrastructureAgeSeconds() },
+      }),
+    };
+  });
   app.get('/api/v1/services', async () => ({
-    data: (await listServices(db)).map(redactServiceUrl),
+    data: (await listServices(db)).map(servicePresentation),
   }));
   app.post('/api/v1/services', async (request, reply) => {
     const input = serviceInputSchema.parse(request.body);
     const service = await createService(db, input);
-    return reply.status(201).send({ data: redactServiceUrl(service) });
+    return reply.status(201).send({ data: servicePresentation(service!) });
+  });
+  app.patch('/api/v1/services/:id', async (request, reply) => {
+    const id = logicalServiceIdSchema.parse((request.params as { id: string }).id);
+    const input = serviceUpdateSchema.parse(request.body);
+    const service = await updateService(db, id, input);
+    if (!service)
+      return reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Service not found' } });
+    return { data: servicePresentation(service) };
+  });
+  app.delete('/api/v1/services/:id', async (request, reply) => {
+    const id = logicalServiceIdSchema.parse((request.params as { id: string }).id);
+    if (!(await deleteService(db, id)))
+      return reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Service not found' } });
+    return { data: { deleted: true } };
   });
   app.get('/api/v1/services/:id', async (request, reply) => {
-    const id = z.coerce
-      .number()
-      .int()
-      .positive()
-      .parse((request.params as { id: string }).id);
+    const id = logicalServiceIdSchema.parse((request.params as { id: string }).id);
     const service = await getService(db, id);
     if (!service)
       return reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Service not found' } });
     return {
       data: {
-        ...redactServiceUrl(service),
+        ...servicePresentation(service),
         history: (await serviceHistory(db, id)).map(redactObservationError),
       },
     };
@@ -549,10 +613,35 @@ export function buildApp(
       return reply.status(result.duplicate ? 200 : 202).send({ data: result });
     },
   );
-  app.get('/api/v1/incidents', async () => ({ data: await listIncidents(db) }));
+  app.get('/api/v1/incidents', async (request) =>
+    incidentPageSchema.parse(await listIncidents(db, incidentListQuerySchema.parse(request.query))),
+  );
+  app.get('/api/v1/incidents/:id', async (request, reply) => {
+    const id = logicalServiceIdSchema.parse((request.params as { id: string }).id);
+    const incident = await getIncident(db, id);
+    if (!incident)
+      return reply
+        .status(404)
+        .send({ error: { code: 'NOT_FOUND', message: 'Incident not found' } });
+    return { data: incidentSchema.parse(incident) };
+  });
+  app.get('/api/v1/notifications', async (request) => {
+    const query = notificationListQuerySchema.parse(request.query);
+    const [page, summary] = await Promise.all([
+      listNotifications(db, query),
+      notificationSummary(db),
+    ]);
+    return {
+      data: notificationHistorySchema.parse({
+        configuration: backupNtfyStatus(),
+        summary,
+        ...page,
+      }),
+    };
+  });
   app.get('/api/v1/infrastructure/overview', async () => {
     const host = await latestHostMetrics(db);
-    const maxAgeMs = Number(process.env.NEXUS_INFRASTRUCTURE_MAX_AGE_SECONDS ?? 180) * 1000;
+    const maxAgeMs = maxInfrastructureAgeSeconds() * 1000;
     const stale = !host || Date.now() - host.observedAt.getTime() > maxAgeMs;
     const dockerAvailable = Boolean(host && !stale && host.dockerAvailable);
     const containers = dockerAvailable ? await listDockerContainers(db) : [];
@@ -571,13 +660,19 @@ export function buildApp(
     return { data };
   });
   app.post('/api/v1/incidents/:id/acknowledge', async (request, reply) => {
-    const id = z.coerce
-      .number()
-      .int()
-      .positive()
-      .parse((request.params as { id: string }).id);
+    const id = logicalServiceIdSchema.parse((request.params as { id: string }).id);
     const input = acknowledgementSchema.parse(request.body ?? {});
     const incident = await acknowledgeIncident(db, id, input.actor, input.note);
+    if (!incident)
+      return reply
+        .status(404)
+        .send({ error: { code: 'NOT_FOUND', message: 'Open incident not found' } });
+    return { data: incident };
+  });
+  app.post('/api/v1/incidents/:id/resolve', async (request, reply) => {
+    const id = logicalServiceIdSchema.parse((request.params as { id: string }).id);
+    const input = incidentResolutionSchema.parse(request.body ?? {});
+    const incident = await resolveIncident(db, id, input.actor, input.note);
     if (!incident)
       return reply
         .status(404)
@@ -588,7 +683,14 @@ export function buildApp(
 }
 
 function maxInfrastructureAgeSeconds() {
-  return Number(process.env.NEXUS_INFRASTRUCTURE_MAX_AGE_SECONDS ?? 180);
+  const configured = Number(process.env.NEXUS_INFRASTRUCTURE_MAX_AGE_SECONDS || 180);
+  return Number.isInteger(configured) && configured >= 30 ? configured : 180;
+}
+
+function servicePresentation<T extends Parameters<typeof serviceStatus>[0] & { url: string }>(
+  service: T,
+) {
+  return { ...redactServiceUrl(service), status: serviceStatus(service) };
 }
 
 function networkTargetResponse<T extends { checkStartedAt: unknown }>(target: T) {

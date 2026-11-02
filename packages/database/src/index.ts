@@ -1,7 +1,12 @@
-import { and, desc, eq, notInArray, sql } from 'drizzle-orm';
+import { and, eq, desc, notInArray, sql } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
-import type { CollectorSnapshot, ServiceInput } from '@nexus/contracts';
+import type {
+  CollectorSnapshot,
+  ServiceInput,
+  ServiceStatus,
+  ServiceUpdate,
+} from '@nexus/contracts';
 import * as schema from './schema.js';
 import { healthTransition } from './incident.js';
 
@@ -52,9 +57,51 @@ export {
   updateServiceDependency,
   updateServiceResourceMapping,
 } from './topology.js';
+export {
+  COMPONENT_FAILURE_THRESHOLD,
+  WORKER_STALE_SECONDS,
+  componentLabels,
+  listComponentHealth,
+  reconcileLogicalServiceIncidents,
+  recordComponentResult,
+  type ComponentResult,
+} from './components.js';
+export {
+  acknowledgeIncident,
+  dependentServiceIds,
+  getIncident,
+  listIncidents,
+  openIncidentCounts,
+  resolveIncident,
+} from './incidents.js';
+export { listNotifications, notificationSummary } from './notifications.js';
+export { deriveOverallHealth, operationsOverview, storageStatus } from './overview.js';
+export {
+  applyRetention,
+  defaultRetentionPolicy,
+  retentionPolicyFromEnvironment,
+  type RetentionPolicy,
+} from './retention.js';
 export type Database = NodePgDatabase<typeof schema>;
-export const createPool = (connectionString = process.env.DATABASE_URL) =>
-  new Pool({ connectionString, max: 10 });
+
+/**
+ * Bounded so a stalled database cannot hang a worker task or a request indefinitely. Idle-client
+ * errors are expected during a database restart; without a listener they would crash the process.
+ */
+export function createPool(
+  connectionString = process.env.DATABASE_URL,
+  onError: (error: Error) => void = () => undefined,
+) {
+  const pool = new Pool({
+    connectionString,
+    max: 10,
+    connectionTimeoutMillis: 10_000,
+    idleTimeoutMillis: 30_000,
+    statement_timeout: 30_000,
+  });
+  pool.on('error', onError);
+  return pool;
+}
 export const createDatabase = (pool: Pool): Database => drizzle(pool, { schema });
 
 export type ObservationInput = {
@@ -64,12 +111,62 @@ export type ObservationInput = {
   errorMessage?: string;
 };
 
+/** Three missed checks, or three minutes for fast checks, before a result stops being current. */
+export function serviceStaleAfterSeconds(intervalSeconds: number) {
+  return Math.max(intervalSeconds * 3, 180);
+}
+
+export function serviceStatus(
+  service: Pick<
+    typeof schema.services.$inferSelect,
+    'enabled' | 'lastStatus' | 'lastCheckedAt' | 'intervalSeconds'
+  >,
+  now = new Date(),
+): ServiceStatus {
+  if (!service.enabled) return 'disabled';
+  if (!service.lastCheckedAt || !service.lastStatus) return 'pending';
+  if (
+    now.getTime() - service.lastCheckedAt.getTime() >
+    serviceStaleAfterSeconds(service.intervalSeconds) * 1000
+  )
+    return 'stale';
+  return service.lastStatus === 'healthy' ? 'healthy' : 'unhealthy';
+}
+
 export async function listServices(db: Database) {
   return db.query.services.findMany({ orderBy: [schema.services.name] });
 }
 
 export async function createService(db: Database, input: ServiceInput) {
   const [service] = await db.insert(schema.services).values(input).returning();
+  return service;
+}
+
+export async function updateService(db: Database, id: number, input: ServiceUpdate) {
+  return db.transaction(async (tx) => {
+    const [service] = await tx
+      .update(schema.services)
+      .set({
+        ...input,
+        ...(input.enabled === false ? { consecutiveFailures: 0 } : {}),
+        updatedAt: new Date(),
+      })
+      .where(eq(schema.services.id, id))
+      .returning();
+    if (service && input.enabled === false)
+      await tx
+        .update(schema.incidents)
+        .set({ state: 'resolved', resolvedAt: new Date(), resolvedReason: 'monitoring_disabled' })
+        .where(and(eq(schema.incidents.serviceId, id), eq(schema.incidents.state, 'open')));
+    return service;
+  });
+}
+
+export async function deleteService(db: Database, id: number) {
+  const [service] = await db
+    .delete(schema.services)
+    .where(eq(schema.services.id, id))
+    .returning({ id: schema.services.id });
   return service;
 }
 
@@ -85,10 +182,6 @@ export async function serviceHistory(db: Database, id: number, limit = 100) {
   });
 }
 
-export async function listIncidents(db: Database) {
-  return db.query.incidents.findMany({ orderBy: [desc(schema.incidents.openedAt)] });
-}
-
 export async function latestHostMetrics(db: Database) {
   return db.query.hostMetrics.findFirst({ orderBy: [desc(schema.hostMetrics.observedAt)] });
 }
@@ -102,6 +195,7 @@ export async function saveInfrastructureSnapshot(db: Database, snapshot: Collect
     const observedAt = new Date(snapshot.collectedAt);
     await tx.insert(schema.hostMetrics).values({
       ...snapshot.host,
+      hostname: snapshot.hostname,
       dockerAvailable: snapshot.docker.available,
       observedAt,
     });
@@ -142,33 +236,15 @@ export async function saveInfrastructureSnapshot(db: Database, snapshot: Collect
   });
 }
 
-export async function acknowledgeIncident(db: Database, id: number, actor: string, note?: string) {
-  return db.transaction(async (tx) => {
-    const [incident] = await tx
-      .update(schema.incidents)
-      .set({ acknowledgedAt: new Date(), acknowledgedBy: actor, acknowledgementNote: note })
-      .where(and(eq(schema.incidents.id, id), eq(schema.incidents.state, 'open')))
-      .returning();
-    if (!incident) return undefined;
-    await tx.insert(schema.auditRecords).values({
-      action: 'incident.acknowledged',
-      actor,
-      resourceType: 'incident',
-      resourceId: String(id),
-      details: JSON.stringify({ note }),
-    });
-    return incident;
-  });
-}
-
 export async function recordObservation(db: Database, serviceId: number, result: ObservationInput) {
   return db.transaction(async (tx) => {
     const locked = await tx.execute(
       sql`SELECT id FROM services WHERE id = ${serviceId} FOR UPDATE`,
     );
-    if (!locked.rows[0]) throw new Error(`Service ${serviceId} was removed`);
+    // A service can be removed or disabled while its check is in flight.
+    if (!locked.rows[0]) return { service: undefined, event: undefined, consecutiveFailures: 0 };
     const service = await tx.query.services.findFirst({ where: eq(schema.services.id, serviceId) });
-    if (!service) throw new Error(`Service ${serviceId} was removed`);
+    if (!service || !service.enabled) return { service, event: undefined, consecutiveFailures: 0 };
     await tx.insert(schema.healthObservations).values({ serviceId, ...result });
     const open = await tx.query.incidents.findFirst({
       where: and(eq(schema.incidents.serviceId, serviceId), eq(schema.incidents.state, 'open')),
@@ -190,11 +266,15 @@ export async function recordObservation(db: Database, serviceId: number, result:
       })
       .where(eq(schema.services.id, serviceId));
     if (transition.event === 'opened') {
-      const [incident] = await tx.insert(schema.incidents).values({ serviceId }).returning();
+      const [incident] = await tx
+        .insert(schema.incidents)
+        .values({ serviceId, severity: 'critical', title: `${service.name} unavailable` })
+        .returning();
       await tx
         .insert(schema.backupNotificationOutbox)
         .values({
           serviceId,
+          incidentId: incident!.id,
           conditionKind: 'service_failure',
           transitionCount: incident!.id,
           eventType: 'service_failure',
@@ -207,12 +287,13 @@ export async function recordObservation(db: Database, serviceId: number, result:
     } else if (transition.event === 'resolved' && open) {
       await tx
         .update(schema.incidents)
-        .set({ state: 'resolved', resolvedAt: new Date() })
+        .set({ state: 'resolved', resolvedAt: new Date(), resolvedReason: 'recovered' })
         .where(eq(schema.incidents.id, open.id));
       await tx
         .insert(schema.backupNotificationOutbox)
         .values({
           serviceId,
+          incidentId: open.id,
           conditionKind: 'service_recovered',
           transitionCount: open.id,
           eventType: 'service_recovered',
@@ -234,6 +315,6 @@ export async function dueServices(db: Database) {
       sql`(${schema.services.lastCheckedAt} IS NULL OR ${schema.services.lastCheckedAt} + (${schema.services.intervalSeconds} * interval '1 second') <= now())`,
     ),
     orderBy: [sql`${schema.services.lastCheckedAt} NULLS FIRST`],
-    limit: 25,
+    limit: 100,
   });
 }

@@ -205,7 +205,7 @@ describe('network probe address policy', () => {
       await expect(
         requestPinnedHttp(
           new URL(`http://127.0.0.1:${address.port}/status`),
-          { address: '127.0.0.1', family: 4 },
+          [{ address: '127.0.0.1', family: 4 }],
           1000,
         ),
       ).resolves.toBe(302);

@@ -24,13 +24,20 @@ export const services = pgTable(
     failureThreshold: integer('failure_threshold').notNull().default(3),
     expectedStatus: integer('expected_status').notNull().default(200),
     enabled: boolean('enabled').notNull().default(true),
+    logicalServiceId: integer('logical_service_id').references(
+      (): AnyPgColumn => logicalServices.id,
+      { onDelete: 'set null' },
+    ),
     consecutiveFailures: integer('consecutive_failures').notNull().default(0),
     lastStatus: text('last_status'),
     lastCheckedAt: timestamp('last_checked_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [uniqueIndex('services_name_unique').on(table.name)],
+  (table) => [
+    uniqueIndex('services_name_unique').on(table.name),
+    index('services_logical_service_idx').on(table.logicalServiceId),
+  ],
 );
 
 export const healthObservations = pgTable(
@@ -46,7 +53,10 @@ export const healthObservations = pgTable(
     errorMessage: text('error_message'),
     observedAt: timestamp('observed_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index('observations_service_observed_idx').on(table.serviceId, table.observedAt)],
+  (table) => [
+    index('observations_service_observed_idx').on(table.serviceId, table.observedAt),
+    index('observations_observed_idx').on(table.observedAt),
+  ],
 );
 
 export const incidents = pgTable(
@@ -57,7 +67,19 @@ export const incidents = pgTable(
     networkTargetId: integer('network_target_id').references(() => networkTargets.id, {
       onDelete: 'cascade',
     }),
+    backupJobId: integer('backup_job_id').references((): AnyPgColumn => backupJobs.id, {
+      onDelete: 'cascade',
+    }),
+    logicalServiceId: integer('logical_service_id').references(
+      (): AnyPgColumn => logicalServices.id,
+      { onDelete: 'cascade' },
+    ),
+    component: text('component'),
+    conditionKind: text('condition_kind'),
+    severity: text('severity').notNull().default('critical'),
+    title: text('title').notNull().default(''),
     resolvedReason: text('resolved_reason'),
+    resolvedBy: text('resolved_by'),
     state: text('state').notNull().default('open'),
     openedAt: timestamp('opened_at', { withTimezone: true }).notNull().defaultNow(),
     resolvedAt: timestamp('resolved_at', { withTimezone: true }),
@@ -73,10 +95,25 @@ export const incidents = pgTable(
     uniqueIndex('incidents_one_open_per_network_target')
       .on(table.networkTargetId)
       .where(sql`${table.state} = 'open' AND ${table.networkTargetId} IS NOT NULL`),
+    uniqueIndex('incidents_one_open_per_backup_condition')
+      .on(table.backupJobId, table.conditionKind)
+      .where(sql`${table.state} = 'open' AND ${table.backupJobId} IS NOT NULL`),
+    uniqueIndex('incidents_one_open_per_logical_service')
+      .on(table.logicalServiceId)
+      .where(sql`${table.state} = 'open' AND ${table.logicalServiceId} IS NOT NULL`),
+    uniqueIndex('incidents_one_open_per_component')
+      .on(table.component)
+      .where(sql`${table.state} = 'open' AND ${table.component} IS NOT NULL`),
+    index('incidents_state_opened_idx').on(table.state, table.openedAt),
+    index('incidents_resolved_idx')
+      .on(table.resolvedAt)
+      .where(sql`${table.resolvedAt} IS NOT NULL`),
     check(
       'incidents_one_subject_check',
-      sql`(${table.serviceId} IS NOT NULL AND ${table.networkTargetId} IS NULL) OR (${table.serviceId} IS NULL AND ${table.networkTargetId} IS NOT NULL)`,
+      sql`num_nonnulls(${table.serviceId}, ${table.networkTargetId}, ${table.backupJobId}, ${table.logicalServiceId}, ${table.component}) = 1`,
     ),
+    check('incidents_severity_check', sql`${table.severity} IN ('critical', 'warning')`),
+    check('incidents_state_check', sql`${table.state} IN ('open', 'resolved')`),
   ],
 );
 
@@ -108,6 +145,7 @@ export const hostMetrics = pgTable(
   'host_metrics',
   {
     id: serial('id').primaryKey(),
+    hostname: text('hostname'),
     cpuPercent: integer('cpu_percent'),
     dockerAvailable: boolean('docker_available').notNull().default(false),
     memoryTotalBytes: bigint('memory_total_bytes', { mode: 'number' }).notNull(),
@@ -289,7 +327,10 @@ export const backupReportEvents = pgTable(
     fingerprint: text('fingerprint').notNull(),
     receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index('backup_report_events_job_received_idx').on(table.jobId, table.receivedAt)],
+  (table) => [
+    index('backup_report_events_job_received_idx').on(table.jobId, table.receivedAt),
+    index('backup_report_events_received_idx').on(table.receivedAt),
+  ],
 );
 
 export const backupConditions = pgTable(
@@ -337,6 +378,7 @@ export const backupConditionEvents = pgTable(
       table.transitionCount,
     ),
     index('backup_condition_events_job_time_idx').on(table.jobId, table.occurredAt),
+    index('backup_condition_events_occurred_idx').on(table.occurredAt),
     check(
       'backup_condition_events_kind_check',
       sql`${table.kind} IN ('failure', 'overdue', 'stale', 'running_timeout')`,
@@ -358,6 +400,7 @@ export const backupNotificationOutbox = pgTable(
     networkTargetId: integer('network_target_id').references(() => networkTargets.id, {
       onDelete: 'cascade',
     }),
+    incidentId: integer('incident_id').references(() => incidents.id, { onDelete: 'set null' }),
     conditionKind: text('condition_kind').notNull(),
     transitionCount: integer('transition_count').notNull(),
     eventType: text('event_type').notNull(),
@@ -385,18 +428,23 @@ export const backupNotificationOutbox = pgTable(
     uniqueIndex('service_notification_transition_unique')
       .on(table.serviceId, table.conditionKind, table.transitionCount)
       .where(sql`${table.serviceId} IS NOT NULL`),
+    uniqueIndex('incident_notification_transition_unique')
+      .on(table.incidentId, table.eventType)
+      .where(sql`${table.eventType} IN ('incident_failure', 'incident_recovered')`),
     index('backup_notification_due_idx').on(table.state, table.nextAttemptAt),
+    index('notification_outbox_incident_idx').on(table.incidentId),
+    index('notification_outbox_created_idx').on(table.createdAt),
     check(
       'backup_notification_state_check',
       sql`${table.state} IN ('pending', 'retrying', 'unconfigured', 'sent', 'failed')`,
     ),
     check(
       'backup_notification_event_check',
-      sql`${table.eventType} IN ('failure', 'overdue', 'recovered', 'network_failure', 'network_recovered', 'service_failure', 'service_recovered')`,
+      sql`${table.eventType} IN ('failure', 'overdue', 'recovered', 'network_failure', 'network_recovered', 'service_failure', 'service_recovered', 'incident_failure', 'incident_recovered')`,
     ),
     check(
       'backup_notification_subject_check',
-      sql`(${table.jobId} IS NOT NULL AND ${table.serviceId} IS NULL AND ${table.networkTargetId} IS NULL) OR (${table.jobId} IS NULL AND ${table.serviceId} IS NOT NULL AND ${table.networkTargetId} IS NULL) OR (${table.jobId} IS NULL AND ${table.serviceId} IS NULL AND ${table.networkTargetId} IS NOT NULL)`,
+      sql`num_nonnulls(${table.jobId}, ${table.serviceId}, ${table.networkTargetId}) = 1 OR (num_nonnulls(${table.jobId}, ${table.serviceId}, ${table.networkTargetId}) = 0 AND ${table.eventType} IN ('incident_failure', 'incident_recovered'))`,
     ),
     check('backup_notification_priority_check', sql`${table.priority} BETWEEN 1 AND 5`),
     check('backup_notification_attempts_check', sql`${table.attempts} BETWEEN 0 AND 5`),
@@ -503,6 +551,7 @@ export const networkObservations = pgTable(
   },
   (table) => [
     index('network_observations_target_time_idx').on(table.targetId, table.observedAt),
+    index('network_observations_observed_idx').on(table.observedAt),
     check(
       'network_observations_status_check',
       sql`${table.status} IN ('healthy', 'degraded', 'unreachable')`,
@@ -511,5 +560,25 @@ export const networkObservations = pgTable(
       'network_observations_latency_check',
       sql`${table.latencyMs} IS NULL OR ${table.latencyMs} >= 0`,
     ),
+  ],
+);
+
+export const componentStatus = pgTable(
+  'component_status',
+  {
+    component: text('component').primaryKey(),
+    status: text('status').notNull(),
+    consecutiveFailures: integer('consecutive_failures').notNull().default(0),
+    lastSuccessAt: timestamp('last_success_at', { withTimezone: true }),
+    lastFailureAt: timestamp('last_failure_at', { withTimezone: true }),
+    lastError: text('last_error'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check(
+      'component_status_status_check',
+      sql`${table.status} IN ('ok', 'failing', 'unconfigured')`,
+    ),
+    check('component_status_failures_check', sql`${table.consecutiveFailures} >= 0`),
   ],
 );

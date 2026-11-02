@@ -142,7 +142,7 @@ export async function getNetworkTarget(db: Database, id: number) {
   return db.query.networkTargets.findFirst({ where: eq(schema.networkTargets.id, id) });
 }
 
-export async function dueNetworkTargets(db: Database, now = new Date(), limit = 50) {
+export async function dueNetworkTargets(db: Database, now = new Date(), limit = 5) {
   return db.transaction(async (tx) => {
     const candidates = await tx
       .select({ id: schema.networkTargets.id })
@@ -187,12 +187,19 @@ export async function recordNetworkObservation(
     const locked = await tx.execute(
       sql`SELECT id FROM network_targets WHERE id = ${targetId} FOR UPDATE`,
     );
-    if (!locked.rows[0]) throw new NetworkTargetError('Network target not found', 'NOT_FOUND', 404);
+    // The target can be removed while its probe is in flight; that is not a monitoring failure.
+    if (!locked.rows[0])
+      return { event: undefined, consecutiveFailures: 0, consecutiveSuccesses: 0, skipped: true };
     const target = await tx.query.networkTargets.findFirst({
       where: eq(schema.networkTargets.id, targetId),
     });
-    if (!target || !target.enabled)
-      throw new NetworkTargetError('Network target is disabled', 'TARGET_DISABLED', 409);
+    if (!target || !target.enabled) {
+      await tx
+        .update(schema.networkTargets)
+        .set({ checkStartedAt: null })
+        .where(eq(schema.networkTargets.id, targetId));
+      return { event: undefined, consecutiveFailures: 0, consecutiveSuccesses: 0, skipped: true };
+    }
 
     await tx.insert(schema.networkObservations).values({
       targetId,
@@ -212,7 +219,12 @@ export async function recordNetworkObservation(
     if (failed && failures >= target.failureThreshold && !openIncident) {
       const [incident] = await tx
         .insert(schema.incidents)
-        .values({ networkTargetId: targetId })
+        .values({
+          networkTargetId: targetId,
+          severity: 'critical',
+          title: `${target.name} unreachable`,
+          openedAt: observedAt,
+        })
         .returning();
       event = 'opened';
       await enqueueNetworkTransition(tx, target, incident!.id, 'network_failure', observedAt);
@@ -250,6 +262,7 @@ async function enqueueNetworkTransition(
   const recovered = eventType === 'network_recovered';
   await tx.insert(schema.backupNotificationOutbox).values({
     networkTargetId: target.id,
+    incidentId,
     conditionKind: `incident-${incidentId}`,
     transitionCount: recovered ? 2 : 1,
     eventType,

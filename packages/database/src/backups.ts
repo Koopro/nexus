@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, isNotNull, lte, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNotNull, lte, ne, or, sql } from 'drizzle-orm';
 import type { BackupJobInput, BackupJobUpdate, BackupReportInput } from '@nexus/contracts';
 import type { Database } from './index.js';
 import * as schema from './schema.js';
@@ -38,12 +38,17 @@ export function backupConditionStates(
   if (!job.enabled) return active;
   const newest = attempts[0];
   if (!newest) return active;
+  // A run that has only started proves nothing, so the last finished run decides failure state.
+  const latestTerminal = attempts.find((attempt) => attempt.status !== 'running');
   if (job.observedAt && now.getTime() - job.observedAt.getTime() > job.staleAfterSeconds * 1000)
     active.add('stale');
-  if (newest.status === 'failure') active.add('failure');
+  if (latestTerminal?.status === 'failure') active.add('failure');
   if (job.expectedIntervalSeconds !== null) {
     const dueFrom =
-      job.lastSuccessAt ?? (newest.status === 'success' ? newest.startedAt : newest.completedAt);
+      job.lastSuccessAt ??
+      (latestTerminal?.status === 'success'
+        ? latestTerminal.startedAt
+        : latestTerminal?.completedAt);
     if (
       dueFrom &&
       now.getTime() - dueFrom.getTime() >
@@ -205,7 +210,11 @@ export async function ingestBackupReport(
         'ATTEMPT_CONFLICT',
         409,
       );
-    } else if (existing.status === 'running' && eventAt.getTime() > existing.observedAt.getTime()) {
+    } else if (
+      existing.status === 'running' &&
+      (report.status !== 'running' || eventAt.getTime() > existing.observedAt.getTime())
+    ) {
+      // A terminal report always ends a running attempt; timestamps may be equal for quick jobs.
       await tx
         .update(schema.backupAttempts)
         .set({
@@ -268,10 +277,24 @@ async function reconcileBackupJob(db: BackupStore, jobId: number, now: Date) {
     where: eq(schema.backupJobs.id, jobId),
   });
   if (!job) return;
-  const attempts = await db.query.backupAttempts.findMany({
+  const attemptOrder = [desc(schema.backupAttempts.startedAt), desc(schema.backupAttempts.id)];
+  const newestAttempt = await db.query.backupAttempts.findFirst({
     where: eq(schema.backupAttempts.jobId, jobId),
-    orderBy: [desc(schema.backupAttempts.startedAt), desc(schema.backupAttempts.id)],
+    orderBy: attemptOrder,
   });
+  const newestTerminal =
+    newestAttempt && newestAttempt.status === 'running'
+      ? await db.query.backupAttempts.findFirst({
+          where: and(
+            eq(schema.backupAttempts.jobId, jobId),
+            ne(schema.backupAttempts.status, 'running'),
+          ),
+          orderBy: attemptOrder,
+        })
+      : undefined;
+  const attempts = [newestAttempt, newestTerminal].filter(
+    (attempt): attempt is NonNullable<typeof attempt> => Boolean(attempt),
+  );
   if (!job.enabled) {
     const resolved = await db
       .update(schema.backupConditions)
@@ -285,7 +308,7 @@ async function reconcileBackupJob(db: BackupStore, jobId: number, now: Date) {
         and(eq(schema.backupConditions.jobId, jobId), eq(schema.backupConditions.active, true)),
       )
       .returning();
-    for (const condition of resolved)
+    for (const condition of resolved) {
       await recordConditionEvent(
         db,
         jobId,
@@ -295,6 +318,8 @@ async function reconcileBackupJob(db: BackupStore, jobId: number, now: Date) {
         condition.attemptKey,
         now,
       );
+      await resolveConditionIncident(db, jobId, condition.kind, 'monitoring_disabled', now);
+    }
     return;
   }
   const desired = backupConditionStates(
@@ -334,8 +359,9 @@ async function reconcileBackupJob(db: BackupStore, jobId: number, now: Date) {
           condition!.attemptKey,
           now,
         );
+        const incidentId = await openConditionIncident(db, job, kind, now);
         if (kind === 'failure' || kind === 'overdue')
-          await enqueueTransition(db, job, condition!, 'opened');
+          await enqueueTransition(db, job, condition!, 'opened', incidentId);
       }
       continue;
     }
@@ -362,9 +388,60 @@ async function reconcileBackupJob(db: BackupStore, jobId: number, now: Date) {
       condition!.attemptKey,
       now,
     );
+    const incidentId = active
+      ? await openConditionIncident(db, job, kind, now)
+      : await resolveConditionIncident(db, jobId, kind, 'recovered', now);
     if (kind === 'failure' || kind === 'overdue')
-      await enqueueTransition(db, job, condition!, active ? 'opened' : 'recovered');
+      await enqueueTransition(db, job, condition!, active ? 'opened' : 'recovered', incidentId);
   }
+}
+
+const conditionTitles: Record<string, string> = {
+  failure: 'backup failed',
+  overdue: 'backup overdue',
+  stale: 'backup reports stale',
+  running_timeout: 'backup running too long',
+};
+
+async function openConditionIncident(
+  db: BackupStore,
+  job: typeof schema.backupJobs.$inferSelect,
+  kind: string,
+  now: Date,
+) {
+  const [incident] = await db
+    .insert(schema.incidents)
+    .values({
+      backupJobId: job.id,
+      conditionKind: kind,
+      severity: kind === 'failure' ? 'critical' : 'warning',
+      title: `${job.name} ${conditionTitles[kind] ?? kind}`,
+      openedAt: now,
+    })
+    .onConflictDoNothing()
+    .returning({ id: schema.incidents.id });
+  return incident?.id ?? null;
+}
+
+async function resolveConditionIncident(
+  db: BackupStore,
+  jobId: number,
+  kind: string,
+  reason: 'recovered' | 'monitoring_disabled',
+  now: Date,
+) {
+  const [incident] = await db
+    .update(schema.incidents)
+    .set({ state: 'resolved', resolvedAt: now, resolvedReason: reason })
+    .where(
+      and(
+        eq(schema.incidents.backupJobId, jobId),
+        eq(schema.incidents.conditionKind, kind),
+        eq(schema.incidents.state, 'open'),
+      ),
+    )
+    .returning({ id: schema.incidents.id });
+  return incident?.id ?? null;
 }
 
 async function recordConditionEvent(
@@ -387,6 +464,7 @@ async function enqueueTransition(
   job: typeof schema.backupJobs.$inferSelect,
   condition: typeof schema.backupConditions.$inferSelect,
   transition: 'opened' | 'recovered',
+  incidentId: number | null,
 ) {
   const eventType = transition === 'recovered' ? 'recovered' : condition.kind;
   const title =
@@ -401,6 +479,7 @@ async function enqueueTransition(
     .insert(schema.backupNotificationOutbox)
     .values({
       jobId: job.id,
+      incidentId,
       conditionKind: condition.kind,
       transitionCount: condition.transitionCount,
       eventType,
@@ -421,12 +500,19 @@ export async function evaluateBackupJobs(db: Database, now = new Date()) {
   const jobs = await db.query.backupJobs.findMany({
     columns: { id: true },
   });
+  let failed = 0;
   for (const job of jobs) {
-    await db.transaction(async (tx) => {
-      await tx.execute(sql`SELECT id FROM backup_jobs WHERE id = ${job.id} FOR UPDATE`);
-      await reconcileBackupJob(tx, job.id, now);
-    });
+    try {
+      await db.transaction(async (tx) => {
+        await tx.execute(sql`SELECT id FROM backup_jobs WHERE id = ${job.id} FOR UPDATE`);
+        await reconcileBackupJob(tx, job.id, now);
+      });
+    } catch {
+      failed += 1;
+    }
   }
+  // Every job is evaluated before reporting, so one bad job cannot hide the others.
+  if (failed) throw new Error(`Backup evaluation failed for ${failed} job(s)`);
 }
 
 export async function backupOverview(db: Database, now = new Date()) {
@@ -436,50 +522,63 @@ export async function backupOverview(db: Database, now = new Date()) {
     db.query.logicalServices.findMany(),
   ]);
   const serviceById = new Map(services.map((service) => [service.id, service]));
-  const result = await Promise.all(
-    jobs.map(async (job) => {
-      const attempts = await listBackupAttempts(db, job.id, 1);
-      const latestAttempt = attempts[0] ?? null;
-      const jobConditions = conditions
-        .filter((condition) => condition.jobId === job.id)
-        .map((condition) => ({ kind: condition.kind, openedAt: condition.openedAt }));
-      const activeKinds = new Set(jobConditions.map((condition) => condition.kind));
-      const age = job.observedAt ? now.getTime() - job.observedAt.getTime() : null;
-      const status = !job.enabled
+  const latestAttempts = jobs.length
+    ? await db
+        .selectDistinctOn([schema.backupAttempts.jobId])
+        .from(schema.backupAttempts)
+        .where(
+          inArray(
+            schema.backupAttempts.jobId,
+            jobs.map((job) => job.id),
+          ),
+        )
+        .orderBy(
+          schema.backupAttempts.jobId,
+          desc(schema.backupAttempts.startedAt),
+          desc(schema.backupAttempts.id),
+        )
+    : [];
+  const latestByJob = new Map(latestAttempts.map((attempt) => [attempt.jobId, attempt]));
+  return jobs.map((job) => {
+    const latestAttempt = latestByJob.get(job.id) ?? null;
+    const jobConditions = conditions
+      .filter((condition) => condition.jobId === job.id)
+      .map((condition) => ({ kind: condition.kind, openedAt: condition.openedAt }));
+    const activeKinds = new Set(jobConditions.map((condition) => condition.kind));
+    const age = job.observedAt ? now.getTime() - job.observedAt.getTime() : null;
+    const status = !job.enabled
+      ? 'unknown'
+      : !latestAttempt
         ? 'unknown'
-        : !latestAttempt
-          ? 'unknown'
-          : age !== null && age > job.staleAfterSeconds * 1000
-            ? 'stale'
-            : latestAttempt.status === 'running' || latestAttempt.status === 'failure'
-              ? latestAttempt.status
-              : activeKinds.has('overdue')
-                ? 'overdue'
-                : 'success';
-      const service =
-        job.logicalServiceId === null ? null : (serviceById.get(job.logicalServiceId) ?? null);
-      return {
-        ...job,
-        status,
-        logicalService: service ? { id: service.id, slug: service.slug, name: service.name } : null,
-        activeConditions: jobConditions,
-        latestAttempt: latestAttempt
-          ? {
-              ...latestAttempt,
-              startedAt: latestAttempt.startedAt.toISOString(),
-              completedAt: latestAttempt.completedAt?.toISOString() ?? null,
-              observedAt: latestAttempt.observedAt.toISOString(),
-            }
-          : null,
-        lastAttemptAt: job.lastAttemptAt?.toISOString() ?? null,
-        lastSuccessAt: job.lastSuccessAt?.toISOString() ?? null,
-        observedAt: job.observedAt?.toISOString() ?? null,
-        createdAt: job.createdAt.toISOString(),
-        updatedAt: job.updatedAt.toISOString(),
-      };
-    }),
-  );
-  return result;
+        : age !== null && age > job.staleAfterSeconds * 1000
+          ? 'stale'
+          : latestAttempt.status === 'running' || latestAttempt.status === 'failure'
+            ? latestAttempt.status
+            : activeKinds.has('overdue')
+              ? 'overdue'
+              : 'success';
+    const service =
+      job.logicalServiceId === null ? null : (serviceById.get(job.logicalServiceId) ?? null);
+    return {
+      ...job,
+      status,
+      logicalService: service ? { id: service.id, slug: service.slug, name: service.name } : null,
+      activeConditions: jobConditions,
+      latestAttempt: latestAttempt
+        ? {
+            ...latestAttempt,
+            startedAt: latestAttempt.startedAt.toISOString(),
+            completedAt: latestAttempt.completedAt?.toISOString() ?? null,
+            observedAt: latestAttempt.observedAt.toISOString(),
+          }
+        : null,
+      lastAttemptAt: job.lastAttemptAt?.toISOString() ?? null,
+      lastSuccessAt: job.lastSuccessAt?.toISOString() ?? null,
+      observedAt: job.observedAt?.toISOString() ?? null,
+      createdAt: job.createdAt.toISOString(),
+      updatedAt: job.updatedAt.toISOString(),
+    };
+  });
 }
 
 export async function claimBackupNotifications(
@@ -489,6 +588,17 @@ export async function claimBackupNotifications(
   configured = Boolean(process.env.NTFY_TOPIC),
 ) {
   return db.transaction(async (tx) => {
+    // A crash after the final claim leaves a row that no later claim can pick up.
+    await tx
+      .update(schema.backupNotificationOutbox)
+      .set({ state: 'failed', lastError: 'Delivery failed; bounded retry policy applied' })
+      .where(
+        and(
+          eq(schema.backupNotificationOutbox.state, 'retrying'),
+          lte(schema.backupNotificationOutbox.nextAttemptAt, now),
+          sql`${schema.backupNotificationOutbox.attempts} >= 5`,
+        ),
+      );
     if (configured)
       await tx
         .update(schema.backupNotificationOutbox)
@@ -549,6 +659,7 @@ export async function completeBackupNotification(
     .where(eq(schema.backupNotificationOutbox.id, id));
 }
 
+/** Delivery counts for backup notices only; see notificationSummary for every subject. */
 export async function backupNotificationSummary(db: Database) {
   const rows = await db
     .select({

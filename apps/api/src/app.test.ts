@@ -99,6 +99,7 @@ describe('platform endpoints', () => {
   it('serves fresh host and Docker observations using the additive overview contract', async () => {
     const host = {
       id: 1,
+      hostname: null,
       cpuPercent: 20,
       dockerAvailable: true,
       memoryTotalBytes: 1_000,
@@ -147,6 +148,7 @@ describe('platform endpoints', () => {
   it('keeps host data available while reporting an unavailable Docker inventory', async () => {
     const host = {
       id: 1,
+      hostname: null,
       cpuPercent: null,
       dockerAvailable: false,
       memoryTotalBytes: 1_000,

@@ -1,29 +1,92 @@
 import { isIP } from 'node:net';
 import { z } from 'zod';
 
+export const NEXUS_VERSION = '1.0.0-rc.1';
+
+const blockedDestinationHostnames = new Set([
+  'localhost',
+  'api',
+  'db',
+  'web',
+  'worker',
+  'migrate',
+  'host.docker.internal',
+  'gateway.docker.internal',
+]);
+const blockedDestinationPorts = new Set([22, 2375, 2376, 3000, 3001, 5432, 6443]);
+
+/** Probes never reach NEXUS internals, Docker aliases, or known administrative ports. */
+export function isDestinationAllowed(host: string, port?: number) {
+  const normalized = host
+    .replace(/^\[|\]$/g, '')
+    .toLowerCase()
+    .replace(/\.$/, '');
+  if (
+    blockedDestinationHostnames.has(normalized) ||
+    normalized.endsWith('.localhost') ||
+    normalized.endsWith('.docker.internal') ||
+    (port !== undefined && blockedDestinationPorts.has(port))
+  )
+    return false;
+  return isIP(normalized) === 0 || isNetworkAddressAllowed(normalized);
+}
+
+const logicalServiceReferenceSchema = z.number().int().positive().max(2_147_483_647).nullable();
+
+const serviceUrlSchema = z
+  .string()
+  .trim()
+  .url()
+  .refine((value) => /^https?:\/\//.test(value), 'URL must use HTTP or HTTPS')
+  .refine((value) => {
+    const url = new URL(value);
+    return !url.username && !url.password;
+  }, 'URL must not contain embedded credentials')
+  .refine((value) => {
+    const url = new URL(value);
+    return isDestinationAllowed(
+      url.hostname,
+      Number(url.port || (url.protocol === 'https:' ? 443 : 80)),
+    );
+  }, 'URL targets an address or port that NEXUS does not probe');
+
 export const serviceInputSchema = z.object({
   name: z.string().trim().min(1).max(120),
   description: z.string().trim().max(500).optional().default(''),
-  url: z
-    .string()
-    .url()
-    .refine((value) => /^https?:\/\//.test(value), 'URL must use HTTP or HTTPS')
-    .refine((value) => {
-      const url = new URL(value);
-      return !url.username && !url.password;
-    }, 'URL must not contain embedded credentials'),
+  url: serviceUrlSchema,
   intervalSeconds: z.number().int().min(15).max(86_400).default(60),
   failureThreshold: z.number().int().min(1).max(20).default(3),
   expectedStatus: z.number().int().min(100).max(599).default(200),
   enabled: z.boolean().default(true),
+  logicalServiceId: logicalServiceReferenceSchema.default(null),
 });
 
 export type ServiceInput = z.infer<typeof serviceInputSchema>;
+
+export const serviceUpdateSchema = z
+  .object({
+    name: z.string().trim().min(1).max(120).optional(),
+    description: z.string().trim().max(500).optional(),
+    url: serviceUrlSchema.optional(),
+    intervalSeconds: z.number().int().min(15).max(86_400).optional(),
+    failureThreshold: z.number().int().min(1).max(20).optional(),
+    expectedStatus: z.number().int().min(100).max(599).optional(),
+    enabled: z.boolean().optional(),
+    logicalServiceId: logicalServiceReferenceSchema.optional(),
+  })
+  .strict()
+  .refine((input) => Object.keys(input).length > 0, 'At least one field is required');
+export type ServiceUpdate = z.infer<typeof serviceUpdateSchema>;
+
+export const serviceStatusSchema = z.enum(['healthy', 'unhealthy', 'stale', 'pending', 'disabled']);
+export type ServiceStatus = z.infer<typeof serviceStatusSchema>;
 
 export const acknowledgementSchema = z.object({
   actor: z.string().trim().min(1).max(100).default('local-operator'),
   note: z.string().trim().max(500).optional(),
 });
+
+export const incidentResolutionSchema = acknowledgementSchema;
 
 export type ApiError = { error: { code: string; message: string; details?: unknown } };
 
@@ -52,10 +115,11 @@ export const hostMetricsSchema = z.object({
 
 export const collectorSnapshotSchema = z.object({
   collectedAt: z.string().datetime(),
+  hostname: z.string().trim().min(1).max(253).nullable().default(null),
   host: hostMetricsSchema,
   docker: z.object({
     available: z.boolean(),
-    containers: z.array(dockerContainerSchema),
+    containers: z.array(dockerContainerSchema).max(2_000),
   }),
 });
 
@@ -65,6 +129,7 @@ export const infrastructureOverviewSchema = z.object({
   host: hostMetricsSchema
     .extend({
       id: z.number().int().positive(),
+      hostname: z.string().nullable(),
       dockerAvailable: z.boolean(),
       observedAt: z.string().datetime(),
     })
@@ -93,17 +158,7 @@ const networkHostnameSchema = z
       value === value.trim() &&
       !value.includes('://') &&
       !/[/?#@]/.test(value) &&
-      ![
-        'localhost',
-        'api',
-        'db',
-        'web',
-        'worker',
-        'host.docker.internal',
-        'gateway.docker.internal',
-      ].includes(value.toLowerCase().replace(/\.$/, '')) &&
-      !value.toLowerCase().endsWith('.localhost') &&
-      !value.toLowerCase().endsWith('.docker.internal') &&
+      isDestinationAllowed(value) &&
       (value.includes(':')
         ? /^\[[0-9a-fA-F:]+\]$/.test(value) &&
           isIP(value.replace(/^\[|\]$/g, '')) === 6 &&
@@ -639,3 +694,240 @@ export const backupInventorySchema = z.object({
   ),
 });
 export type BackupInventory = z.infer<typeof backupInventorySchema>;
+
+const namedServiceSchema = z.object({
+  id: z.number().int().positive(),
+  slug: z.string(),
+  name: z.string(),
+});
+
+export const incidentSeveritySchema = z.enum(['critical', 'warning']);
+export const incidentSubjectTypeSchema = z.enum([
+  'service',
+  'network_target',
+  'backup_job',
+  'logical_service',
+  'component',
+]);
+
+export const notificationStateSchema = z.enum([
+  'pending',
+  'retrying',
+  'unconfigured',
+  'sent',
+  'failed',
+]);
+
+export const incidentNotificationSchema = z.object({
+  id: z.number().int().positive(),
+  eventType: z.string(),
+  state: notificationStateSchema,
+  attempts: z.number().int().nonnegative(),
+  sentAt: z.string().datetime().nullable(),
+  createdAt: z.string().datetime(),
+});
+
+export const incidentSchema = z.object({
+  id: z.number().int().positive(),
+  state: z.enum(['open', 'resolved']),
+  severity: incidentSeveritySchema,
+  title: z.string(),
+  conditionKind: z.string().nullable(),
+  subject: z.object({
+    type: incidentSubjectTypeSchema,
+    id: z.number().int().positive().nullable(),
+    name: z.string(),
+  }),
+  openedAt: z.string().datetime(),
+  resolvedAt: z.string().datetime().nullable(),
+  resolvedReason: z.string().nullable(),
+  resolvedBy: z.string().nullable(),
+  acknowledgedAt: z.string().datetime().nullable(),
+  acknowledgedBy: z.string().nullable(),
+  acknowledgementNote: z.string().nullable(),
+  logicalService: namedServiceSchema.nullable(),
+  affectedServices: z.array(namedServiceSchema),
+  notifications: z.array(incidentNotificationSchema),
+});
+export type Incident = z.infer<typeof incidentSchema>;
+
+export const incidentListQuerySchema = z.object({
+  state: z.enum(['open', 'resolved', 'all']).default('all'),
+  severity: incidentSeveritySchema.optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+  before: z.coerce.number().int().positive().max(2_147_483_647).optional(),
+});
+export type IncidentListQuery = z.infer<typeof incidentListQuerySchema>;
+
+export const incidentPageSchema = z.object({
+  data: z.array(incidentSchema),
+  nextBefore: z.number().int().positive().nullable(),
+});
+
+export const notificationDeliverySummarySchema = z.object({
+  pending: z.number().int().nonnegative(),
+  retrying: z.number().int().nonnegative(),
+  unconfigured: z.number().int().nonnegative(),
+  sent: z.number().int().nonnegative(),
+  failed: z.number().int().nonnegative(),
+});
+export type NotificationDeliverySummary = z.infer<typeof notificationDeliverySummarySchema>;
+
+export const notificationRecordSchema = z.object({
+  id: z.number().int().positive(),
+  incidentId: z.number().int().positive().nullable(),
+  eventType: z.string(),
+  title: z.string(),
+  priority: z.number().int(),
+  tags: z.array(z.string()),
+  state: notificationStateSchema,
+  attempts: z.number().int().nonnegative(),
+  nextAttemptAt: z.string().datetime(),
+  lastError: z.string().nullable(),
+  sentAt: z.string().datetime().nullable(),
+  createdAt: z.string().datetime(),
+});
+export type NotificationRecord = z.infer<typeof notificationRecordSchema>;
+
+export const notificationListQuerySchema = z.object({
+  state: notificationStateSchema.optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+  before: z.coerce.number().int().positive().max(2_147_483_647).optional(),
+});
+export type NotificationListQuery = z.infer<typeof notificationListQuerySchema>;
+
+export const notificationHistorySchema = z.object({
+  configuration: backupNotificationConfigSchema,
+  summary: notificationDeliverySummarySchema,
+  records: z.array(notificationRecordSchema),
+  nextBefore: z.number().int().positive().nullable(),
+});
+export type NotificationHistory = z.infer<typeof notificationHistorySchema>;
+
+export const componentHealthStatusSchema = z.enum([
+  'ok',
+  'failing',
+  'stale',
+  'missing',
+  'unconfigured',
+]);
+export const componentHealthSchema = z.object({
+  component: z.string(),
+  label: z.string(),
+  status: componentHealthStatusSchema,
+  consecutiveFailures: z.number().int().nonnegative(),
+  lastSuccessAt: z.string().datetime().nullable(),
+  lastFailureAt: z.string().datetime().nullable(),
+  lastError: z.string().nullable(),
+});
+export type ComponentHealth = z.infer<typeof componentHealthSchema>;
+
+export const overallHealthStateSchema = z.enum(['operational', 'degraded', 'critical', 'unknown']);
+export type OverallHealthState = z.infer<typeof overallHealthStateSchema>;
+
+export const attentionItemSchema = z.object({
+  severity: z.enum(['critical', 'warning', 'info']),
+  title: z.string(),
+  detail: z.string(),
+  href: z.string(),
+});
+
+export const overviewEventSchema = z.object({
+  at: z.string().datetime(),
+  kind: z.enum(['opened', 'acknowledged', 'resolved']),
+  incidentId: z.number().int().positive(),
+  title: z.string(),
+  severity: incidentSeveritySchema,
+});
+
+export const operationsOverviewSchema = z.object({
+  generatedAt: z.string().datetime(),
+  health: z.object({
+    state: overallHealthStateSchema,
+    headline: z.string(),
+    reasons: z.array(z.string()),
+  }),
+  components: z.array(componentHealthSchema),
+  modules: z.object({
+    services: z.object({
+      total: z.number().int(),
+      healthy: z.number().int(),
+      unhealthy: z.number().int(),
+      stale: z.number().int(),
+      pending: z.number().int(),
+      disabled: z.number().int(),
+    }),
+    network: z.object({
+      total: z.number().int(),
+      healthy: z.number().int(),
+      degraded: z.number().int(),
+      unreachable: z.number().int(),
+      stale: z.number().int(),
+      unknown: z.number().int(),
+      disabled: z.number().int(),
+    }),
+    backups: z.object({
+      total: z.number().int(),
+      success: z.number().int(),
+      failure: z.number().int(),
+      running: z.number().int(),
+      overdue: z.number().int(),
+      stale: z.number().int(),
+      unknown: z.number().int(),
+      disabled: z.number().int(),
+    }),
+    logicalServices: z.object({
+      total: z.number().int(),
+      healthy: z.number().int(),
+      degraded: z.number().int(),
+      unhealthy: z.number().int(),
+      other: z.number().int(),
+    }),
+    docker: z.object({
+      inventory: z.enum(['available', 'stale', 'unavailable', 'missing']),
+      total: z.number().int(),
+      running: z.number().int(),
+      unhealthy: z.number().int(),
+      stopped: z.number().int(),
+      withoutHealthcheck: z.number().int(),
+    }),
+    host: z
+      .object({
+        hostname: z.string().nullable(),
+        observedAt: z.string().datetime(),
+        stale: z.boolean(),
+        cpuPercent: z.number().int().nullable(),
+        memoryUsedPercent: z.number().int(),
+        diskUsedPercent: z.number().int(),
+        uptimeSeconds: z.number().int(),
+      })
+      .nullable(),
+  }),
+  incidents: z.object({
+    open: z.number().int(),
+    critical: z.number().int(),
+    warning: z.number().int(),
+    unacknowledged: z.number().int(),
+    active: z.array(incidentSchema),
+    recentlyResolved: z.array(incidentSchema),
+  }),
+  notifications: notificationDeliverySummarySchema,
+  attention: z.array(attentionItemSchema),
+  recentChanges: z.array(overviewEventSchema),
+});
+export type OperationsOverview = z.infer<typeof operationsOverviewSchema>;
+
+export const systemStatusSchema = z.object({
+  version: z.string(),
+  migrations: z.object({
+    applied: z.number().int(),
+    latestAppliedAt: z.string().datetime().nullable(),
+  }),
+  components: z.array(componentHealthSchema),
+  notifications: backupNotificationConfigSchema,
+  backupReporting: z.object({ configured: z.boolean() }),
+  session: z.object({ cookieSecure: z.boolean(), ttlSeconds: z.number().int() }),
+  infrastructure: z.object({ maxAgeSeconds: z.number().int() }),
+  storage: z.array(z.object({ table: z.string(), estimatedRows: z.number().int() })),
+});
+export type SystemStatus = z.infer<typeof systemStatusSchema>;

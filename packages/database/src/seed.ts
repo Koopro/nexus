@@ -10,6 +10,7 @@ await createService(db, {
   failureThreshold: 3,
   expectedStatus: 200,
   enabled: true,
+  logicalServiceId: null,
 }).catch((error: { code?: string }) => {
   if (error.code !== '23505') throw error;
 });

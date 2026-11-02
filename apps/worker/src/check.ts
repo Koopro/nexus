@@ -1,3 +1,7 @@
+import { checkDestination, requestPinnedHttp } from './network.js';
+
+const SERVICE_CHECK_TIMEOUT_MS = 8_000;
+
 export type CheckTarget = { url: string; expectedStatus: number };
 export type CheckResult = {
   status: 'healthy' | 'unhealthy';
@@ -6,34 +10,41 @@ export type CheckResult = {
   errorMessage?: string;
 };
 
+type HttpProbe = (url: URL) => Promise<number>;
+
+const pinnedGet: HttpProbe = async (url) => {
+  const addresses = await checkDestination(url, SERVICE_CHECK_TIMEOUT_MS);
+  return requestPinnedHttp(url, addresses, SERVICE_CHECK_TIMEOUT_MS, 'GET');
+};
+
+/** Service checks apply the same destination policy and address pinning as network probes. */
 export async function checkHttp(
   target: CheckTarget,
-  fetcher: typeof fetch = fetch,
+  probe: HttpProbe = pinnedGet,
 ): Promise<CheckResult> {
   const started = performance.now();
   try {
-    const response = await fetcher(target.url, {
-      method: 'GET',
-      redirect: 'manual',
-      signal: AbortSignal.timeout(8_000),
-    });
+    const statusCode = await probe(new URL(target.url));
     const latencyMs = Math.round(performance.now() - started);
-    return response.status === target.expectedStatus
-      ? { status: 'healthy', statusCode: response.status, latencyMs }
+    return statusCode === target.expectedStatus
+      ? { status: 'healthy', statusCode, latencyMs }
       : {
           status: 'unhealthy',
-          statusCode: response.status,
+          statusCode,
           latencyMs,
-          errorMessage: `Expected HTTP ${target.expectedStatus}, got ${response.status}`,
+          errorMessage: `Expected HTTP ${target.expectedStatus}, got ${statusCode}`,
         };
   } catch (error) {
+    const message = error instanceof Error ? error.message : '';
     return {
       status: 'unhealthy',
       latencyMs: Math.round(performance.now() - started),
       errorMessage:
-        error instanceof Error && error.name === 'TimeoutError'
+        message === 'PROBE_TIMEOUT'
           ? 'Request timed out'
-          : 'Request failed',
+          : message === 'TARGET_POLICY_BLOCKED'
+            ? 'Destination blocked by policy'
+            : 'Request failed',
     };
   }
 }

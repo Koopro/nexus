@@ -3,6 +3,7 @@ import type { CollectorSnapshot } from '@nexus/contracts';
 import { saveInfrastructureSnapshot } from './index.js';
 
 const snapshot = (dockerAvailable: boolean): CollectorSnapshot => ({
+  hostname: 'test-host',
   collectedAt: '2026-10-11T10:00:00.000Z',
   host: {
     cpuPercent: null,

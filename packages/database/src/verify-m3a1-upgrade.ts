@@ -184,6 +184,21 @@ async function prepare() {
          VALUES ($1, 'connectivity', 1, 'network_failure', 'synthetic', 'synthetic migration fixture')`,
         [targetId],
       );
+      const openNetworkIncident = await client.query<{ id: number }>(
+        `INSERT INTO incidents (network_target_id, state) VALUES ($1, 'open') RETURNING id`,
+        [targetId],
+      );
+      await client.query(
+        `INSERT INTO backup_notification_outbox
+           (network_target_id, condition_kind, transition_count, event_type, title, message)
+         VALUES ($1, $2, 1, 'network_recovered', 'synthetic', 'linked incident fixture')`,
+        [targetId, `incident-${openNetworkIncident.rows[0]!.id}`],
+      );
+      await client.query(
+        `INSERT INTO backup_conditions (job_id, kind, active, transition_count, opened_at)
+         VALUES ($1, 'overdue', true, 1, now())`,
+        [jobId],
+      );
       await client.query('COMMIT');
     } catch (error) {
       await client.query('ROLLBACK');
@@ -249,7 +264,19 @@ async function verify() {
          WHERE t.name = $8 AND i.resolved_reason = 'synthetic migration fixture'
        UNION ALL SELECT 'network_outbox', count(*)::int
          FROM backup_notification_outbox o JOIN network_targets t ON t.id = o.network_target_id
-         WHERE t.name = $8 AND o.event_type = 'network_failure'`,
+         WHERE t.name = $8 AND o.event_type = 'network_failure'
+       UNION ALL SELECT 'outbox_incident_link', count(*)::int
+         FROM backup_notification_outbox o JOIN incidents i ON i.id = o.incident_id
+         JOIN network_targets t ON t.id = i.network_target_id
+         WHERE t.name = $8 AND o.event_type = 'network_recovered'
+       UNION ALL SELECT 'incident_title_backfill', count(*)::int
+         FROM incidents i WHERE i.state = 'open' AND i.title = $8 || ' unreachable'
+       UNION ALL SELECT 'resolved_reason_backfill', count(*)::int
+         FROM incidents WHERE service_id = $1 AND resolved_reason = 'recovered'
+       UNION ALL SELECT 'backup_condition_ledger', count(*)::int
+         FROM incidents i JOIN backup_jobs j ON j.id = i.backup_job_id
+         WHERE j.slug = $6 AND i.condition_kind = 'overdue' AND i.state = 'open'
+           AND i.severity = 'warning'`,
       [
         service.id,
         containerId,
@@ -284,10 +311,12 @@ async function verify() {
           'service_notification_transition_unique',
           'network_observations_target_time_idx',
           'network_notification_transition_unique',
+          'incidents_one_open_per_backup_condition',
+          'incident_notification_transition_unique',
         ],
       ],
     );
-    if (indexes.rowCount !== 10)
+    if (indexes.rowCount !== 12)
       throw new Error(
         'Migration verification failed; an expected uniqueness or lookup index is missing',
       );
@@ -322,7 +351,7 @@ async function verify() {
       throw new Error('Could not persist an application service notification after migration');
 
     console.log(
-      `Migration preservation verified: ${checks.rows.length} synthetic record relationships, 10 indexes, foreign keys, and application ORM reads for ${runId}`,
+      `Migration preservation verified: ${checks.rows.length} synthetic record relationships, 12 indexes, foreign keys, and application ORM reads for ${runId}`,
     );
   } finally {
     await pool.end();

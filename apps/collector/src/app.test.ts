@@ -21,7 +21,8 @@ describe('collector API', () => {
 
   it('keeps liveness public, requires a bearer token, and reports Docker failures separately', async () => {
     const app = buildCollectorApp({
-      token: 'test-token',
+      token: 'collector-test-token-with-at-least-32-bytes',
+      hostname: 'test-host',
       collectHost: async () => host,
       listContainers: async () => {
         throw new Error('Docker unavailable');
@@ -38,16 +39,25 @@ describe('collector API', () => {
     const response = await app.inject({
       method: 'GET',
       url: '/v1/snapshot',
-      headers: { authorization: 'Bearer test-token' },
+      headers: { authorization: 'Bearer collector-test-token-with-at-least-32-bytes' },
     });
     expect(response.statusCode).toBe(200);
     expect(response.json()).toMatchObject({
+      hostname: 'test-host',
       host,
       docker: { available: false, containers: [] },
     });
-  });
 
-  it('rejects an empty token before creating a server', () => {
-    expect(() => buildCollectorApp({ token: '' })).toThrow('NEXUS_COLLECTOR_TOKEN is required');
+    const wrongToken = await app.inject({
+      method: 'GET',
+      url: '/v1/snapshot',
+      headers: { authorization: 'Bearer wrong-test-token-with-at-least-32-bytes' },
+    });
+    expect(wrongToken.statusCode).toBe(401);
+  }, 30_000);
+
+  it('rejects a weak token before creating a server', () => {
+    expect(() => buildCollectorApp({ token: '' })).toThrow('at least 32 bytes');
+    expect(() => buildCollectorApp({ token: 'short' })).toThrow('at least 32 bytes');
   });
 });

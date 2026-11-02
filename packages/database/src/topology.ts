@@ -371,7 +371,12 @@ export async function getServiceTopology(db: Database, maxAgeSeconds: number): P
     } else {
       const states = resources.flatMap((resource) => resource.containers.map(resourceHealth));
       if (states.includes('unhealthy')) status = 'unhealthy';
-      else if (states.includes('degraded')) status = 'degraded';
+      // A mapped resource absent from fresh inventory is a real fault, not an unknown.
+      else if (
+        states.includes('degraded') ||
+        resources.some((resource) => resource.observationStatus === 'missing')
+      )
+        status = 'degraded';
       else if (
         states.length &&
         states.every((state) => state === 'healthy') &&

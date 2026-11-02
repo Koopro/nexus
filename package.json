@@ -1,6 +1,6 @@
 {
   "name": "nexus",
-  "version": "0.1.0",
+  "version": "1.0.0-rc.1",
   "private": true,
   "packageManager": "pnpm@11.17.0",
   "engines": {
@@ -11,8 +11,11 @@
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "lint": "pnpm -r lint",
-    "test": "pnpm -r test",
+    "test": "pnpm -r --workspace-concurrency=1 test",
+    "verify:scale": "pnpm --filter @nexus/database verify:scale",
     "test:e2e": "playwright test",
+    "test:stack": "node scripts/stack-e2e.mjs",
+    "bundle": "node scripts/bundle.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "db:generate": "pnpm --filter @nexus/database generate",
@@ -22,6 +25,7 @@
   "devDependencies": {
     "@playwright/test": "^1.56.0",
     "@types/node": "^22.15.3",
+    "esbuild": "^0.25.12",
     "prettier": "^3.5.3",
     "typescript": "^5.8.3",
     "vitest": "^3.1.2"

@@ -21,29 +21,41 @@ describe('ntfy notification delivery', () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 200 }));
     await expect(notifyNtfy(notification, config, fetcher)).resolves.toBe(true);
     expect(fetcher).toHaveBeenCalledWith(
-      'https://notify.example.invalid/test-topic',
+      'https://notify.example.invalid/',
       expect.objectContaining({
         method: 'POST',
-        headers: expect.objectContaining({
-          Authorization: `Bearer ${config.NTFY_TOKEN}`,
-          Priority: '4',
-          Tags: 'warning',
-        }),
+        headers: expect.objectContaining({ Authorization: `Bearer ${config.NTFY_TOKEN}` }),
         signal: expect.any(AbortSignal),
       }),
     );
+    const body = JSON.parse(String(fetcher.mock.calls[0]![1]!.body));
+    expect(body).toMatchObject({ topic: 'test-topic', priority: 4, tags: ['warning'] });
+  });
+
+  it('delivers titles outside Latin-1 that HTTP headers cannot carry', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 200 }));
+    await notifyNtfy(
+      { ...notification, title: 'NEXUS: Sicherung 🔥 fehlgeschlagen' },
+      config,
+      fetcher,
+    );
+    expect(JSON.parse(String(fetcher.mock.calls[0]![1]!.body)).title).toContain('🔥');
+    expect(() => new Headers(fetcher.mock.calls[0]![1]!.headers)).not.toThrow();
   });
 
   it('delivers through an isolated local mock ntfy server', async () => {
     let receivedAuthorization: string | undefined;
-    let receivedPriority: string | undefined;
+    let receivedPriority: number | undefined;
     const server = createServer((request, response) => {
       const authorization = request.headers.authorization;
-      const priority = request.headers.priority;
       receivedAuthorization = Array.isArray(authorization) ? authorization[0] : authorization;
-      receivedPriority = Array.isArray(priority) ? priority[0] : priority;
-      request.resume();
+      let body = '';
+      request.setEncoding('utf8');
+      request.on('data', (chunk: string) => {
+        body += chunk;
+      });
       request.on('end', () => {
+        receivedPriority = (JSON.parse(body) as { priority: number }).priority;
         response.writeHead(200);
         response.end();
       });
@@ -60,7 +72,7 @@ describe('ntfy notification delivery', () => {
         ),
       ).resolves.toBe(true);
       expect(receivedAuthorization).toBe(`Bearer ${config.NTFY_TOKEN}`);
-      expect(receivedPriority).toBe('5');
+      expect(receivedPriority).toBe(5);
     } finally {
       server.close();
       await once(server, 'close');

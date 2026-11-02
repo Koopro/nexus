@@ -18,6 +18,7 @@ const expected = [
   'backup_notification_outbox',
   'network_targets',
   'network_observations',
+  'component_status',
 ];
 const pool = createPool();
 try {
@@ -61,6 +62,11 @@ try {
   );
   if (!claimColumn.rowCount)
     throw new Error('Migration verification failed; network probe claim column is missing');
+  const ledgerIndexes = await pool.query<{ indexname: string }>(
+    `SELECT indexname FROM pg_indexes WHERE schemaname = 'public' AND indexname IN ('incidents_one_open_per_backup_condition', 'incidents_one_open_per_logical_service', 'incidents_one_open_per_component', 'incident_notification_transition_unique')`,
+  );
+  if (ledgerIndexes.rowCount !== 4)
+    throw new Error('Migration verification failed; incident ledger indexes are missing');
   console.log('NEXUS database schema verified');
 } finally {
   await pool.end();

@@ -21,7 +21,12 @@ describe('network worker scheduling', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(dueNetworkTargets).mockResolvedValue(targets as never);
+    let claimed = 0;
+    vi.mocked(dueNetworkTargets).mockImplementation(async (_db, _now, limit = 5) => {
+      const batch = targets.slice(claimed, claimed + limit);
+      claimed += limit;
+      return batch as never;
+    });
     vi.mocked(recordNetworkObservation).mockResolvedValue({} as never);
   });
 
@@ -41,7 +46,7 @@ describe('network worker scheduling', () => {
     });
     expect(maximum).toBe(5);
     expect(recordNetworkObservation).toHaveBeenCalledTimes(targets.length);
-    expect(dueNetworkTargets).toHaveBeenCalledWith({}, now);
+    expect(dueNetworkTargets).toHaveBeenCalledWith({}, now, 5);
     expect(recordNetworkObservation).toHaveBeenCalledWith(
       {},
       expect.any(Number),

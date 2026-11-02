@@ -118,7 +118,7 @@ describe('service dependency topology', () => {
     });
     const missingResource = await getServiceTopology(database(now, true, []), 180);
     expect(missingResource.services[0]).toMatchObject({
-      status: 'unknown',
+      status: 'degraded',
       resources: [{ observationStatus: 'missing', containers: [] }],
     });
   });

@@ -1,3 +1,5 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
+import { hostname } from 'node:os';
 import Fastify from 'fastify';
 import { collectorSnapshotSchema, type CollectorSnapshot } from '@nexus/contracts';
 import { dockerSocketRequest, listDockerContainers } from './docker.js';
@@ -8,10 +10,15 @@ type CollectorOptions = {
   dockerPath?: string;
   collectHost?: () => Promise<CollectorSnapshot['host']>;
   listContainers?: () => Promise<CollectorSnapshot['docker']['containers']>;
+  hostname?: string;
 };
 
+const digest = (value: string) => createHash('sha256').update(value).digest();
+
 export function buildCollectorApp(options: CollectorOptions) {
-  if (!options.token) throw new Error('NEXUS_COLLECTOR_TOKEN is required');
+  if (Buffer.byteLength(options.token) < 32)
+    throw new Error('NEXUS_COLLECTOR_TOKEN must contain at least 32 bytes');
+  const expected = digest(`Bearer ${options.token}`);
   const app = Fastify({ logger: { level: process.env.LOG_LEVEL ?? 'info' } });
   const collectHost = options.collectHost ?? createHostMetricCollector();
   const listContainers =
@@ -23,7 +30,7 @@ export function buildCollectorApp(options: CollectorOptions) {
     '/v1/snapshot',
     {
       preHandler: async (request, reply) => {
-        if (request.headers.authorization !== `Bearer ${options.token}`) {
+        if (!timingSafeEqual(digest(request.headers.authorization ?? ''), expected)) {
           return reply
             .status(401)
             .send({ error: { code: 'UNAUTHORIZED', message: 'Collector authorization required' } });
@@ -39,7 +46,12 @@ export function buildCollectorApp(options: CollectorOptions) {
         docker.available = false;
         app.log.warn({ err: error }, 'docker inventory unavailable');
       }
-      return collectorSnapshotSchema.parse({ collectedAt: new Date().toISOString(), host, docker });
+      return collectorSnapshotSchema.parse({
+        collectedAt: new Date().toISOString(),
+        hostname: options.hostname ?? hostname(),
+        host,
+        docker,
+      });
     },
   );
   return app;

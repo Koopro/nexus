@@ -5,7 +5,7 @@ import {
   evaluateBackupJobs,
 } from '@nexus/database';
 import { notifyNtfy } from '@nexus/integrations';
-import { processBackups } from './backups.js';
+import { deliverNotifications, evaluateBackups } from './backups.js';
 
 vi.mock('@nexus/database', () => ({
   claimBackupNotifications: vi.fn(),
@@ -32,10 +32,13 @@ describe('backup notification worker', () => {
 
   it('evaluates conditions and records successful outbox delivery', async () => {
     const send = vi.fn<typeof notifyNtfy>().mockResolvedValue(true);
-    await expect(processBackups(db, { NTFY_TOPIC: 'test-topic' }, send, now)).resolves.toEqual({
+    await evaluateBackups(db, now);
+    expect(evaluateBackupJobs).toHaveBeenCalledWith(db, now);
+    await expect(
+      deliverNotifications(db, { NTFY_TOPIC: 'test-topic' }, send, now),
+    ).resolves.toEqual({
       notificationsProcessed: 1,
     });
-    expect(evaluateBackupJobs).toHaveBeenCalledWith(db, now);
     expect(send).toHaveBeenCalledWith(
       {
         title: delivery.title,
@@ -55,7 +58,7 @@ describe('backup notification worker', () => {
 
   it('records unconfigured delivery and bounded retries without logging exception details', async () => {
     const send = vi.fn<typeof notifyNtfy>().mockResolvedValue(false);
-    await processBackups(db, {}, send, now);
+    await deliverNotifications(db, {}, send, now);
     expect(completeBackupNotification).toHaveBeenCalledWith(
       db,
       delivery.id,
@@ -68,7 +71,7 @@ describe('backup notification worker', () => {
     const failingSend = vi
       .fn<typeof notifyNtfy>()
       .mockRejectedValue(new Error('sensitive endpoint'));
-    await processBackups(db, { NTFY_TOPIC: 'test-topic' }, failingSend, now);
+    await deliverNotifications(db, { NTFY_TOPIC: 'test-topic' }, failingSend, now);
     expect(completeBackupNotification).toHaveBeenCalledWith(
       db,
       delivery.id,
