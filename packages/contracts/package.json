@@ -1,6 +1,6 @@
 {
   "name": "@nexus/contracts",
-  "version": "0.1.0",
+  "version": "1.0.0-rc.1",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
@@ -12,6 +12,6 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "zod": "^3.24.3"
+    "zod": "^4.6.7"
   }
 }

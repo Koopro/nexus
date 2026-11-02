@@ -175,8 +175,10 @@ function requestAddress(
         method,
         headers: { 'User-Agent': 'NEXUS-read-only-monitor/1' },
         timeout: timeoutMs,
-        lookup: (_hostname, _options, callback) => {
-          callback(null, address.address, address.family);
+        // Node's connection racing asks for every address, with a different callback shape.
+        lookup: (_hostname, options, callback) => {
+          if (options.all) callback(null, [address] as never);
+          else callback(null, address.address, address.family);
         },
       },
       (response) => {

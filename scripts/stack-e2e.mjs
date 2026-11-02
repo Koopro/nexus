@@ -81,7 +81,7 @@ try {
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);
   try {
-    console.error(docker('logs', '--tail', '40', 'api', 'worker', 'migrate', 'collector', 'web'));
+    console.error(docker('logs', '--tail', '25', 'worker', 'migrate', 'web'));
   } catch {
     // The stack may not have started far enough to produce logs.
   }

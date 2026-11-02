@@ -318,8 +318,9 @@ export async function networkOverview(db: Database, now = new Date()) {
           : (serviceById.get(target.logicalServiceId) ?? null);
       const parent =
         target.parentTargetId === null ? null : (parentById.get(target.parentTargetId) ?? null);
+      const { checkStartedAt: _checkStartedAt, ...publicTarget } = target;
       return {
-        ...target,
+        ...publicTarget,
         status,
         stale,
         logicalService: service ? { id: service.id, slug: service.slug, name: service.name } : null,

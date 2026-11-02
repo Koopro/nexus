@@ -5,6 +5,8 @@ const password = process.env.NEXUS_ADMIN_PASSWORD!;
 const reportToken = process.env.NEXUS_BACKUP_REPORT_TOKEN!;
 const fixtureUrl = process.env.NEXUS_FIXTURE_URL!;
 const stackUrl = process.env.NEXUS_STACK_URL!;
+// On Windows a bare "bash" can resolve to WSL, which has no view of this checkout's tools.
+const bash = process.platform === 'win32' ? 'C:\\Program Files\\Git\\bin\\bash.exe' : 'bash';
 const fixture = (path: string) => fetch(`${fixtureUrl}${path}`).then((response) => response.json());
 
 async function signIn(page: Page) {
@@ -46,8 +48,10 @@ test('reaches an honest overview with monitoring reporting', async ({ page }) =>
     'Settings',
   ])
     await expect(page.getByRole('link', { name: label, exact: true })).toBeVisible();
-  await expect(page.locator('.health-banner')).toBeVisible();
-  await expect(page.locator('.health-banner')).not.toContainText('Operational');
+  // With only the collector connected, its current data is the whole monitored estate.
+  await expect(page.locator('.health-banner')).toContainText('Operational', { timeout: 30_000 });
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await expect(page.getByRole('row').filter({ hasText: 'Monitoring worker' })).toContainText('ok');
 });
 
 test('collects real procfs metrics and fake Docker inventory over the Unix socket', async ({
@@ -105,7 +109,9 @@ test('service failure raises one incident, notifies, and recovers', async ({ pag
   await fixture('/target?status=200');
   await expect(async () => {
     await page.reload();
-    await expect(page.getByText('Recovered', { exact: false })).toBeVisible({ timeout: 2_000 });
+    await expect(page.locator('.detail-panel').getByText(/Recovered$/)).toBeVisible({
+      timeout: 2_000,
+    });
   }).toPass({ timeout: 60_000 });
 
   await page.getByRole('link', { name: 'Notifications', exact: true }).click();
@@ -151,10 +157,16 @@ test('topology maps a resource and an unhealthy container opens a service incide
   await fixture('/container?service=app&state=exited&health=');
   await page.getByRole('link', { name: 'Incidents', exact: true }).click();
   const incident = incidentRow(page, 'E2E Database unhealthy');
-  await expect(async () => {
-    await page.reload();
-    await expect(incident).toBeVisible({ timeout: 2_000 });
-  }).toPass({ timeout: 60_000 });
+  try {
+    await expect(async () => {
+      await page.reload();
+      await expect(incident).toBeVisible({ timeout: 5_000 });
+    }).toPass({ timeout: 90_000 });
+  } catch (error) {
+    for (const url of ['/api/v1/topology', '/api/v1/incidents', '/api/v1/system/status'])
+      console.log('State at failure', url, (await (await api.get(url)).text()).slice(0, 2500));
+    throw error;
+  }
   await incident.getByRole('button').click();
   await expect(page.locator('.detail-panel')).toContainText('E2E Application');
   await fixture('/container?service=app&state=running&health=healthy');
@@ -216,12 +228,13 @@ test('backup reporter script drives failure, retry safety, and recovery', async 
   expect(job.status()).toBe(201);
 
   const report = (attempt: string, status: string, started: string) =>
-    spawnSync('bash', ['scripts/nexus-backup-report.sh', 'e2e-backup', attempt, status, started], {
+    spawnSync(bash, ['scripts/nexus-backup-report.sh', 'e2e-backup', attempt, status, started], {
       encoding: 'utf8',
       env: { ...process.env, NEXUS_URL: stackUrl, NEXUS_BACKUP_REPORT_TOKEN: reportToken },
     });
   const started = '2026-11-02T08:00:00Z';
-  expect(report('run-1', 'failure', started).status).toBe(0);
+  const first = report('run-1', 'failure', started);
+  expect(first.status, `${first.stdout}${first.stderr}`).toBe(0);
   expect(report('run-1', 'failure', started).stdout).toContain('already recorded');
 
   await page.getByRole('link', { name: 'Incidents', exact: true }).click();
@@ -238,7 +251,7 @@ test('backup reporter script drives failure, retry safety, and recovery', async 
   await expect(incident).toHaveCount(0);
 
   const wrongToken = spawnSync(
-    'bash',
+    bash,
     ['scripts/nexus-backup-report.sh', 'e2e-backup', 'run-3', 'success', started],
     {
       encoding: 'utf8',

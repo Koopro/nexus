@@ -1,4 +1,4 @@
-import { and, eq, desc, notInArray, sql } from 'drizzle-orm';
+import { and, DrizzleQueryError, eq, desc, notInArray, sql } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import type {
@@ -83,6 +83,18 @@ export {
   type RetentionPolicy,
 } from './retention.js';
 export type Database = NodePgDatabase<typeof schema>;
+
+/** Drizzle wraps driver errors, and the wrapper's message carries the query's parameters. */
+export function driverError(error: unknown): unknown {
+  return error instanceof DrizzleQueryError ? error.cause : error;
+}
+
+export function databaseErrorCode(error: unknown) {
+  const cause = driverError(error);
+  return typeof cause === 'object' && cause !== null && 'code' in cause
+    ? (cause as { code?: unknown }).code
+    : undefined;
+}
 
 /**
  * Bounded so a stalled database cannot hang a worker task or a request indefinitely. Idle-client

@@ -3,6 +3,23 @@ import { z } from 'zod';
 
 export const NEXUS_VERSION = '1.0.0-rc.1';
 
+type UpdateShape<T extends z.ZodRawShape> = {
+  [K in keyof T]: z.ZodOptional<T[K] extends z.ZodDefault<infer Inner> ? Inner : T[K]>;
+};
+
+/**
+ * Makes every field optional for a partial update. Defaults are removed first, because Zod applies
+ * a default inside an optional field, which would reset every field the caller left out.
+ */
+function updateFields<T extends z.ZodRawShape>(fields: T) {
+  return Object.fromEntries(
+    Object.entries(fields).map(([name, field]) => [
+      name,
+      ((field instanceof z.ZodDefault ? field.removeDefault() : field) as z.ZodType).optional(),
+    ]),
+  ) as unknown as UpdateShape<T>;
+}
+
 const blockedDestinationHostnames = new Set([
   'localhost',
   'api',
@@ -256,107 +273,106 @@ const networkTargetFields = {
   recoveryThreshold: z.number().int().min(1).max(10).default(1),
 };
 
-export const networkTargetInputSchema = z
-  .object(networkTargetFields)
-  .strict()
-  .superRefine((target, context) => {
-    const expected = {
-      http: { url: true, port: false, expectedStatus: true },
-      tcp: { url: false, port: true, expectedStatus: false },
-      dns: { url: false, port: false, expectedStatus: false },
-    }[target.checkType];
-    if (Boolean(target.url) !== expected.url)
+const networkTargetObjectSchema = z.object(networkTargetFields).strict();
+
+export const networkTargetInputSchema = networkTargetObjectSchema.superRefine((target, context) => {
+  const expected = {
+    http: { url: true, port: false, expectedStatus: true },
+    tcp: { url: false, port: true, expectedStatus: false },
+    dns: { url: false, port: false, expectedStatus: false },
+  }[target.checkType];
+  if (Boolean(target.url) !== expected.url)
+    context.addIssue({
+      code: 'custom',
+      path: ['url'],
+      message: 'URL is required only for HTTP checks',
+    });
+  if ((target.port !== null) !== expected.port)
+    context.addIssue({
+      code: 'custom',
+      path: ['port'],
+      message: 'Port is required only for TCP checks',
+    });
+  if ((target.expectedStatus !== null) !== expected.expectedStatus)
+    context.addIssue({
+      code: 'custom',
+      path: ['expectedStatus'],
+      message: 'Expected status is required only for HTTP checks',
+    });
+  if (target.checkType === 'http' && target.url) {
+    try {
+      const url = new URL(target.url);
+      const targetHost = target.host
+        .replace(/^\[|\]$/g, '')
+        .toLowerCase()
+        .replace(/\.$/, '');
+      if (
+        !['http:', 'https:'].includes(url.protocol) ||
+        url.username ||
+        url.password ||
+        url.hash ||
+        url.search ||
+        url.hostname
+          .toLowerCase()
+          .replace(/^\[|\]$/g, '')
+          .replace(/\.$/, '') !== targetHost
+      )
+        throw new Error('invalid URL policy');
+    } catch {
       context.addIssue({
         code: 'custom',
         path: ['url'],
-        message: 'URL is required only for HTTP checks',
+        message:
+          'Use an HTTP(S) URL for the configured host without credentials, query, or fragment',
       });
-    if ((target.port !== null) !== expected.port)
-      context.addIssue({
-        code: 'custom',
-        path: ['port'],
-        message: 'Port is required only for TCP checks',
-      });
-    if ((target.expectedStatus !== null) !== expected.expectedStatus)
-      context.addIssue({
-        code: 'custom',
-        path: ['expectedStatus'],
-        message: 'Expected status is required only for HTTP checks',
-      });
-    if (target.checkType === 'http' && target.url) {
-      try {
-        const url = new URL(target.url);
-        const targetHost = target.host
-          .replace(/^\[|\]$/g, '')
-          .toLowerCase()
-          .replace(/\.$/, '');
-        if (
-          !['http:', 'https:'].includes(url.protocol) ||
-          url.username ||
-          url.password ||
-          url.hash ||
-          url.search ||
-          url.hostname
-            .toLowerCase()
-            .replace(/^\[|\]$/g, '')
-            .replace(/\.$/, '') !== targetHost
-        )
-          throw new Error('invalid URL policy');
-      } catch {
-        context.addIssue({
-          code: 'custom',
-          path: ['url'],
-          message:
-            'Use an HTTP(S) URL for the configured host without credentials, query, or fragment',
-        });
-      }
     }
-    if (target.checkType !== 'dns' && target.resolver !== null)
-      context.addIssue({
-        code: 'custom',
-        path: ['resolver'],
-        message: 'A resolver can be configured only for DNS checks',
-      });
-    if (
-      target.checkType === 'dns' &&
-      target.resolver &&
-      (isIP(target.resolver.replace(/^\[|\]$/g, '')) === 0 ||
-        !isNetworkAddressAllowed(target.resolver))
-    )
-      context.addIssue({
-        code: 'custom',
-        path: ['resolver'],
-        message: 'Resolver must be an IP address',
-      });
-    if (target.checkType === 'dns' && isIP(target.host.replace(/^\[|\]$/g, '')) !== 0)
-      context.addIssue({
-        code: 'custom',
-        path: ['host'],
-        message: 'DNS checks require a hostname, not an IP literal',
-      });
-    if (target.targetType === 'http_endpoint' && target.checkType !== 'http')
-      context.addIssue({
-        code: 'custom',
-        path: ['checkType'],
-        message: 'HTTP endpoint targets require an HTTP check',
-      });
-    if (target.targetType === 'tcp_service' && target.checkType !== 'tcp')
-      context.addIssue({
-        code: 'custom',
-        path: ['checkType'],
-        message: 'TCP service targets require a TCP check',
-      });
-    if (target.targetType === 'dns_resolver' && target.checkType !== 'dns')
-      context.addIssue({
-        code: 'custom',
-        path: ['checkType'],
-        message: 'DNS resolver targets require a DNS check',
-      });
-  });
+  }
+  if (target.checkType !== 'dns' && target.resolver !== null)
+    context.addIssue({
+      code: 'custom',
+      path: ['resolver'],
+      message: 'A resolver can be configured only for DNS checks',
+    });
+  if (
+    target.checkType === 'dns' &&
+    target.resolver &&
+    (isIP(target.resolver.replace(/^\[|\]$/g, '')) === 0 ||
+      !isNetworkAddressAllowed(target.resolver))
+  )
+    context.addIssue({
+      code: 'custom',
+      path: ['resolver'],
+      message: 'Resolver must be an IP address',
+    });
+  if (target.checkType === 'dns' && isIP(target.host.replace(/^\[|\]$/g, '')) !== 0)
+    context.addIssue({
+      code: 'custom',
+      path: ['host'],
+      message: 'DNS checks require a hostname, not an IP literal',
+    });
+  if (target.targetType === 'http_endpoint' && target.checkType !== 'http')
+    context.addIssue({
+      code: 'custom',
+      path: ['checkType'],
+      message: 'HTTP endpoint targets require an HTTP check',
+    });
+  if (target.targetType === 'tcp_service' && target.checkType !== 'tcp')
+    context.addIssue({
+      code: 'custom',
+      path: ['checkType'],
+      message: 'TCP service targets require a TCP check',
+    });
+  if (target.targetType === 'dns_resolver' && target.checkType !== 'dns')
+    context.addIssue({
+      code: 'custom',
+      path: ['checkType'],
+      message: 'DNS resolver targets require a DNS check',
+    });
+});
 export type NetworkTargetInput = z.infer<typeof networkTargetInputSchema>;
-export const networkTargetUpdateSchema = networkTargetInputSchema
-  .innerType()
-  .partial()
+export const networkTargetUpdateSchema = z
+  .object(updateFields(networkTargetFields))
+  .strict()
   .refine((input) => Object.keys(input).length > 0, 'At least one field is required');
 export type NetworkTargetUpdate = z.infer<typeof networkTargetUpdateSchema>;
 
@@ -381,7 +397,7 @@ export const networkTargetStatusSchema = z.enum([
 
 export const networkOverviewSchema = z.object({
   targets: z.array(
-    networkTargetInputSchema.innerType().extend({
+    networkTargetObjectSchema.extend({
       id: z.number().int().positive(),
       consecutiveFailures: z.number().int().nonnegative(),
       consecutiveSuccesses: z.number().int().nonnegative(),
@@ -435,16 +451,7 @@ const logicalServiceFields = {
 
 export const logicalServiceInputSchema = z.object(logicalServiceFields);
 export const logicalServiceUpdateSchema = z
-  .object({
-    slug: slugSchema.optional(),
-    name: logicalServiceFields.name.optional(),
-    description: logicalServiceFields.description.optional(),
-    category: logicalServiceFields.category.optional(),
-    tags: logicalServiceFields.tags.optional(),
-    environment: logicalServiceFields.environment.optional(),
-    endpoint: optionalHttpUrl,
-    enabled: logicalServiceFields.enabled.optional(),
-  })
+  .object(updateFields(logicalServiceFields))
   .refine((input) => Object.keys(input).length > 0, 'At least one field is required');
 export type LogicalServiceInput = z.infer<typeof logicalServiceInputSchema>;
 export type LogicalServiceUpdate = z.infer<typeof logicalServiceUpdateSchema>;
@@ -552,8 +559,7 @@ const utcTimestampSchema = z
   .datetime()
   .refine((value) => value.endsWith('Z'), 'Timestamp must be UTC');
 
-export const backupJobInputSchema = z.object({
-  slug: backupSlugSchema,
+const backupJobFields = {
   name: z.string().trim().min(1).max(120),
   description: z.string().trim().max(500).default(''),
   logicalServiceId: z.number().int().positive().max(2_147_483_647).nullable().default(null),
@@ -562,12 +568,13 @@ export const backupJobInputSchema = z.object({
   runningTimeoutSeconds: z.number().int().min(60).max(2_592_000).nullable().default(null),
   staleAfterSeconds: z.number().int().min(60).max(7_776_000).default(86_400),
   enabled: z.boolean().default(true),
-});
+};
+
+export const backupJobInputSchema = z.object({ slug: backupSlugSchema, ...backupJobFields });
 export type BackupJobInput = z.infer<typeof backupJobInputSchema>;
 
-export const backupJobUpdateSchema = backupJobInputSchema
-  .omit({ slug: true })
-  .partial()
+export const backupJobUpdateSchema = z
+  .object(updateFields(backupJobFields))
   .refine((input) => Object.keys(input).length > 0, 'At least one field is required');
 export type BackupJobUpdate = z.infer<typeof backupJobUpdateSchema>;
 

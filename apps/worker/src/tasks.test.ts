@@ -15,6 +15,7 @@ import { collectInfrastructure } from './infrastructure.js';
 
 vi.mock('@nexus/database', () => ({
   applyRetention: vi.fn(),
+  driverError: (error: unknown) => error,
   claimBackupNotifications: vi.fn().mockResolvedValue([]),
   completeBackupNotification: vi.fn(),
   dueNetworkTargets: vi.fn(),

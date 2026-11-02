@@ -2,6 +2,7 @@ import { writeFile } from 'node:fs/promises';
 import type { Logger } from 'pino';
 import {
   applyRetention,
+  driverError,
   dueServices,
   recordComponentResult,
   reconcileLogicalServiceIncidents,
@@ -52,7 +53,7 @@ export function createWorkerTasks(
       await run();
       await recordComponentResult(db, component, { status: 'ok' });
     } catch (error) {
-      log.warn({ err: error, component }, 'worker task failed');
+      log.warn({ err: driverError(error), component }, 'worker task failed');
       await recordComponentResult(db, component, {
         status: 'failing',
         error: errorCode(error),
@@ -73,7 +74,7 @@ export function createWorkerTasks(
         await saveInfrastructureSnapshot(db, snapshot);
       });
     } catch (error) {
-      log.warn({ err: error }, 'infrastructure collection failed');
+      log.warn({ err: driverError(error) }, 'infrastructure collection failed');
       await recordComponentResult(db, 'collector', { status: 'failing', error: errorCode(error) });
       return;
     }

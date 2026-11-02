@@ -1,4 +1,4 @@
-import { createDatabase, createPool, createService } from './index.js';
+import { createDatabase, createPool, createService, databaseErrorCode } from './index.js';
 
 const pool = createPool();
 const db = createDatabase(pool);
@@ -11,7 +11,7 @@ await createService(db, {
   expectedStatus: 200,
   enabled: true,
   logicalServiceId: null,
-}).catch((error: { code?: string }) => {
-  if (error.code !== '23505') throw error;
+}).catch((error: unknown) => {
+  if (databaseErrorCode(error) !== '23505') throw error;
 });
 await pool.end();

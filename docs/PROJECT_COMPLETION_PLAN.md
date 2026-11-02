@@ -62,27 +62,27 @@ the browser; runtime images carry TypeScript, dev dependencies and a package man
 ### P0: must fix before release
 
 1. [x] Execute M3A.1 upgrade, restore, and integration verification.
-2. [ ] Dashboard counts and labels resolved incidents as open; `Service #null` for network incidents.
-3. [ ] Stale or never-checked data reads as healthy; a dead worker is invisible.
-4. [ ] One failed service persist aborts the cycle: network checks and all notification delivery are
+2. [x] Dashboard counts and labels resolved incidents as open; `Service #null` for network incidents.
+3. [x] Stale or never-checked data reads as healthy; a dead worker is invisible.
+4. [x] One failed service persist aborts the cycle: network checks and all notification delivery are
        skipped. One disabled target aborts its network batch. A failed backup evaluation blocks
        delivery of unrelated notifications.
-5. [ ] Backup failure "recovers" when the next run reports `running`, sending a false recovery.
-6. [ ] A terminal report with the same `eventAt` as its running report is dropped, stranding the
+5. [x] Backup failure "recovers" when the next run reports `running`, sending a false recovery.
+6. [x] A terminal report with the same `eventAt` as its running report is dropped, stranding the
        attempt in `running`.
-7. [ ] Outbox rows claimed for the fifth time before a crash stay `retrying` forever.
-8. [ ] ntfy titles outside Latin-1 fail every attempt and are lost.
-9. [ ] HTTP service checks have no destination policy: `http://db:5432`, loopback, and link-local
+7. [x] Outbox rows claimed for the fifth time before a crash stay `retrying` forever.
+8. [x] ntfy titles outside Latin-1 fail every attempt and are lost.
+9. [x] HTTP service checks have no destination policy: `http://db:5432`, loopback, and link-local
        metadata addresses are accepted, unlike network targets.
-10. [ ] The collector is unreachable from the containerised worker: HTTP is allowed for loopback only,
+10. [x] The collector is unreachable from the containerised worker: HTTP is allowed for loopback only,
         and loopback inside the worker is the worker.
-11. [ ] Runtime containers: `USER node` needs corepack to fetch pnpm at start, and `sh -c` as PID 1
+11. [x] Runtime containers: `USER node` needs corepack to fetch pnpm at start, and `sh -c` as PID 1
         does not forward SIGTERM, so "graceful shutdown" never ran in a container.
-12. [ ] Backup failures and monitoring outages raise no incident.
-13. [ ] Unbounded `/api/v1/incidents` and unbounded history growth.
-14. [ ] Malformed JSON and unsupported media types return HTTP 500.
-15. [ ] Collector bearer comparison is not constant-time and has no strength requirement.
-16. [ ] CI skips database tests without failing.
+12. [x] Backup failures and monitoring outages raise no incident.
+13. [x] Unbounded `/api/v1/incidents` and unbounded history growth.
+14. [x] Malformed JSON and unsupported media types return HTTP 500.
+15. [x] Collector bearer comparison is not constant-time and has no strength requirement.
+16. [x] CI skips database tests without failing.
 
 ### P1: required for a complete release
 

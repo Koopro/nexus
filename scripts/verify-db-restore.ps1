@@ -271,8 +271,9 @@ SELECT
   if ($LASTEXITCODE -ne 0 -or $sourceMigrations -ne $restoredMigrations) {
     throw 'Restored migration history differs from the source.'
   }
-  if (-not ([string]$sourceMigrations).StartsWith('7:', [StringComparison]::Ordinal)) {
-    throw 'The disposable source does not show all eight expected migrations.'
+  $expectedMigrations = (Get-Content -Raw (Join-Path $PSScriptRoot '../packages/database/drizzle/meta/_journal.json') | ConvertFrom-Json).entries.Count
+  if (-not ([string]$sourceMigrations).StartsWith("$($expectedMigrations):", [StringComparison]::Ordinal)) {
+    throw "The disposable source does not show all $expectedMigrations expected migrations."
   }
 
   $stopwatch.Stop()

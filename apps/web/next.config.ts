@@ -19,6 +19,8 @@ const contentSecurityPolicy = [
 const nextConfig: NextConfig = {
   outputFileTracingRoot: path.join(process.cwd(), '../..'),
   poweredByHeader: false,
+  // No page uses next/image, so the optimizer endpoint is off and cannot be reached.
+  images: { unoptimized: true },
   ...(process.env.NEXUS_STANDALONE === 'true' ? { output: 'standalone' as const } : {}),
   async headers() {
     return [

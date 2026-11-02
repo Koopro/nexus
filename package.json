@@ -16,6 +16,7 @@
     "test:e2e": "playwright test",
     "test:stack": "node scripts/stack-e2e.mjs",
     "bundle": "node scripts/bundle.mjs",
+    "verify:collector": "pnpm bundle && node scripts/verify-collector-docker.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "db:generate": "pnpm --filter @nexus/database generate",

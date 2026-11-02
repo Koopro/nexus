@@ -211,6 +211,29 @@ describe('network probe address policy', () => {
       ).resolves.toBe(302);
       expect(method).toBe('HEAD');
       expect(requests).toBe(1);
+
+      // A hostname goes through the pinned lookup, which an IP literal skips.
+      await expect(
+        requestPinnedHttp(
+          new URL(`http://monitored-host.invalid:${address.port}/status`),
+          [{ address: '127.0.0.1', family: 4 }],
+          1000,
+          'GET',
+        ),
+      ).resolves.toBe(302);
+      expect(method).toBe('GET');
+
+      // A dead first address must not hide a reachable second one.
+      await expect(
+        requestPinnedHttp(
+          new URL(`http://monitored-host.invalid:${address.port}/status`),
+          [
+            { address: '127.0.0.2', family: 4 },
+            { address: '127.0.0.1', family: 4 },
+          ],
+          1000,
+        ),
+      ).resolves.toBe(302);
     } finally {
       server.close();
       await once(server, 'close');

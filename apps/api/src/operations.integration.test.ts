@@ -95,6 +95,63 @@ describeWithDatabase('operations API against PostgreSQL', () => {
     expect((await call('DELETE', `/api/v1/services/${service.id}`)).statusCode).toBe(404);
   });
 
+  it('serves every read model from real rows through its response contract', async () => {
+    const created = await call('POST', '/api/v1/network/targets', {
+      name: `contract-${suffix}`,
+      targetType: 'tcp_service',
+      checkType: 'tcp',
+      host: '192.168.1.10',
+      port: 443,
+    });
+    expect(created.statusCode).toBe(201);
+    await pool.query(`UPDATE network_targets SET check_started_at = now() WHERE id = $1`, [
+      created.json().data.id,
+    ]);
+    const job = await call('POST', '/api/v1/backup-jobs', {
+      slug: `contract-${suffix}`,
+      name: 'Contract job',
+    });
+    expect(job.statusCode).toBe(201);
+    const service = await call('POST', '/api/v1/logical-services', {
+      slug: `contract-${suffix}`,
+      name: 'Contract service',
+    });
+    expect(service.statusCode).toBe(201);
+    for (const url of [
+      '/api/v1/overview',
+      '/api/v1/network/overview',
+      '/api/v1/network/targets',
+      '/api/v1/backups',
+      '/api/v1/backup-jobs',
+      '/api/v1/topology',
+      '/api/v1/infrastructure/overview',
+      '/api/v1/incidents',
+      '/api/v1/notifications',
+      '/api/v1/system/status',
+      '/api/v1/services',
+      '/api/v1/logical-services',
+    ]) {
+      const response = await call('GET', url);
+      expect(response.statusCode, `${url}: ${response.body.slice(0, 200)}`).toBe(200);
+    }
+    const targets = (await call('GET', '/api/v1/network/targets')).json().data;
+    expect(JSON.stringify(targets)).not.toContain('checkStartedAt');
+    await call('DELETE', `/api/v1/network/targets/${created.json().data.id}`);
+    await call('DELETE', `/api/v1/logical-services/${service.json().data.id}`);
+    await pool.query('DELETE FROM backup_jobs WHERE id = $1', [job.json().data.id]);
+  });
+
+  it('reports a duplicate name as a conflict through the wrapped driver error', async () => {
+    const name = `duplicate-${suffix}`;
+    const payload = { name, url: 'https://example.test/health' };
+    const first = await call('POST', '/api/v1/services', payload);
+    expect(first.statusCode).toBe(201);
+    const second = await call('POST', '/api/v1/services', payload);
+    expect(second.statusCode).toBe(409);
+    expect(second.json().error.code).toBe('CONFLICT');
+    await call('DELETE', `/api/v1/services/${first.json().data.id}`);
+  });
+
   it('pages incidents with a stable cursor and rejects invalid queries', async () => {
     const invalid = await call('GET', '/api/v1/incidents?limit=100000');
     expect(invalid.statusCode).toBe(400);

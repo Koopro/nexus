@@ -1,5 +1,5 @@
 import pino from 'pino';
-import { createDatabase, createPool } from '@nexus/database';
+import { createDatabase, createPool, driverError } from '@nexus/database';
 import { loadWorkerConfig } from './config.js';
 import { createTaskRunner } from './scheduler.js';
 import { createWorkerTasks } from './tasks.js';
@@ -14,7 +14,7 @@ const db = createDatabase(pool);
 let stopping = false;
 const runner = createTaskRunner(
   createWorkerTasks(db, config, log, () => stopping, process.env),
-  (task, error) => log.error({ err: error, task }, 'worker task failed'),
+  (task, error) => log.error({ err: driverError(error), task }, 'worker task failed'),
 );
 runner.start();
 log.info({ intervalMs: config.intervalMs }, 'worker started');

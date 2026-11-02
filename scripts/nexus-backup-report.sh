@@ -48,7 +48,11 @@ event_id="$job.$attempt.$status"
 # A repeat must be byte-identical, so the first time for this event is kept even across a lost
 # response. The directory is private because the shared temporary directory is writable by others.
 state_dir="${NEXUS_REPORT_STATE_DIR:-${TMPDIR:-/tmp}/nexus-report-$(id -u)}"
-mkdir -p -m 700 "$state_dir"
+[ -d "$state_dir" ] || mkdir -m 700 "$state_dir"
+if [ ! -O "$state_dir" ]; then
+  echo "Report state directory is not owned by this user" >&2
+  exit 2
+fi
 state_file="$state_dir/$(printf '%s' "$event_id" | tr -c 'A-Za-z0-9._-' '_')"
 if [ -f "$state_file" ]; then
   now=$(cat "$state_file")

@@ -41,7 +41,9 @@ import {
   createServiceResourceMapping,
   createBackupJob,
   createService,
+  databaseErrorCode,
   deleteService,
+  driverError,
   deleteLogicalService,
   deleteServiceDependency,
   deleteServiceResourceMapping,
@@ -91,6 +93,19 @@ const backupSlugSchema = z
   .string()
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
   .max(100);
+
+/** A response that breaks its contract is a server fault, unlike invalid client input. */
+function respond<T>(schema: z.ZodType<T>, value: unknown): T {
+  const result = schema.safeParse(value);
+  if (!result.success)
+    throw new Error(
+      `Response contract violated: ${result.error.issues
+        .map((issue) => `${issue.path.join('.')}: ${issue.code}`)
+        .slice(0, 5)
+        .join(', ')}`,
+    );
+  return result.data;
+}
 
 export function buildApp(
   db: Database,
@@ -162,7 +177,7 @@ export function buildApp(
         error: {
           code: 'VALIDATION_ERROR',
           message: 'Request validation failed',
-          details: error.flatten(),
+          details: z.flattenError(error),
         },
       });
     if (error instanceof TopologyError)
@@ -189,10 +204,7 @@ export function buildApp(
           error: { code: 'BAD_REQUEST', message: 'The request could not be processed' },
         });
     }
-    const databaseCode =
-      typeof error === 'object' && error !== null && 'code' in error
-        ? (error as { code?: unknown }).code
-        : undefined;
+    const databaseCode = databaseErrorCode(error);
     if (databaseCode === '23505')
       return reply
         .status(409)
@@ -205,7 +217,7 @@ export function buildApp(
       return reply.status(400).send({
         error: { code: 'VALIDATION_ERROR', message: 'A database constraint was violated' },
       });
-    app.log.error(error);
+    app.log.error({ err: driverError(error) }, 'request failed');
     return reply
       .status(500)
       .send({ error: { code: 'INTERNAL_ERROR', message: 'Unexpected server error' } });
@@ -287,14 +299,15 @@ export function buildApp(
     return { data: { authenticated: false } };
   });
   app.get('/api/v1/overview', async () => ({
-    data: operationsOverviewSchema.parse(
+    data: respond(
+      operationsOverviewSchema,
       await operationsOverview(db, maxInfrastructureAgeSeconds()),
     ),
   }));
   app.get('/api/v1/system/status', async () => {
     const [components, storage] = await Promise.all([listComponentHealth(db), storageStatus(db)]);
     return {
-      data: systemStatusSchema.parse({
+      data: respond(systemStatusSchema, {
         version: NEXUS_VERSION,
         ...storage,
         components,
@@ -459,15 +472,16 @@ export function buildApp(
     return { data: { deleted: true } };
   });
   app.get('/api/v1/topology', async () => ({
-    data: topologySchema.parse(
+    data: respond(
+      topologySchema,
       redactTopologyEndpoints(await getServiceTopology(db, maxInfrastructureAgeSeconds())),
     ),
   }));
   app.get('/api/v1/network/overview', async () => ({
-    data: networkOverviewSchema.parse(await networkOverview(db)),
+    data: respond(networkOverviewSchema, await networkOverview(db)),
   }));
   app.get('/api/v1/network/targets', async () => ({
-    data: networkOverviewSchema.parse(await networkOverview(db)).targets,
+    data: respond(networkOverviewSchema, await networkOverview(db)).targets,
   }));
   app.get('/api/v1/network/targets/:id', async (request, reply) => {
     const id = logicalServiceIdSchema.parse((request.params as { id: string }).id);
@@ -522,7 +536,7 @@ export function buildApp(
     return { data: await networkTargetIncidents(db, id) };
   });
   app.get('/api/v1/backups', async () => ({
-    data: backupInventorySchema.parse({
+    data: respond(backupInventorySchema, {
       notifications: backupNtfyStatus(),
       notificationDelivery: await backupNotificationSummary(db),
       jobs: await backupOverview(db),
@@ -614,7 +628,10 @@ export function buildApp(
     },
   );
   app.get('/api/v1/incidents', async (request) =>
-    incidentPageSchema.parse(await listIncidents(db, incidentListQuerySchema.parse(request.query))),
+    respond(
+      incidentPageSchema,
+      await listIncidents(db, incidentListQuerySchema.parse(request.query)),
+    ),
   );
   app.get('/api/v1/incidents/:id', async (request, reply) => {
     const id = logicalServiceIdSchema.parse((request.params as { id: string }).id);
@@ -623,7 +640,7 @@ export function buildApp(
       return reply
         .status(404)
         .send({ error: { code: 'NOT_FOUND', message: 'Incident not found' } });
-    return { data: incidentSchema.parse(incident) };
+    return { data: respond(incidentSchema, incident) };
   });
   app.get('/api/v1/notifications', async (request) => {
     const query = notificationListQuerySchema.parse(request.query);
@@ -632,7 +649,7 @@ export function buildApp(
       notificationSummary(db),
     ]);
     return {
-      data: notificationHistorySchema.parse({
+      data: respond(notificationHistorySchema, {
         configuration: backupNtfyStatus(),
         summary,
         ...page,
@@ -645,7 +662,7 @@ export function buildApp(
     const stale = !host || Date.now() - host.observedAt.getTime() > maxAgeMs;
     const dockerAvailable = Boolean(host && !stale && host.dockerAvailable);
     const containers = dockerAvailable ? await listDockerContainers(db) : [];
-    const data = infrastructureOverviewSchema.parse({
+    const data = respond(infrastructureOverviewSchema, {
       host: host ? { ...host, observedAt: host.observedAt.toISOString() } : null,
       containers: containers.map((container) => ({
         ...container,

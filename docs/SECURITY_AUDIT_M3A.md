@@ -1,5 +1,7 @@
 # Milestone 3A Security and Operational Readiness Audit
 
+> Historical record of the audit at commit `18e8673`. Current state is in [SECURITY.md](SECURITY.md) and [VERIFICATION.md](VERIFICATION.md).
+
 ## Scope and baseline
 
 The audit began from clean `main` at `e6a2aa069521b82b874642be7970793931133db3`; no Git remote was configured. Findings below are based on the code and deployment configuration at that baseline. This is a prioritized repository audit, not a claim of exhaustive assurance or a production penetration test.

@@ -22,7 +22,7 @@ Restores into a separate throwaway container with no published port:
 
 ```sh
 docker run -d --rm --name nexus-restore-check -e POSTGRES_PASSWORD=check postgres:17-alpine
-until docker exec nexus-restore-check pg_isready -U postgres; do sleep 1; done
+until docker exec nexus-restore-check pg_isready -h 127.0.0.1 -U postgres; do sleep 1; done
 docker exec nexus-restore-check createdb -U postgres nexus
 docker exec -i nexus-restore-check pg_restore -U postgres -d nexus --no-owner --no-privileges \
   < nexus-<timestamp>.dump

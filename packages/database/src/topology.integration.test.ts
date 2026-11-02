@@ -126,7 +126,7 @@ describeWithDatabase('service topology PostgreSQL integration', () => {
         endpoint: null,
         enabled: true,
       }),
-    ).rejects.toMatchObject({ code: '23505' });
+    ).rejects.toMatchObject({ cause: { code: '23505' } });
     const updated = await updateLogicalService(db, service.id, {
       description: 'Updated through registry',
     });
@@ -153,7 +153,7 @@ describeWithDatabase('service topology PostgreSQL integration', () => {
         { resourceKey: resourceKeys[0]!, description: '' },
         180,
       ),
-    ).rejects.toMatchObject({ code: '23505' });
+    ).rejects.toMatchObject({ cause: { code: '23505' } });
     const replaced = await updateServiceResourceMapping(
       db,
       service.id,
@@ -246,7 +246,7 @@ describeWithDatabase('service topology PostgreSQL integration', () => {
         type: 'depends_on',
         description: '',
       }),
-    ).rejects.toMatchObject({ code: '23505' });
+    ).rejects.toMatchObject({ cause: { code: '23505' } });
     const rebound = await updateServiceDependency(db, application.id, edge.id, {
       dependsOnServiceId: alternate.id,
     });

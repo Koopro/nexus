@@ -1,6 +1,6 @@
 {
   "name": "@nexus/api",
-  "version": "0.1.0",
+  "version": "1.0.0-rc.1",
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/server.ts",
@@ -12,9 +12,9 @@
   "dependencies": {
     "@nexus/contracts": "workspace:*",
     "@nexus/database": "workspace:*",
-    "fastify": "^5.3.2",
+    "fastify": "^5.12.7",
     "pino": "^9.7.0",
-    "zod": "^3.24.3"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "tsx": "^4.19.4"

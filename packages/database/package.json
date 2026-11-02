@@ -1,6 +1,6 @@
 {
   "name": "@nexus/database",
-  "version": "0.1.0",
+  "version": "1.0.0-rc.1",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
@@ -21,7 +21,7 @@
   },
   "dependencies": {
     "@nexus/contracts": "workspace:*",
-    "drizzle-orm": "^0.43.1",
+    "drizzle-orm": "^0.45.4",
     "pg": "^8.16.0"
   },
   "devDependencies": {
