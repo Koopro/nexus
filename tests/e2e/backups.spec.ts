@@ -111,7 +111,7 @@ test('configures a backup job and displays reports, history, overdue state, and 
     await route.fulfill({ status: 202, json: { data: { duplicate: false, jobId: 1 } } });
   });
 
-  await page.goto('/');
+  await page.goto('/backups');
   const backups = page.getByRole('region', { name: 'Backup visibility' });
   await expect(backups.getByText('No backup jobs are configured.', { exact: false })).toBeVisible();
   await expect(backups.getByText('ntfy: not configured')).toBeVisible();
@@ -227,7 +227,7 @@ test('shows a backup API error with a retry action', async ({ page }) => {
       json: { error: { message: 'Backup API is unavailable.' } },
     }),
   );
-  await page.goto('/');
+  await page.goto('/backups');
   const backups = page.getByRole('region', { name: 'Backup visibility' });
   await expect(backups.getByRole('alert')).toContainText('Backup API is unavailable.');
   await expect(backups.getByRole('button', { name: 'Retry' })).toBeVisible();

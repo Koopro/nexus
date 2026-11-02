@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { apiFetch } from './api-client';
+import { SESSION_EXPIRED_EVENT, apiFetch } from './api-client';
+import Navigation from './navigation';
 
 type GateState = 'checking' | 'signed-in' | 'signed-out' | 'error';
 
@@ -36,6 +37,18 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     void checkSession();
   }, [checkSession]);
+
+  // Any API call can discover an expired session; return to sign-in instead of data errors.
+  useEffect(() => {
+    const expire = () => {
+      setState((current) => {
+        if (current === 'signed-in') setError('Your session has expired. Sign in again.');
+        return current === 'signed-in' ? 'signed-out' : current;
+      });
+    };
+    window.addEventListener(SESSION_EXPIRED_EVENT, expire);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, expire);
+  }, []);
 
   const signIn = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -72,14 +85,14 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
 
   if (state === 'checking')
     return (
-      <main className="auth-shell" role="status">
+      <div className="auth-shell" role="status">
         Checking NEXUS session…
-      </main>
+      </div>
     );
 
   if (state === 'error')
     return (
-      <main className="auth-shell">
+      <div className="auth-shell">
         <section className="card auth-card">
           <h1>NEXUS</h1>
           <p role="alert">{error}</p>
@@ -87,12 +100,12 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
             Retry
           </button>
         </section>
-      </main>
+      </div>
     );
 
   if (state === 'signed-out')
     return (
-      <main className="auth-shell">
+      <div className="auth-shell">
         <form className="card auth-card" onSubmit={signIn}>
           <div className="eyebrow">Private operations control plane</div>
           <h1>NEXUS</h1>
@@ -117,18 +130,26 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
             {busy ? 'Signing in…' : 'Sign in'}
           </button>
         </form>
-      </main>
+      </div>
     );
 
   return (
-    <>
-      <div className="auth-toolbar">
-        {error && <span role="alert">{error}</span>}
-        <button className="button secondary" disabled={busy} onClick={() => void signOut()}>
-          Sign out
-        </button>
+    <div className="app-frame">
+      <a className="skip-link" href="#main">
+        Skip to content
+      </a>
+      <Navigation />
+      <div className="app-main">
+        <div className="auth-toolbar">
+          {error && <span role="alert">{error}</span>}
+          <button className="button secondary" disabled={busy} onClick={() => void signOut()}>
+            Sign out
+          </button>
+        </div>
+        <main id="main" className="shell">
+          {children}
+        </main>
       </div>
-      {children}
-    </>
+    </div>
   );
 }

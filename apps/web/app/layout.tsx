@@ -3,7 +3,7 @@ import './globals.css';
 import AuthGate from './auth-gate';
 
 export const metadata: Metadata = {
-  title: 'NEXUS | Operations',
+  title: 'NEXUS',
   description: 'Private homelab operations dashboard',
 };
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

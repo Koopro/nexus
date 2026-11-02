@@ -162,7 +162,7 @@ test('configures an explicit target, inspects a mocked observation, associates s
     route.fulfill({ json: { data: [] } }),
   );
 
-  await page.goto('/');
+  await page.goto('/network');
   const section = page.getByRole('region', { name: 'Network observability' });
   await section.getByRole('button', { name: '+ Add network target' }).click();
   await section.getByLabel('Display name').fill('Test gateway');
@@ -244,7 +244,7 @@ test('shows unreachable and stale target history, and exposes API error state', 
     }),
   );
 
-  await page.goto('/');
+  await page.goto('/network');
   const section = page.getByRole('region', { name: 'Network observability' });
   await expect(section.getByText('unreachable', { exact: true }).first()).toBeVisible();
   await expect(section.getByText('stale', { exact: true }).first()).toBeVisible();

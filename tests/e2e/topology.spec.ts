@@ -153,7 +153,7 @@ test('creates services, maps a mocked resource, edits dependencies, and inspects
     await route.fulfill({ json: { data: { deleted: true } } });
   });
 
-  await page.goto('/');
+  await page.goto('/topology');
   await page.getByRole('button', { name: '+ Add logical service' }).click();
   await page.getByLabel('Display name').fill('Web application');
   await page.getByRole('button', { name: 'Save service' }).click();
@@ -230,7 +230,7 @@ test('shows empty, unavailable-inventory, and topology-error states', async ({ p
         }),
   );
 
-  await page.goto('/');
+  await page.goto('/topology');
   const topology = page.getByRole('region', { name: 'Service topology' });
   await expect(topology.getByRole('alert')).toContainText('Topology endpoint unavailable.');
   failTopology = false;

@@ -1,13 +1,16 @@
 'use client';
-import Link from 'next/link';
-import { useEffect, useState } from 'react';
-import { apiFetch } from '../../api-client';
 
-type Detail = {
+import Link from 'next/link';
+import { use, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import type { ServiceStatus } from '@nexus/contracts';
+import { apiSend, usePolledData } from '../../api-client';
+import { DataState, PageHeader, StatusBadge, formatTime } from '../../ui';
+import ServiceForm, { type ServiceFormValues } from '../service-form';
+
+type Detail = ServiceFormValues & {
   id: number;
-  name: string;
-  url: string;
-  lastStatus: string | null;
+  status: ServiceStatus;
   history: {
     id: number;
     status: string;
@@ -17,73 +20,134 @@ type Detail = {
     observedAt: string;
   }[];
 };
+
 export default function ServiceDetail({ params }: { params: Promise<{ id: string }> }) {
-  const [detail, setDetail] = useState<Detail | null>(null);
-  const [message, setMessage] = useState('Loading service history…');
-  useEffect(() => {
-    void params.then(({ id }) =>
-      apiFetch(`/api/v1/services/${id}`)
-        .then(async (response) => {
-          if (!response.ok) throw new Error('Service not found');
-          return response.json();
-        })
-        .then((body) => {
-          setDetail(body.data);
-          setMessage('');
-        })
-        .catch((error: Error) => setMessage(error.message)),
+  const { id } = use(params);
+  const router = useRouter();
+  const { data, error, loading, refresh } = usePolledData<Detail>(`/api/v1/services/${id}`);
+  const [editing, setEditing] = useState(false);
+  const [message, setMessage] = useState('');
+
+  const save = async (values: ServiceFormValues) => {
+    // The API returns a redacted URL, so unchanged fields must not be written back.
+    const changes = Object.fromEntries(
+      Object.entries(values).filter(
+        ([key, value]) => value !== data?.[key as keyof ServiceFormValues],
+      ),
     );
-  }, [params]);
-  if (!detail)
-    return (
-      <main className="shell">
-        <Link className="muted" href="/">
-          ← NEXUS dashboard
-        </Link>
-        <p>{message}</p>
-      </main>
-    );
+    if (!Object.keys(changes).length) {
+      setEditing(false);
+      return '';
+    }
+    const failure = await apiSend(`/api/v1/services/${id}`, 'PATCH', changes);
+    if (!failure) {
+      setEditing(false);
+      await refresh();
+    }
+    return failure;
+  };
+
+  const setEnabled = async (enabled: boolean) => {
+    setMessage(await apiSend(`/api/v1/services/${id}`, 'PATCH', { enabled }));
+    await refresh();
+  };
+
+  const remove = async () => {
+    if (!window.confirm('Delete this service, its history, and its incidents?')) return;
+    const failure = await apiSend(`/api/v1/services/${id}`, 'DELETE');
+    if (failure) setMessage(failure);
+    else router.push('/services');
+  };
+
   return (
-    <main className="shell">
-      <Link className="muted" href="/">
-        ← NEXUS dashboard
+    <>
+      <Link className="muted" href="/services">
+        ← Services
       </Link>
-      <div className="header">
-        <div>
-          <div className="eyebrow">Service detail</div>
-          <h1>{detail.name}</h1>
-          <p className="muted">{detail.url}</p>
-        </div>
-        <span className={`status ${detail.lastStatus ?? ''}`}>
-          <i className="dot" />
-          {detail.lastStatus ?? 'pending'}
-        </span>
-      </div>
-      <section className="section">
-        <h2>Recent health history</h2>
-        {detail.history.length ? (
-          <div className="card">
-            {detail.history.map((item) => (
-              <div
-                className="topline"
-                style={{ padding: '12px 0', borderBottom: '1px solid #243044' }}
-                key={item.id}
-              >
-                <span className={`status ${item.status}`}>
-                  <i className="dot" />
-                  {item.status}
-                </span>
-                <span className="muted">
-                  HTTP {item.statusCode ?? '—'} · {item.latencyMs ?? '—'} ms ·{' '}
-                  {new Date(item.observedAt).toLocaleString()}
-                </span>
+      <DataState loading={loading} error={error} hasData={Boolean(data)}>
+        {data && (
+          <>
+            <PageHeader
+              title={data.name}
+              description={data.url}
+              actions={
+                <>
+                  <StatusBadge status={data.status} />
+                  <button className="button secondary" onClick={() => setEditing(true)}>
+                    Edit
+                  </button>
+                  <button
+                    className="button secondary"
+                    onClick={() => void setEnabled(!data.enabled)}
+                  >
+                    {data.enabled ? 'Disable' : 'Enable'}
+                  </button>
+                  <button className="button danger" onClick={() => void remove()}>
+                    Delete
+                  </button>
+                </>
+              }
+            />
+            {message && (
+              <p className="error" role="alert">
+                {message}
+              </p>
+            )}
+            <section className="section" aria-labelledby="history-heading">
+              <h2 id="history-heading">Recent health history</h2>
+              {data.history.length ? (
+                <div className="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th scope="col">Status</th>
+                        <th scope="col">HTTP</th>
+                        <th scope="col">Latency</th>
+                        <th scope="col">Detail</th>
+                        <th scope="col">Observed</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.history.map((item) => (
+                        <tr key={item.id}>
+                          <td>
+                            <StatusBadge status={item.status} />
+                          </td>
+                          <td>{item.statusCode ?? '—'}</td>
+                          <td>{item.latencyMs === null ? '—' : `${item.latencyMs} ms`}</td>
+                          <td>{item.errorMessage ?? '—'}</td>
+                          <td>{formatTime(item.observedAt)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="empty">No observations have been recorded yet.</div>
+              )}
+            </section>
+            {editing && (
+              <div className="modal">
+                <ServiceForm
+                  title={`Edit ${data.name}`}
+                  initial={{
+                    name: data.name,
+                    url: data.url,
+                    description: data.description,
+                    intervalSeconds: data.intervalSeconds,
+                    failureThreshold: data.failureThreshold,
+                    expectedStatus: data.expectedStatus,
+                    enabled: data.enabled,
+                    logicalServiceId: data.logicalServiceId,
+                  }}
+                  onSubmit={save}
+                  onClose={() => setEditing(false)}
+                />
               </div>
-            ))}
-          </div>
-        ) : (
-          <div className="empty">No observations have been recorded yet.</div>
+            )}
+          </>
         )}
-      </section>
-    </main>
+      </DataState>
+    </>
   );
 }
