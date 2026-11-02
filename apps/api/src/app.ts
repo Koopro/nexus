@@ -1,5 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 import Fastify, { type FastifyInstance } from 'fastify';
+import type { Writable } from 'node:stream';
 import { ZodError, z } from 'zod';
 import {
   acknowledgementSchema,
@@ -79,12 +80,20 @@ export function buildApp(
     backupReportToken?: string;
     ingestReport?: typeof ingestBackupReport;
     reportsPerMinute?: number;
+    logStream?: Writable;
   } = {},
 ): FastifyInstance {
   const adminPassword = options.adminPassword ?? process.env.NEXUS_ADMIN_PASSWORD;
   if (!adminPassword) throw new Error('NEXUS_ADMIN_PASSWORD is required');
   const adminAuth = createAdminAuth(adminPassword);
-  const app = Fastify({ logger: { level: process.env.LOG_LEVEL ?? 'info' }, bodyLimit: 8 * 1024 });
+  const app = Fastify({
+    logger: {
+      level: process.env.LOG_LEVEL ?? 'info',
+      redact: { paths: ['req.headers', 'req.body'], censor: '[REDACTED]' },
+      ...(options.logStream ? { stream: options.logStream } : {}),
+    },
+    bodyLimit: 8 * 1024,
+  });
   const backupReportToken = options.backupReportToken ?? process.env.NEXUS_BACKUP_REPORT_TOKEN;
   const ingestReport = options.ingestReport ?? ingestBackupReport;
   const reportLimit = options.reportsPerMinute ?? 60;
@@ -231,7 +240,13 @@ export function buildApp(
       ]);
     return { data: { authenticated: true } };
   });
-  app.post('/api/v1/auth/logout', async (_request, reply) => {
+  app.post('/api/v1/auth/logout', async (request, reply) => {
+    const sessionToken = parseCookies(request.headers.cookie).nexus_session!;
+    if (!adminAuth.revokeSession(sessionToken))
+      return reply
+        .header('cache-control', 'no-store')
+        .status(503)
+        .send({ error: { code: 'SESSION_REVOCATION_UNAVAILABLE', message: 'Sign out failed' } });
     const secure = process.env.NEXUS_COOKIE_SECURE === 'true' ? '; Secure' : '';
     reply
       .header('cache-control', 'no-store')

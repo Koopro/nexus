@@ -14,6 +14,7 @@
     "generate": "drizzle-kit generate",
     "migrate": "tsx src/migrate.ts",
     "verify": "tsx src/verify.ts",
+    "verify:m3a1-upgrade": "tsx src/verify-m3a1-upgrade.ts",
     "seed": "tsx src/seed.ts"
   },
   "dependencies": {

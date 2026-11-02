@@ -27,4 +27,25 @@ describe('signed admin sessions', () => {
     expect(session.expiresAt.toString()).toHaveLength(11);
     expect(auth.verifySession(session.token, now)?.expiresAt).toBe(session.expiresAt);
   });
+
+  it('revokes a session and rejects sessions signed with a rotated administrator password', () => {
+    const now = Date.UTC(2026, 9, 12);
+    const auth = createAdminAuth(password);
+    const session = auth.createSession(now);
+    expect(auth.verifySession(session.token, now)).not.toBeNull();
+    expect(auth.revokeSession(session.token, now)).toBe(true);
+    expect(auth.verifySession(session.token, now)).toBeNull();
+
+    expect(createAdminAuth(password).verifySession(session.token, now)).toBeNull();
+    const rotatedAuth = createAdminAuth(`${password}-rotated`);
+    expect(rotatedAuth.verifySession(session.token, now)).toBeNull();
+  });
+
+  it('rejects missing, malformed, and tampered session tokens', () => {
+    const auth = createAdminAuth(password);
+    const now = Date.UTC(2026, 9, 12);
+    expect(auth.verifySession(undefined, now)).toBeNull();
+    expect(auth.verifySession('malformed', now)).toBeNull();
+    expect(auth.verifySession('99999999999.not-a-signature', now)).toBeNull();
+  });
 });

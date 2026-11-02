@@ -4,19 +4,12 @@ import { eq } from 'drizzle-orm';
 import { Pool } from 'pg';
 import { createDatabase, createService, recordObservation } from './index.js';
 import * as schema from './schema.js';
+import { describeWithDatabase, testDatabaseUrl } from './test-database.js';
 
-const testDatabaseUrl = process.env.NEXUS_TEST_DATABASE_URL;
-if (testDatabaseUrl) {
-  const parsed = new URL(testDatabaseUrl);
-  if (
-    !['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname) ||
-    !parsed.pathname.startsWith('/nexus_m3a_test')
-  )
-    throw new Error('NEXUS_TEST_DATABASE_URL must use a local database named nexus_m3a_test');
-}
+const databaseUrl = testDatabaseUrl();
 
-describe.skipIf(!testDatabaseUrl)('service notification outbox PostgreSQL integration', () => {
-  const pool = new Pool({ connectionString: testDatabaseUrl });
+describeWithDatabase('service notification outbox PostgreSQL integration', () => {
+  const pool = new Pool({ connectionString: databaseUrl });
   const db = createDatabase(pool);
 
   beforeAll(async () => {

@@ -14,22 +14,15 @@ import {
   updateBackupJob,
 } from './index.js';
 import * as schema from './schema.js';
+import { describeWithDatabase, testDatabaseUrl } from './test-database.js';
 import type { BackupJobInput, BackupReportInput } from '@nexus/contracts';
 
-const testDatabaseUrl = process.env.NEXUS_TEST_DATABASE_URL;
-if (testDatabaseUrl) {
-  const parsed = new URL(testDatabaseUrl);
-  if (
-    !['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname) ||
-    !['/nexus_m2c_test', '/nexus_m3a_test'].some((prefix) => parsed.pathname.startsWith(prefix))
-  )
-    throw new Error('NEXUS_TEST_DATABASE_URL must use a local disposable test database');
-}
+const databaseUrl = testDatabaseUrl();
 
-describe.skipIf(!testDatabaseUrl)('backup reporting PostgreSQL integration', () => {
-  const pool = new Pool({ connectionString: testDatabaseUrl });
+describeWithDatabase('backup reporting PostgreSQL integration', () => {
+  const pool = new Pool({ connectionString: databaseUrl });
   const db = createDatabase(pool);
-  const otherPool = new Pool({ connectionString: testDatabaseUrl });
+  const otherPool = new Pool({ connectionString: databaseUrl });
   const otherDb = createDatabase(otherPool);
   const suffix = randomUUID();
   const jobs: number[] = [];
