@@ -7,102 +7,146 @@ const { nodes } = useNodes()
 const entry = computed(() => nodes.value.find((n) => n.id === node.value))
 const toast = useToast()
 
-const list = usePolling(() => api<Container[]>(nodePath(node.value, 'containers')), 5000)
+const list = usePolling(() => api<Container[]>(nodePath(node.value, 'containers')), 4000)
 const q = ref('')
-const showStopped = ref(true)
-const busy = ref<Record<string, string>>({})
+const filter = ref<'all' | 'running' | 'stopped'>('all')
+/** Containers with an action in flight, and what is happening to them. */
+const pending = ref<Record<string, string>>({})
+const search = useTemplateRef('search')
+
+defineShortcuts({ '/': () => search.value?.inputRef?.focus() })
+
+// Host to use for clickable port links.
+const host = computed(() => {
+  if (!entry.value || entry.value.local || !entry.value.url) return location.hostname
+  try {
+    return new URL(entry.value.url).hostname
+  } catch {
+    return location.hostname
+  }
+})
 
 const filtered = computed(() => {
-  const term = q.value.toLowerCase()
-  return (list.data.value ?? []).filter(
-    (c) =>
-      (showStopped.value || c.state === 'running') &&
-      (!term || c.name.toLowerCase().includes(term) || c.image.toLowerCase().includes(term) || c.compose_project?.toLowerCase().includes(term)),
-  )
+  const term = q.value.trim().toLowerCase()
+  return (list.data.value ?? []).filter((c) => {
+    if (filter.value === 'running' && c.state !== 'running') return false
+    if (filter.value === 'stopped' && c.state === 'running') return false
+    return !term || [c.name, c.image, c.compose_project ?? ''].some((v) => v.toLowerCase().includes(term))
+  })
 })
-const runningCount = computed(() => list.data.value?.filter((c) => c.state === 'running').length ?? 0)
 
+const groups = computed(() => {
+  const map = new Map<string, Container[]>()
+  for (const c of filtered.value) {
+    const key = c.compose_project ?? ''
+    map.set(key, [...(map.get(key) ?? []), c])
+  }
+  return [...map.entries()]
+    .sort(([a], [b]) => (a === '' ? 1 : b === '' ? -1 : a.localeCompare(b)))
+    .map(([name, items]) => ({ name, items, running: items.filter((c) => c.state === 'running').length }))
+})
+const counts = computed(() => {
+  const all = list.data.value ?? []
+  const running = all.filter((c) => c.state === 'running').length
+  return { all: all.length, running, stopped: all.length - running }
+})
+const filterItems = computed(() => [
+  { label: `All ${counts.value.all}`, value: 'all' },
+  { label: `Running ${counts.value.running}`, value: 'running' },
+  { label: `Stopped ${counts.value.stopped}`, value: 'stopped' },
+])
+
+const verbs: Record<string, string> = { start: 'Starting', stop: 'Stopping', restart: 'Restarting' }
 async function act(c: Container, action: string) {
-  busy.value = { ...busy.value, [c.id]: action }
+  pending.value = { ...pending.value, [c.id]: verbs[action] ?? action }
   try {
     await api(nodePath(node.value, `containers/${c.id}/${action}`), { method: 'POST' })
-    toast.add({ title: `${c.name}: ${action} done`, color: 'success', icon: 'i-lucide-circle-check' })
     await list.refresh()
   } catch (e) {
-    toast.add({ title: `${c.name}: ${action} failed`, description: apiError(e), color: 'error' })
+    toast.add({ title: `Couldn't ${action} ${c.name}`, description: apiError(e), color: 'error' })
   } finally {
-    const { [c.id]: _, ...rest } = busy.value
-    busy.value = rest
+    const { [c.id]: _, ...rest } = pending.value
+    pending.value = rest
   }
+}
+
+function dot(c: Container) {
+  const h = containerHealth(c)
+  return h === 'ok' ? 'ok' : h === 'failed' ? 'error' : h === 'unhealthy' || h === 'paused' ? 'warning' : 'idle'
+}
+function portLink(p: string) {
+  const [pub] = p.split('→')
+  return `http://${host.value}:${pub}`
 }
 </script>
 
 <template>
   <UDashboardPanel :id="`containers-${node}`">
     <template #header>
-      <UDashboardNavbar :title="`Containers · ${entry?.name ?? node}`">
-        <template #leading><UDashboardSidebarCollapse /></template>
-      </UDashboardNavbar>
-      <UDashboardToolbar>
-        <UInput v-model="q" icon="i-lucide-search" placeholder="Filter by name, image or stack" class="w-full max-w-xs" />
-        <USwitch v-model="showStopped" label="Show stopped" />
-        <span class="ml-auto text-sm text-muted">{{ runningCount }} of {{ list.data.value?.length ?? 0 }} running</span>
-      </UDashboardToolbar>
+      <NodeShell :node="node" />
     </template>
 
     <template #body>
-      <UAlert v-if="list.error.value" color="error" variant="subtle" icon="i-lucide-circle-alert" :title="list.error.value" />
-      <USkeleton v-else-if="list.loading.value" class="h-48 w-full" />
-      <div v-else class="overflow-x-auto rounded-lg border border-default">
-        <table class="w-full text-sm">
-          <thead class="bg-elevated/50 text-left text-muted">
-            <tr>
-              <th class="px-3 py-2 font-medium">Name</th>
-              <th class="px-3 py-2 font-medium">State</th>
-              <th class="hidden px-3 py-2 font-medium md:table-cell">Image</th>
-              <th class="hidden px-3 py-2 font-medium lg:table-cell">Ports</th>
-              <th class="px-3 py-2 text-right font-medium">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="c in filtered" :key="c.id" class="border-t border-default hover:bg-elevated/30">
-              <td class="px-3 py-2">
-                <NuxtLink :to="`/nodes/${node}/containers/${c.id}`" class="font-medium hover:text-primary">{{ c.name }}</NuxtLink>
-                <p v-if="c.compose_project" class="text-xs text-muted">{{ c.compose_project }} / {{ c.compose_service }}</p>
-              </td>
-              <td class="px-3 py-2">
-                <UBadge :color="stateColor(c.state)" variant="subtle" :label="c.state" />
-                <p class="mt-0.5 text-xs text-muted">{{ c.status }}</p>
-              </td>
-              <td class="hidden max-w-64 truncate px-3 py-2 font-mono text-xs md:table-cell">{{ c.image }}</td>
-              <td class="hidden px-3 py-2 font-mono text-xs lg:table-cell">{{ c.ports.join(', ') || '–' }}</td>
-              <td class="px-3 py-2">
-                <div class="flex justify-end gap-1">
-                  <UTooltip v-if="c.state !== 'running'" text="Start">
-                    <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-play" :loading="busy[c.id] === 'start'" @click="act(c, 'start')" />
-                  </UTooltip>
-                  <template v-else>
-                    <UTooltip text="Restart">
-                      <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-rotate-cw" :loading="busy[c.id] === 'restart'" @click="act(c, 'restart')" />
-                    </UTooltip>
-                    <UTooltip text="Stop">
-                      <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-square" :loading="busy[c.id] === 'stop'" @click="act(c, 'stop')" />
-                    </UTooltip>
-                    <UTooltip text="Console">
-                      <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-square-terminal" :to="`/nodes/${node}/containers/${c.id}?tab=console`" />
-                    </UTooltip>
-                  </template>
-                  <UTooltip text="Logs">
-                    <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-scroll-text" :to="`/nodes/${node}/containers/${c.id}?tab=logs`" />
-                  </UTooltip>
-                </div>
-              </td>
-            </tr>
-            <tr v-if="!filtered.length">
-              <td colspan="5" class="px-3 py-8 text-center text-muted">No containers match.</td>
-            </tr>
-          </tbody>
-        </table>
+      <div class="mx-auto w-full max-w-7xl space-y-5">
+        <div class="flex flex-wrap items-center gap-3">
+          <UInput ref="search" v-model="q" icon="i-lucide-search" placeholder="Filter containers" class="w-full sm:w-72">
+            <template #trailing><UKbd value="/" /></template>
+          </UInput>
+          <UTabs v-model="filter" :items="filterItems" :content="false" size="sm" color="neutral" class="w-auto" />
+        </div>
+
+        <UAlert v-if="list.error.value" color="error" variant="subtle" icon="i-lucide-circle-alert" :title="list.error.value" />
+        <div v-else-if="list.loading.value" class="space-y-2">
+          <USkeleton v-for="i in 5" :key="i" class="h-14 rounded-lg" />
+        </div>
+        <div v-else-if="!groups.length" class="rounded-xl border border-dashed border-default py-16 text-center">
+          <UIcon name="i-lucide-box" class="size-6 text-dimmed" />
+          <p class="mt-2 font-medium">{{ counts.all ? 'No containers match' : 'No containers on this machine yet' }}</p>
+          <p class="text-sm text-muted">{{ counts.all ? 'Try another filter.' : 'Start one with docker run or docker compose up, and it shows up here.' }}</p>
+        </div>
+
+        <section v-for="g in groups" :key="g.name" class="overflow-hidden rounded-xl border border-default">
+          <header class="flex items-center gap-2 bg-elevated/50 px-4 py-2.5">
+            <UIcon :name="g.name ? 'i-lucide-layers' : 'i-lucide-box'" class="size-4 text-muted" />
+            <h2 class="text-sm font-medium">{{ g.name || 'Standalone' }}</h2>
+            <span class="num text-xs text-muted">{{ g.running }}/{{ g.items.length }} running</span>
+          </header>
+          <ul class="divide-y divide-default">
+            <li v-for="c in g.items" :key="c.id" class="group flex items-center gap-4 px-4 py-3 transition hover:bg-elevated/30">
+              <StatusDot :status="pending[c.id] ? 'loading' : dot(c)" :label="c.state" />
+              <NuxtLink :to="`/nodes/${node}/containers/${c.id}`" class="min-w-0 flex-1">
+                <p class="truncate font-medium group-hover:text-primary">{{ c.compose_service && g.name ? c.compose_service : c.name }}</p>
+                <p class="truncate text-sm" :class="containerHealth(c) === 'failed' ? 'text-error' : 'text-muted'">
+                  <template v-if="pending[c.id]">{{ pending[c.id] }}…</template>
+                  <template v-else>{{ c.status }}</template>
+                  <span class="hidden font-mono text-xs text-dimmed md:inline"> · {{ c.image }}</span>
+                </p>
+              </NuxtLink>
+              <div class="hidden shrink-0 gap-1.5 lg:flex">
+                <a
+                  v-for="p in c.ports.slice(0, 3)"
+                  :key="p"
+                  :href="portLink(p)"
+                  target="_blank"
+                  rel="noopener"
+                  class="num rounded-md bg-elevated px-2 py-0.5 font-mono text-xs text-muted transition hover:bg-accented hover:text-default"
+                  :title="`Open ${portLink(p)}`"
+                >{{ p.split('→')[0] }}</a>
+              </div>
+              <div class="flex shrink-0 items-center gap-0.5">
+                <template v-if="c.state !== 'running'">
+                  <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-play" label="Start" :loading="!!pending[c.id]" @click="act(c, 'start')" />
+                </template>
+                <template v-else>
+                  <UTooltip text="Restart"><UButton size="sm" color="neutral" variant="ghost" icon="i-lucide-rotate-cw" :disabled="!!pending[c.id]" aria-label="Restart" @click="act(c, 'restart')" /></UTooltip>
+                  <UTooltip text="Stop"><UButton size="sm" color="neutral" variant="ghost" icon="i-lucide-square" :disabled="!!pending[c.id]" aria-label="Stop" @click="act(c, 'stop')" /></UTooltip>
+                  <UTooltip text="Open console"><UButton size="sm" color="neutral" variant="ghost" icon="i-lucide-square-terminal" :to="`/nodes/${node}/containers/${c.id}?tab=console`" aria-label="Console" /></UTooltip>
+                </template>
+                <UTooltip text="Logs"><UButton size="sm" color="neutral" variant="ghost" icon="i-lucide-scroll-text" :to="`/nodes/${node}/containers/${c.id}?tab=logs`" aria-label="Logs" /></UTooltip>
+              </div>
+            </li>
+          </ul>
+        </section>
       </div>
     </template>
   </UDashboardPanel>

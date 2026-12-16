@@ -32,9 +32,20 @@ export function percentOf(used: number, total: number): number {
   return total > 0 ? (used / total) * 100 : 0
 }
 
-/** Usage color: green under 70 %, amber under 90 %, red above. */
-export function usageColor(pct: number): 'success' | 'warning' | 'error' {
-  return pct >= 90 ? 'error' : pct >= 70 ? 'warning' : 'success'
+/**
+ * Usage color. Normal load stays neutral so color only shows up when something needs a look.
+ */
+export function usageColor(pct: number): 'neutral' | 'warning' | 'error' {
+  return pct >= 90 ? 'error' : pct >= 80 ? 'warning' : 'neutral'
+}
+
+export function relativeTime(ms: number | null | undefined, now = Date.now()): string {
+  if (!ms) return 'never'
+  const s = Math.max(0, Math.round((now - ms) / 1000))
+  if (s < 5) return 'just now'
+  if (s < 60) return `${s}s ago`
+  const m = Math.round(s / 60)
+  return m < 60 ? `${m} min ago` : `${Math.round(m / 60)} h ago`
 }
 
 export function stateColor(state: string): 'success' | 'warning' | 'error' | 'neutral' | 'info' {

@@ -6,10 +6,10 @@
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 
-const props = withDefaults(defineProps<{ url: string; interactive?: boolean; autoConnect?: boolean }>(), {
-  interactive: true,
-  autoConnect: true,
-})
+const props = withDefaults(
+  defineProps<{ url: string; interactive?: boolean; autoConnect?: boolean; endText?: string }>(),
+  { interactive: true, autoConnect: true, endText: 'disconnected' },
+)
 const status = ref<'idle' | 'connecting' | 'open' | 'closed' | 'error'>('idle')
 const host = ref<HTMLElement>()
 let term: Terminal | undefined
@@ -45,7 +45,7 @@ function connect() {
   }
   ws.onclose = () => {
     if (status.value !== 'error') status.value = 'closed'
-    term?.write('\r\n\x1b[2m[disconnected]\x1b[0m\r\n')
+    term?.write(`\r\n\x1b[2m── ${props.endText} ──\x1b[0m\r\n`)
   }
 }
 
@@ -57,12 +57,14 @@ function disconnect() {
   }
 }
 
-onMounted(() => {
+onMounted(async () => {
+  // xterm measures the font once, so wait for the bundled mono font first.
+  await document.fonts?.load("13px 'Geist Mono Variable'").catch(() => {})
   term = new Terminal({
     cursorBlink: props.interactive,
     disableStdin: !props.interactive,
     convertEol: !props.interactive,
-    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+    fontFamily: "'Geist Mono Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
     fontSize: 13,
     scrollback: 10000,
     theme: { background: '#09090b', foreground: '#e4e4e7', cursor: '#10b981', selectionBackground: '#3f3f46' },
@@ -91,7 +93,7 @@ defineExpose({ connect, disconnect, clear: () => term?.clear() })
 </script>
 
 <template>
-  <div class="flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-default bg-[#09090b]">
+  <div class="flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-default bg-[#09090b] shadow-sm">
     <div class="flex items-center gap-2 border-b border-zinc-800 px-3 py-1.5 text-xs text-zinc-400">
       <span
         class="inline-block size-2 rounded-full"
@@ -102,7 +104,7 @@ defineExpose({ connect, disconnect, clear: () => term?.clear() })
           'bg-red-500': status === 'error',
         }"
       />
-      <span class="capitalize">{{ status === 'open' ? 'connected' : status }}</span>
+      <span>{{ { open: interactive ? 'Connected' : 'Live', connecting: 'Connecting…', closed: interactive ? 'Disconnected' : 'Stream ended', error: 'Connection failed', idle: 'Not connected' }[status] }}</span>
       <slot name="toolbar" />
       <UButton
         v-if="status !== 'open' && status !== 'connecting'"

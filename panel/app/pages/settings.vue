@@ -1,19 +1,37 @@
 <script setup lang="ts">
 const { nodes, refresh } = useNodes()
+const { list } = useFleet()
 const toast = useToast()
 
-const form = reactive({ name: '', url: 'http://', token: '' })
+const form = reactive({ name: '', url: '', token: '' })
 const busy = ref(false)
 const error = ref<string | null>(null)
 const removing = ref<string | null>(null)
+const showForm = ref(false)
+
+watch(
+  () => nodes.value.length,
+  (n) => {
+    if (n <= 1) showForm.value = true
+  },
+  { immediate: true },
+)
+
+function normalizedUrl() {
+  const u = form.url.trim()
+  if (!u) return u
+  const withScheme = /^https?:\/\//.test(u) ? u : `http://${u}`
+  return /:\d+(\/|$)/.test(withScheme.replace(/^https?:\/\//, '')) ? withScheme : `${withScheme.replace(/\/$/, '')}:8790`
+}
 
 async function add() {
   busy.value = true
   error.value = null
   try {
-    await api('/api/nodes', { method: 'POST', body: form })
-    toast.add({ title: `${form.name} added`, color: 'success', icon: 'i-lucide-circle-check' })
-    Object.assign(form, { name: '', url: 'http://', token: '' })
+    await api('/api/nodes', { method: 'POST', body: { ...form, url: normalizedUrl() } })
+    toast.add({ title: `${form.name} is connected`, color: 'success', icon: 'i-lucide-circle-check' })
+    Object.assign(form, { name: '', url: '', token: '' })
+    showForm.value = false
     await refresh()
   } catch (e) {
     error.value = apiError(e)
@@ -27,67 +45,72 @@ async function remove(id: string) {
     await api(`/api/nodes/${encodeURIComponent(id)}`, { method: 'DELETE' })
     await refresh()
   } catch (e) {
-    toast.add({ title: 'Could not remove node', description: apiError(e), color: 'error' })
+    toast.add({ title: 'Could not remove machine', description: apiError(e), color: 'error' })
   } finally {
     removing.value = null
   }
 }
+const stateOf = (id: string) => list.value.find((s) => s.node.id === id)
 </script>
 
 <template>
   <UDashboardPanel id="settings">
     <template #header>
-      <UDashboardNavbar title="Nodes">
+      <UDashboardNavbar title="Machines">
         <template #leading><UDashboardSidebarCollapse /></template>
       </UDashboardNavbar>
     </template>
     <template #body>
-      <div class="mx-auto w-full max-w-3xl space-y-6">
-        <UCard>
-          <template #header>
-            <h2 class="font-semibold">Connected nodes</h2>
-          </template>
-          <ul class="divide-y divide-default">
-            <li v-for="n in nodes" :key="n.id" class="flex items-center gap-3 py-3">
-              <UIcon :name="n.local ? 'i-lucide-server' : 'i-lucide-cpu'" class="size-5 text-muted" />
+      <div class="mx-auto w-full max-w-2xl space-y-8 py-2">
+        <section>
+          <h1 class="text-2xl font-semibold tracking-tight">Machines</h1>
+          <p class="mt-1 text-muted">Everything this hub controls. Each machine runs its own copy of Nexus.</p>
+
+          <ul class="mt-5 divide-y divide-default rounded-xl border border-default">
+            <li v-for="n in nodes" :key="n.id" class="flex items-center gap-3 px-4 py-3">
+              <StatusDot :status="stateOf(n.id)?.loading ? 'loading' : stateOf(n.id)?.error ? 'error' : 'ok'" />
               <div class="min-w-0 flex-1">
                 <p class="font-medium">{{ n.name }}</p>
-                <p class="truncate text-sm text-muted">{{ n.local ? 'This machine (hub)' : n.url }}</p>
+                <p class="truncate font-mono text-xs text-muted">{{ n.local ? 'This machine · serves the panel' : n.url }}</p>
               </div>
               <template v-if="!n.local">
                 <template v-if="removing === n.id">
-                  <span class="text-sm text-muted">Remove?</span>
-                  <UButton size="sm" color="error" label="Remove" @click="remove(n.id)" />
-                  <UButton size="sm" color="neutral" variant="ghost" label="Cancel" @click="removing = null" />
+                  <span class="text-sm text-muted">Disconnect?</span>
+                  <UButton size="sm" color="error" label="Disconnect" @click="remove(n.id)" />
+                  <UButton size="sm" color="neutral" variant="ghost" label="Keep" @click="removing = null" />
                 </template>
-                <UButton v-else size="sm" color="neutral" variant="ghost" icon="i-lucide-trash-2" aria-label="Remove node" @click="removing = n.id" />
+                <UTooltip v-else text="Disconnect from this hub">
+                  <UButton size="sm" color="neutral" variant="ghost" icon="i-lucide-unlink" :aria-label="`Disconnect ${n.name}`" @click="removing = n.id" />
+                </UTooltip>
               </template>
             </li>
           </ul>
-        </UCard>
+          <UButton v-if="!showForm" class="mt-3" icon="i-lucide-plus" label="Add a machine" color="neutral" variant="outline" @click="showForm = true" />
+        </section>
 
-        <UCard>
-          <template #header>
-            <h2 class="font-semibold">Add a node</h2>
-            <p class="text-sm text-muted">
-              Install Nexus on the other machine (agent only, no panel), then enter its address and the
-              <code>agent_token</code> from its <code>/etc/nexus/nexus.toml</code>.
-            </p>
-          </template>
-          <form class="space-y-4" @submit.prevent="add">
-            <UFormField label="Name" help="Shown in the sidebar, e.g. Raspberry Pi">
-              <UInput v-model="form.name" placeholder="Raspberry Pi" class="w-full" />
+        <section v-if="showForm" class="rounded-xl border border-default p-6">
+          <h2 class="font-semibold">Add a machine</h2>
+          <ol class="mt-2 list-inside list-decimal space-y-1 text-sm text-muted">
+            <li>On the Pi or NAS, run <code class="rounded bg-elevated px-1 font-mono text-xs">sudo ./scripts/install.sh agent</code></li>
+            <li>It prints an address and a token. Enter them here.</li>
+          </ol>
+          <form class="mt-5 space-y-4" @submit.prevent="add">
+            <UFormField label="Name">
+              <UInput v-model="form.name" placeholder="Raspberry Pi" class="w-full" autofocus />
             </UFormField>
-            <UFormField label="Address" help="The node's Nexus URL on your network">
-              <UInput v-model="form.url" placeholder="http://192.168.1.50:8790" class="w-full" />
+            <UFormField label="Address" hint="Port 8790 is added if you leave it out">
+              <UInput v-model="form.url" placeholder="192.168.1.50" class="w-full font-mono" />
             </UFormField>
-            <UFormField label="Agent token">
-              <UInput v-model="form.token" type="password" class="w-full font-mono" />
+            <UFormField label="Token">
+              <UInput v-model="form.token" type="password" placeholder="64 characters from the install output" class="w-full font-mono" />
             </UFormField>
             <UAlert v-if="error" color="error" variant="subtle" :title="error" icon="i-lucide-circle-alert" />
-            <UButton type="submit" :loading="busy" :disabled="!form.name || !form.token || form.url.length < 10" icon="i-lucide-plus" label="Test and add" />
+            <div class="flex gap-2">
+              <UButton type="submit" :loading="busy" :disabled="!form.name || !form.token || !form.url" :label="busy ? 'Testing connection…' : 'Connect'" />
+              <UButton v-if="nodes.length > 1" color="neutral" variant="ghost" label="Cancel" @click="showForm = false" />
+            </div>
           </form>
-        </UCard>
+        </section>
       </div>
     </template>
   </UDashboardPanel>

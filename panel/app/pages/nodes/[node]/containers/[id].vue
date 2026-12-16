@@ -10,6 +10,7 @@ const toast = useToast()
 
 // Docker inspect output; only the fields shown below are read.
 interface Inspect {
+  Id: string
   Name: string
   Created: string
   Config: { Image: string; Cmd?: string[] | null; Entrypoint?: string[] | null; Labels?: Record<string, string> }
@@ -55,15 +56,23 @@ const tab = computed({
   set: (v) => router.replace({ query: { ...route.query, tab: v } }),
 })
 
+const copied = ref(false)
+async function copy(text: string) {
+  await navigator.clipboard?.writeText(text)
+  copied.value = true
+  setTimeout(() => (copied.value = false), 1500)
+}
+const fullId = computed(() => inspect.data.value?.Id ?? id.value)
+const memPct = computed(() => (stats.value?.memory_limit ? percentOf(stats.value.memory_used, stats.value.memory_limit) : 0))
+
 const busy = ref<string | null>(null)
 async function act(action: string) {
   busy.value = action
   try {
     await api(nodePath(node.value, `containers/${id.value}/${action}`), { method: 'POST' })
-    toast.add({ title: `${name.value}: ${action} done`, color: 'success', icon: 'i-lucide-circle-check' })
     await inspect.refresh()
   } catch (e) {
-    toast.add({ title: `${action} failed`, description: apiError(e), color: 'error' })
+    toast.add({ title: `Couldn't ${action} ${name.value}`, description: apiError(e), color: 'error' })
   } finally {
     busy.value = null
   }
@@ -91,71 +100,103 @@ const ports = computed(() =>
 <template>
   <UDashboardPanel :id="`container-${id}`">
     <template #header>
-      <UDashboardNavbar :title="name">
+      <UDashboardNavbar :ui="{ title: 'gap-2.5' }">
         <template #leading>
           <UDashboardSidebarCollapse />
-          <UButton :to="`/nodes/${node}/containers`" icon="i-lucide-arrow-left" color="neutral" variant="ghost" aria-label="Back to containers" />
         </template>
-        <template #trailing>
-          <UBadge v-if="c" :color="stateColor(c.State.Status)" variant="subtle" :label="c.State.Status" />
-          <UBadge v-if="c?.State.Health" :color="c.State.Health.Status === 'healthy' ? 'success' : 'warning'" variant="outline" :label="c.State.Health.Status" />
+        <template #title>
+          <NuxtLink :to="`/nodes/${node}/containers`" class="font-normal text-muted hover:text-default">Containers</NuxtLink>
+          <UIcon name="i-lucide-chevron-right" class="size-4 text-dimmed" />
+          <StatusDot v-if="c" :status="running ? 'ok' : c.State.ExitCode && ![0, 137, 143].includes(c.State.ExitCode) ? 'error' : 'idle'" :live="running" />
+          <span class="truncate">{{ name }}</span>
+          <UBadge v-if="c?.State.Health" :color="c.State.Health.Status === 'healthy' ? 'success' : 'warning'" variant="subtle" size="sm" :label="c.State.Health.Status" />
         </template>
         <template #right>
           <template v-if="c">
             <UButton v-if="!running" icon="i-lucide-play" label="Start" :loading="busy === 'start'" @click="act('start')" />
             <template v-else>
-              <UButton icon="i-lucide-rotate-cw" label="Restart" color="neutral" variant="outline" :loading="busy === 'restart'" @click="act('restart')" />
-              <UButton icon="i-lucide-square" label="Stop" color="neutral" variant="outline" :loading="busy === 'stop'" @click="act('stop')" />
+              <UButton icon="i-lucide-rotate-cw" label="Restart" color="neutral" variant="outline" :loading="busy === 'restart'" :disabled="!!busy" @click="act('restart')" />
+              <UButton icon="i-lucide-square" label="Stop" color="neutral" variant="ghost" :loading="busy === 'stop'" :disabled="!!busy" @click="act('stop')" />
             </template>
           </template>
         </template>
       </UDashboardNavbar>
+      <UDashboardToolbar class="py-0">
+        <UTabs v-model="tab" :items="tabs" :content="false" variant="link" color="neutral" class="-mb-px" :ui="{ trigger: 'py-3' }" />
+      </UDashboardToolbar>
     </template>
 
     <template #body>
+      <div class="mx-auto flex h-full w-full max-w-7xl flex-col gap-4">
       <UAlert v-if="inspect.error.value" color="error" variant="subtle" icon="i-lucide-circle-alert" :title="inspect.error.value" />
 
-      <div v-if="c" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard title="CPU" icon="i-lucide-cpu" :value="running && stats ? formatPercent(stats.cpu_percent, 1) : '–'" :sub="running ? 'of one core = 100%' : 'not running'" />
-        <StatCard
-          title="Memory"
-          icon="i-lucide-memory-stick"
-          :value="running && stats ? formatBytes(stats.memory_used) : '–'"
-          :sub="stats && running ? `limit ${formatBytes(stats.memory_limit)}` : undefined"
-        />
-        <StatCard title="Network I/O" icon="i-lucide-arrow-down-up" :value="running && stats ? `↓ ${formatBytes(stats.net_rx)}` : '–'" :sub="running && stats ? `↑ ${formatBytes(stats.net_tx)} since start` : undefined" />
-        <StatCard title="Image" icon="i-lucide-package" :value="c.Config.Image.split('/').pop()!.split(':')[0]!" :sub="c.Config.Image" />
+      <dl v-if="c" class="flex flex-wrap gap-x-10 gap-y-3 text-sm">
+        <div>
+          <dt class="text-muted">Status</dt>
+          <dd class="font-medium">{{ busy ? `${busy[0]!.toUpperCase()}${busy.slice(1)}ing…` : running ? `Up since ${new Date(c.State.StartedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}` : `Exited with code ${c.State.ExitCode}` }}</dd>
+        </div>
+        <div v-if="running">
+          <dt class="text-muted">CPU</dt>
+          <dd class="num font-medium">{{ stats ? formatPercent(stats.cpu_percent, 1) : '…' }}</dd>
+        </div>
+        <div v-if="running">
+          <dt class="text-muted">Memory</dt>
+          <dd class="num font-medium">
+            {{ stats ? formatBytes(stats.memory_used) : '…' }}
+            <span v-if="stats && memPct >= 1" class="font-normal text-dimmed">({{ formatPercent(memPct) }} of limit)</span>
+          </dd>
+        </div>
+        <div v-if="running">
+          <dt class="text-muted">Network</dt>
+          <dd class="num font-medium">{{ stats ? `↓ ${formatBytes(stats.net_rx)}  ↑ ${formatBytes(stats.net_tx)}` : '…' }}</dd>
+        </div>
+        <div class="min-w-0">
+          <dt class="text-muted">Image</dt>
+          <dd class="truncate font-mono text-[13px]">{{ c.Config.Image }}</dd>
+        </div>
+      </dl>
+
+      <div v-if="tab === 'logs'" class="min-h-80 flex-1">
+        <XTerm :key="logsUrl" :url="logsUrl" :interactive="false" :end-text="running ? 'log stream closed' : 'end of logs, container stopped'" />
       </div>
-
-      <UTabs v-model="tab" :items="tabs" :content="false" variant="link" class="w-full" />
-
-      <div v-if="tab === 'logs'" class="h-[calc(100dvh-20rem)] min-h-80">
-        <XTerm :key="logsUrl" :url="logsUrl" :interactive="false" />
-      </div>
-
       <template v-else-if="tab === 'console'">
         <UAlert v-if="nodeInfo && !nodeInfo.features.container_exec" icon="i-lucide-lock" color="neutral" variant="subtle" title="Container consoles are turned off on this node" />
-        <UAlert v-else-if="c && !running" icon="i-lucide-circle-pause" color="neutral" variant="subtle" title="Start the container to open a console" />
-        <div v-else class="flex h-[calc(100dvh-20rem)] min-h-80 flex-col gap-2">
-          <div class="flex flex-wrap items-end gap-2">
-            <UFormField label="Command" class="w-64">
-              <UInput v-model="shellCmd" placeholder="bash, or sh if missing" class="w-full font-mono" />
-            </UFormField>
-            <UFormField label="User" class="w-40">
-              <UInput v-model="shellUser" placeholder="default" class="w-full font-mono" />
-            </UFormField>
-            <UButton icon="i-lucide-plug" label="Open" color="neutral" variant="outline" @click="consoleRef?.connect()" />
-          </div>
-          <div class="min-h-0 flex-1">
-            <XTerm ref="consoleRef" :url="consoleUrl" :auto-connect="true" />
-          </div>
+        <div v-else-if="c && !running" class="rounded-xl border border-dashed border-default py-14 text-center">
+          <p class="font-medium">{{ name }} isn't running</p>
+          <p class="text-sm text-muted">Start it to open a console inside.</p>
+          <UButton class="mt-4" icon="i-lucide-play" label="Start" :loading="busy === 'start'" @click="act('start')" />
+        </div>
+        <div v-else class="flex min-h-80 flex-1 flex-col">
+          <XTerm ref="consoleRef" :url="consoleUrl" :auto-connect="true">
+            <template #toolbar>
+              <UPopover :content="{ align: 'start' }">
+                <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-settings-2" :label="shellCmd || shellUser ? `${shellCmd || 'shell'}${shellUser ? ` as ${shellUser}` : ''}` : 'Shell options'" class="ml-2 text-zinc-400" />
+                <template #content>
+                  <form class="w-72 space-y-3 p-4" @submit.prevent="consoleRef?.connect()">
+                    <UFormField label="Command" hint="Optional">
+                      <UInput v-model="shellCmd" placeholder="bash, or sh if missing" class="w-full font-mono" />
+                    </UFormField>
+                    <UFormField label="User" hint="Optional">
+                      <UInput v-model="shellUser" placeholder="image default" class="w-full font-mono" />
+                    </UFormField>
+                    <UButton type="submit" block label="Reconnect with these" />
+                  </form>
+                </template>
+              </UPopover>
+            </template>
+          </XTerm>
         </div>
       </template>
 
-      <UCard v-else-if="tab === 'details' && c">
+      <UCard v-else-if="tab === 'details' && c" :ui="{ root: 'rounded-xl' }">
         <dl class="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[10rem_1fr]">
           <dt class="text-muted">ID</dt>
-          <dd class="font-mono break-all">{{ id }}</dd>
+          <dd class="flex items-center gap-1 font-mono text-[13px]">
+            <span class="truncate">{{ fullId.slice(0, 12) }}</span>
+            <UTooltip :text="copied ? 'Copied' : 'Copy full ID'">
+              <UButton size="xs" color="neutral" variant="ghost" :icon="copied ? 'i-lucide-check' : 'i-lucide-copy'" aria-label="Copy ID" @click="copy(fullId)" />
+            </UTooltip>
+          </dd>
           <dt class="text-muted">Command</dt>
           <dd class="font-mono break-all">{{ [...(c.Config.Entrypoint ?? []), ...(c.Config.Cmd ?? [])].join(' ') || '–' }}</dd>
           <dt class="text-muted">Created</dt>
@@ -186,6 +227,7 @@ const ports = computed(() =>
           </template>
         </dl>
       </UCard>
+      </div>
     </template>
   </UDashboardPanel>
 </template>

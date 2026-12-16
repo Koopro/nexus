@@ -53,7 +53,7 @@ function clock(t: number) {
 
 <template>
   <div>
-    <div v-if="series.length > 1" class="mb-2 flex gap-4 text-xs text-muted">
+    <div v-if="series.length > 1" class="mb-2 flex gap-4 text-xs text-muted" aria-hidden="true">
       <span v-for="s in series" :key="s.label" class="flex items-center gap-1.5">
         <span class="inline-block h-0.5 w-3 rounded" :style="{ background: s.color }" />
         {{ s.label }}
@@ -92,7 +92,7 @@ function clock(t: number) {
           />
         </template>
       </svg>
-      <span class="pointer-events-none absolute top-0 right-0 text-[10px] text-dimmed">{{ format(yMax) }}</span>
+      <span v-if="!max" class="num pointer-events-none absolute -top-0.5 right-0 text-[10px] text-dimmed">{{ format(yMax) }}</span>
       <template v-if="hover != null && times.length">
         <div class="pointer-events-none absolute inset-y-0 w-px bg-(--ui-border-accented)" :style="{ left: `${hoverLeft}%` }" />
         <div

@@ -1,33 +1,63 @@
 <script setup lang="ts">
-import type { NavigationMenuItem } from '@nuxt/ui'
+import type { NavigationMenuItem, CommandPaletteGroup, CommandPaletteItem } from '@nuxt/ui'
 
 const { nodes, refresh } = useNodes()
-const route = useRoute()
+const { list, issues } = useFleet()
+useFleetPoller()
 const toast = useToast()
 
 onMounted(async () => {
   try {
     await refresh()
   } catch (e) {
-    toast.add({ title: 'Could not load nodes', description: apiError(e), color: 'error' })
+    toast.add({ title: 'Could not load your machines', description: apiError(e), color: 'error' })
   }
 })
 
-const items = computed<NavigationMenuItem[][]>(() => [
-  [
-    { label: 'Overview', icon: 'i-lucide-layout-grid', to: '/', exact: true },
-    ...nodes.value.map((n) => ({
-      label: n.name,
-      icon: n.local ? 'i-lucide-server' : 'i-lucide-cpu',
-      defaultOpen: route.path.startsWith(`/nodes/${n.id}`),
-      children: [
-        { label: 'Dashboard', icon: 'i-lucide-gauge', to: `/nodes/${n.id}`, exact: true },
-        { label: 'Containers', icon: 'i-lucide-container', to: `/nodes/${n.id}/containers` },
-        { label: 'Terminal', icon: 'i-lucide-square-terminal', to: `/nodes/${n.id}/terminal` },
-      ],
-    })),
-  ],
-  [{ label: 'Nodes', icon: 'i-lucide-settings', to: '/settings' }],
+function nodeStatus(id: string) {
+  const s = list.value.find((x) => x.node.id === id)
+  if (!s || s.loading) return 'loading' as const
+  if (s.error) return 'error' as const
+  return issues.value.some((i) => i.node === id) ? ('warning' as const) : ('ok' as const)
+}
+
+const top = computed<NavigationMenuItem[]>(() => [
+  {
+    label: 'Overview',
+    icon: 'i-lucide-layout-grid',
+    to: '/',
+    exact: true,
+    badge: issues.value.length ? { label: String(issues.value.length), color: issues.value.some((i) => i.level === 'error') ? 'error' : 'warning', variant: 'subtle' } : undefined,
+  },
+])
+const machines = computed<NavigationMenuItem[]>(() =>
+  nodes.value.map((n) => ({ label: n.name, to: `/nodes/${n.id}`, slot: 'machine' as const, value: n.id })),
+)
+const bottom: NavigationMenuItem[] = [{ label: 'Manage machines', icon: 'i-lucide-settings-2', to: '/settings' }]
+
+const searchGroups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => [
+  {
+    id: 'machines',
+    label: 'Machines',
+    items: nodes.value.flatMap((n) => [
+      { label: n.name, suffix: 'Dashboard', icon: 'i-lucide-gauge', to: `/nodes/${n.id}` },
+      { label: n.name, suffix: 'Containers', icon: 'i-lucide-container', to: `/nodes/${n.id}/containers` },
+      { label: n.name, suffix: 'Terminal', icon: 'i-lucide-square-terminal', to: `/nodes/${n.id}/terminal` },
+    ]),
+  },
+  {
+    id: 'containers',
+    label: 'Containers',
+    items: list.value.flatMap((s) =>
+      (s.containers ?? []).map((c) => ({
+        label: c.name,
+        suffix: `${s.node.name} · ${c.state}`,
+        icon: 'i-lucide-box',
+        to: `/nodes/${s.node.id}/containers/${c.id}`,
+      })),
+    ),
+  },
+  { id: 'actions', label: 'Actions', items: [{ label: 'Add a machine', icon: 'i-lucide-plus', to: '/settings' }] },
 ])
 
 async function logout() {
@@ -39,33 +69,41 @@ async function logout() {
 
 <template>
   <UDashboardGroup unit="rem">
-    <UDashboardSidebar collapsible resizable :default-size="16" class="bg-elevated/25">
+    <UDashboardSidebar collapsible resizable :default-size="15" :min-size="12" :max-size="22" class="bg-elevated/40">
       <template #header="{ collapsed }">
-        <NuxtLink to="/" class="flex items-center gap-2 font-semibold">
+        <NuxtLink to="/" class="flex items-center gap-2.5 px-1">
           <img src="/favicon.svg" alt="" class="size-6" />
-          <span v-if="!collapsed">Nexus</span>
+          <span v-if="!collapsed" class="text-[15px] font-semibold tracking-tight">Nexus</span>
         </NuxtLink>
       </template>
 
       <template #default="{ collapsed }">
-        <UNavigationMenu :collapsed="collapsed" :items="items[0]" orientation="vertical" tooltip popover />
-        <UNavigationMenu :collapsed="collapsed" :items="items[1]" orientation="vertical" tooltip class="mt-auto" />
+        <UDashboardSearchButton :collapsed="collapsed" class="bg-transparent ring-default" />
+        <UNavigationMenu :collapsed="collapsed" :items="top" orientation="vertical" tooltip />
+
+        <p v-if="!collapsed" class="mt-3 px-2.5 text-xs font-medium text-dimmed">Machines</p>
+        <UNavigationMenu :collapsed="collapsed" :items="machines" orientation="vertical" tooltip>
+          <template #machine-leading="{ item }">
+            <span class="flex size-5 items-center justify-center">
+              <StatusDot :status="nodeStatus(String((item as { value?: string }).value))" />
+            </span>
+          </template>
+        </UNavigationMenu>
+
+        <UNavigationMenu :collapsed="collapsed" :items="bottom" orientation="vertical" tooltip class="mt-auto" />
       </template>
 
       <template #footer="{ collapsed }">
-        <div class="flex w-full items-center gap-1">
+        <div class="flex w-full items-center gap-1" :class="collapsed ? 'flex-col' : ''">
           <UColorModeButton />
-          <UButton
-            :label="collapsed ? undefined : 'Sign out'"
-            icon="i-lucide-log-out"
-            color="neutral"
-            variant="ghost"
-            class="flex-1"
-            @click="logout"
-          />
+          <UTooltip text="Sign out">
+            <UButton icon="i-lucide-log-out" color="neutral" variant="ghost" aria-label="Sign out" @click="logout" />
+          </UTooltip>
         </div>
       </template>
     </UDashboardSidebar>
+
+    <UDashboardSearch :groups="searchGroups" placeholder="Jump to a machine, container or action…" />
 
     <slot />
   </UDashboardGroup>

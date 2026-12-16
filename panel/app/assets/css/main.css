@@ -1,7 +1,36 @@
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
 @import 'tailwindcss';
 @import '@nuxt/ui';
 @import '@xterm/xterm/css/xterm.css';
 
+/* Fonts are bundled, not loaded from a CDN, so the panel works on an offline LAN. */
+@theme {
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
 :root {
   --ui-radius: 0.5rem;
+}
+
+body {
+  font-feature-settings: 'ss01', 'cv11';
+}
+
+/* Numbers that update live should not jitter. */
+.num {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+@keyframes nx-ping {
+  0% { transform: scale(1); opacity: 0.6; }
+  80%, 100% { transform: scale(2.4); opacity: 0; }
+}
+.nx-ping {
+  animation: nx-ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nx-ping { animation: none; }
 }
