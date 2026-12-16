@@ -1,0 +1,54 @@
+export function formatBytes(n: number | undefined | null, digits = 1): string {
+  if (n == null || !Number.isFinite(n)) return '–'
+  const units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB']
+  let i = 0
+  let v = n
+  while (v >= 1024 && i < units.length - 1) {
+    v /= 1024
+    i++
+  }
+  return `${v.toFixed(i === 0 ? 0 : digits)} ${units[i]}`
+}
+
+export function formatRate(n: number | undefined | null): string {
+  return n == null ? '–' : `${formatBytes(n)}/s`
+}
+
+export function formatPercent(n: number | undefined | null, digits = 0): string {
+  return n == null || !Number.isFinite(n) ? '–' : `${n.toFixed(digits)}%`
+}
+
+export function formatUptime(secs: number | undefined | null): string {
+  if (!secs) return '–'
+  const d = Math.floor(secs / 86400)
+  const h = Math.floor((secs % 86400) / 3600)
+  const m = Math.floor((secs % 3600) / 60)
+  if (d) return `${d}d ${h}h`
+  if (h) return `${h}h ${m}m`
+  return `${m}m`
+}
+
+export function percentOf(used: number, total: number): number {
+  return total > 0 ? (used / total) * 100 : 0
+}
+
+/** Usage color: green under 70 %, amber under 90 %, red above. */
+export function usageColor(pct: number): 'success' | 'warning' | 'error' {
+  return pct >= 90 ? 'error' : pct >= 70 ? 'warning' : 'success'
+}
+
+export function stateColor(state: string): 'success' | 'warning' | 'error' | 'neutral' | 'info' {
+  switch (state) {
+    case 'running':
+      return 'success'
+    case 'paused':
+    case 'restarting':
+      return 'warning'
+    case 'dead':
+      return 'error'
+    case 'created':
+      return 'info'
+    default:
+      return 'neutral'
+  }
+}

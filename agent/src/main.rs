@@ -1,0 +1,242 @@
+//! Nexus: one binary per machine. Every node serves the agent API; a node with the panel
+//! enabled is also the hub that serves the web UI and reaches the other nodes.
+
+mod auth;
+mod config;
+mod docker;
+mod error;
+mod nodes;
+mod power;
+mod shell;
+mod system;
+
+use std::{path::PathBuf, sync::Arc};
+
+use anyhow::Context;
+use axum::{
+    Json, Router,
+    extract::{Path, Request, State},
+    middleware,
+    response::IntoResponse,
+    routing::{any, delete, get, post},
+};
+use clap::{Parser, Subcommand};
+use serde_json::{Value, json};
+use tower_http::{
+    services::{ServeDir, ServeFile},
+    trace::TraceLayer,
+};
+
+use crate::{config::Config, system::SharedMetrics};
+
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+#[derive(Clone)]
+pub struct AppState {
+    pub cfg: Arc<Config>,
+    pub docker: Option<bollard::Docker>,
+    pub metrics: SharedMetrics,
+    pub sessions: Arc<auth::Sessions>,
+    pub registry: Arc<nodes::Registry>,
+    pub http: reqwest::Client,
+}
+
+#[derive(Parser)]
+#[command(name = "nexus", version, about = "Server control panel and agent")]
+struct Cli {
+    /// Path to nexus.toml.
+    #[arg(
+        short,
+        long,
+        env = "NEXUS_CONFIG",
+        default_value = "/etc/nexus/nexus.toml",
+        global = true
+    )]
+    config: PathBuf,
+    #[command(subcommand)]
+    cmd: Option<Cmd>,
+}
+
+#[derive(Subcommand)]
+enum Cmd {
+    /// Run the agent (and the panel, if enabled). The default.
+    Serve,
+    /// Print a random agent token.
+    GenToken,
+    /// Read a password from stdin and print its Argon2 hash for panel.password_hash.
+    HashPassword,
+}
+
+#[tokio::main]
+async fn main() -> anyhow::Result<()> {
+    let cli = Cli::parse();
+    match cli.cmd.unwrap_or(Cmd::Serve) {
+        Cmd::GenToken => {
+            let mut b = [0u8; 32];
+            rand::fill(&mut b);
+            println!("{}", hex::encode(b));
+            Ok(())
+        }
+        Cmd::HashPassword => hash_password(),
+        Cmd::Serve => serve(cli.config).await,
+    }
+}
+
+fn hash_password() -> anyhow::Result<()> {
+    use argon2::{Argon2, PasswordHasher};
+    eprint!("Password: ");
+    let mut line = String::new();
+    std::io::stdin().read_line(&mut line)?;
+    let pw = line.trim_end_matches(['\r', '\n']);
+    anyhow::ensure!(pw.len() >= 8, "use at least 8 characters");
+    let hash = Argon2::default()
+        .hash_password(pw.as_bytes())
+        .map_err(|e| anyhow::anyhow!("hashing failed: {e}"))?;
+    println!("{hash}");
+    Ok(())
+}
+
+async fn serve(config_path: PathBuf) -> anyhow::Result<()> {
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| "nexus=info,tower_http=warn".into()),
+        )
+        .init();
+
+    let cfg = Config::load(&config_path)?;
+    std::fs::create_dir_all(&cfg.data_dir).with_context(|| format!("creating data_dir {}", cfg.data_dir.display()))?;
+
+    let docker = if cfg.features.docker {
+        match bollard::Docker::connect_with_local_defaults() {
+            Ok(d) => match d.ping().await {
+                Ok(_) => Some(d),
+                Err(e) => {
+                    tracing::warn!("Docker not reachable, container features off: {e}");
+                    None
+                }
+            },
+            Err(e) => {
+                tracing::warn!("Docker not available: {e}");
+                None
+            }
+        }
+    } else {
+        None
+    };
+
+    let state = AppState {
+        registry: Arc::new(nodes::Registry::load(&cfg.data_dir)?),
+        cfg: Arc::new(cfg),
+        docker,
+        metrics: system::spawn_sampler(),
+        sessions: Arc::default(),
+        http: reqwest::Client::builder()
+            .connect_timeout(std::time::Duration::from_secs(5))
+            .timeout(std::time::Duration::from_secs(30))
+            .build()?,
+    };
+
+    let app = build_app(state.clone());
+    let listener = tokio::net::TcpListener::bind(state.cfg.listen)
+        .await
+        .with_context(|| format!("binding {}", state.cfg.listen))?;
+    tracing::info!(
+        "Nexus {VERSION} \"{}\" on http://{} (panel {}, docker {})",
+        state.cfg.display_name(),
+        state.cfg.listen,
+        if state.cfg.panel.enabled { "on" } else { "off" },
+        if state.docker.is_some() { "connected" } else { "off" },
+    );
+    axum::serve(listener, app).with_graceful_shutdown(shutdown()).await?;
+    Ok(())
+}
+
+async fn shutdown() {
+    let ctrl_c = async {
+        let _ = tokio::signal::ctrl_c().await;
+    };
+    #[cfg(unix)]
+    let term = async {
+        if let Ok(mut s) = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
+            s.recv().await;
+        }
+    };
+    #[cfg(not(unix))]
+    let term = std::future::pending::<()>();
+    tokio::select! { _ = ctrl_c => {}, _ = term => {} }
+}
+
+/// The agent API every node serves under `/api/v1`.
+fn agent_api(state: AppState) -> Router {
+    Router::new()
+        .route("/api/v1/info", get(info))
+        .route("/api/v1/system", get(system_snapshot))
+        .route("/api/v1/system/history", get(system_history))
+        .route("/api/v1/containers", get(docker::list))
+        .route("/api/v1/containers/{id}", get(docker::inspect))
+        .route("/api/v1/containers/{id}/stats", get(docker::stats))
+        .route("/api/v1/containers/{id}/logs", get(docker::logs))
+        .route("/api/v1/containers/{id}/exec", get(docker::exec))
+        .route("/api/v1/containers/{id}/{action}", post(docker::action))
+        .route("/api/v1/shell", get(shell::host_shell))
+        .route("/api/v1/power/{action}", post(power::power))
+        .route_layer(middleware::from_fn_with_state(state.clone(), auth::require_auth))
+        .with_state(state)
+}
+
+pub fn build_app(state: AppState) -> Router {
+    let api = agent_api(state.clone());
+    let mut app = api.clone();
+
+    if state.cfg.panel.enabled {
+        let local = api.clone();
+        let hub = Router::new()
+            .route("/api/nodes", get(nodes::list).post(nodes::add))
+            .route("/api/nodes/{id}", delete(nodes::remove))
+            .route(
+                "/api/nodes/{id}/{*rest}",
+                any(
+                    move |st: State<AppState>, Path((id, rest)): Path<(String, String)>, req: Request| {
+                        let local = local.clone();
+                        async move { nodes::proxy(st, local, id, rest, req).await }
+                    },
+                ),
+            )
+            .route_layer(middleware::from_fn_with_state(state.clone(), auth::require_auth))
+            .route("/api/auth/login", post(auth::login))
+            .route("/api/auth/logout", post(auth::logout))
+            .route("/api/auth/me", get(auth::me))
+            .with_state(state.clone());
+
+        let dir = &state.cfg.panel.dir;
+        if !dir.join("index.html").exists() {
+            tracing::warn!("panel files not found in {}; only the API will work", dir.display());
+        }
+        let spa = ServeDir::new(dir).fallback(ServeFile::new(dir.join("index.html")));
+        app = app.merge(hub).fallback_service(spa);
+    }
+
+    app.layer(TraceLayer::new_for_http())
+}
+
+async fn info(State(state): State<AppState>) -> Json<Value> {
+    let snap = state.metrics.read().await.latest.clone();
+    Json(json!({
+        "name": state.cfg.display_name(),
+        "version": VERSION,
+        "hostname": snap.hostname,
+        "os": snap.os,
+        "arch": snap.arch,
+        "features": state.cfg.features,
+        "docker": docker::engine_info(&state).await,
+    }))
+}
+
+async fn system_snapshot(State(state): State<AppState>) -> impl IntoResponse {
+    Json(state.metrics.read().await.latest.clone())
+}
+
+async fn system_history(State(state): State<AppState>) -> impl IntoResponse {
+    Json(state.metrics.read().await.history.iter().copied().collect::<Vec<_>>())
+}

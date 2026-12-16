@@ -1,0 +1,19 @@
+[Unit]
+Description=Nexus server control panel and agent
+Documentation=https://github.com/Koopro/nexus
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/nexus --config /etc/nexus/nexus.toml serve
+Restart=on-failure
+RestartSec=3
+Environment=RUST_LOG=nexus=info
+# Nexus runs as root so it can reach the Docker socket, open a host shell (if enabled)
+# and reboot (if enabled). Turn off the features you do not use in nexus.toml.
+User=root
+StateDirectory=nexus
+
+[Install]
+WantedBy=multi-user.target

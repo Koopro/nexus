@@ -1,13 +1,17 @@
+# Rust
+agent/target/
+
+# Nuxt
 node_modules
-.next
-dist
-coverage
-playwright-report
-test-results
+.nuxt
+.output
+.data
+.nitro
+.cache
+
+# Local config with secrets
+nexus.toml
+*.log
 .env
 .env.*
-!.env.example
-*.log
-*.js.map
-*.tsbuildinfo
-
+dist

@@ -1,0 +1,32 @@
+# Nexus configuration. Copy to /etc/nexus/nexus.toml and keep it private (chmod 600):
+# it holds this node's agent token.
+
+# Name shown in the panel. Defaults to the host name.
+# name = "homeserver"
+
+# Address and port to listen on. 0.0.0.0 makes the node reachable from your LAN,
+# which the hub needs to reach a Raspberry Pi or NAS.
+listen = "0.0.0.0:8790"
+
+# Where Nexus keeps its state (the list of nodes this hub controls).
+data_dir = "/var/lib/nexus"
+
+# Secret other hubs use to talk to this node. Generate with: nexus gen-token
+agent_token = "REPLACE_WITH_OUTPUT_OF_nexus_gen-token"
+
+[panel]
+# Turn on for the one machine that serves the web panel (the hub).
+# Leave off on machines that are only controlled, such as a Raspberry Pi.
+enabled = false
+# Generate with: nexus hash-password
+# password_hash = "$argon2id$v=19$..."
+dir = "/usr/share/nexus/panel"
+# Turn on when the panel is served over HTTPS (for example behind Caddy or Traefik).
+secure_cookies = false
+session_hours = 168
+
+[features]
+docker = true          # list, start, stop, restart containers and read logs
+container_exec = true  # open consoles inside containers
+host_shell = false     # open a shell on this machine, as the user Nexus runs as
+power = false          # reboot and shut down this machine

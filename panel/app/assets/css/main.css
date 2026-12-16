@@ -1,0 +1,7 @@
+@import 'tailwindcss';
+@import '@nuxt/ui';
+@import '@xterm/xterm/css/xterm.css';
+
+:root {
+  --ui-radius: 0.5rem;
+}

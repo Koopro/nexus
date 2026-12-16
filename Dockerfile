@@ -1,48 +1,25 @@
-FROM node:22-bookworm-slim AS base
-ENV PNPM_HOME=/pnpm
-ENV PATH=$PNPM_HOME:$PATH
+# Hub image: Rust binary plus the built Nuxt panel.
+# Running Nexus natively with systemd (scripts/install.sh) gives the most accurate host stats;
+# see compose.yaml for what the container needs to see the host.
+
+FROM node:22-bookworm-slim AS panel
+WORKDIR /src/panel
 RUN corepack enable
-WORKDIR /app
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json prettier.config.mjs ./
-COPY apps/api/package.json apps/api/package.json
-COPY apps/collector/package.json apps/collector/package.json
-COPY apps/web/package.json apps/web/package.json
-COPY apps/worker/package.json apps/worker/package.json
-COPY packages/contracts/package.json packages/contracts/package.json
-COPY packages/database/package.json packages/database/package.json
-COPY packages/integrations/package.json packages/integrations/package.json
+COPY panel/package.json panel/pnpm-lock.yaml panel/pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
-COPY . .
+COPY panel/ ./
+RUN pnpm build
 
-FROM base AS build
-RUN pnpm bundle
-RUN NEXUS_STANDALONE=true NEXUS_API_URL=http://api:3001 pnpm --filter @nexus/web build
+FROM rust:1-bookworm AS agent
+WORKDIR /src/agent
+COPY agent/ ./
+RUN cargo build --release --locked
 
-# Runtime images hold bundled JavaScript only: no package manager, TypeScript, or dev dependencies.
-FROM node:22-bookworm-slim AS runtime
-ENV NODE_ENV=production
-WORKDIR /app
-
-FROM runtime AS api
-COPY --from=build /app/dist/api ./dist
-COPY --from=build /app/packages/database/drizzle ./drizzle
-USER node
-CMD ["node", "dist/server.mjs"]
-
-FROM runtime AS worker
-COPY --from=build /app/dist/worker ./dist
-USER node
-CMD ["node", "dist/worker.mjs"]
-
-FROM runtime AS collector
-COPY --from=build /app/dist/collector ./dist
-USER node
-CMD ["node", "dist/nexus-collector.mjs"]
-
-FROM runtime AS web
-ENV HOSTNAME=0.0.0.0
-ENV PORT=3000
-COPY --from=build /app/apps/web/.next/standalone ./
-COPY --from=build /app/apps/web/.next/static ./apps/web/.next/static
-USER node
-CMD ["node", "apps/web/server.js"]
+FROM debian:bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates bash && rm -rf /var/lib/apt/lists/*
+COPY --from=agent /src/agent/target/release/nexus /usr/local/bin/nexus
+COPY --from=panel /src/panel/.output/public /usr/share/nexus/panel
+EXPOSE 8790
+VOLUME ["/var/lib/nexus"]
+ENTRYPOINT ["/usr/local/bin/nexus"]
+CMD ["--config", "/etc/nexus/nexus.toml", "serve"]
