@@ -28,7 +28,7 @@ const status = computed(() =>
           <UBadge v-if="state.node.local" label="Hub" color="neutral" variant="soft" size="sm" />
         </div>
         <p class="mt-0.5 truncate text-sm text-muted">
-          <template v-if="state.error">Unreachable · {{ state.node.url }}</template>
+          <template v-if="state.error"><span class="font-mono text-xs">{{ state.node.url }}</span></template>
           <template v-else-if="s">{{ s.os }} · up {{ formatUptime(s.uptime_secs) }}</template>
           <template v-else>Connecting…</template>
         </p>
@@ -43,6 +43,13 @@ const status = computed(() =>
     </div>
     <div v-else-if="!state.error" class="mt-5 grid grid-cols-3 gap-4">
       <USkeleton v-for="i in 3" :key="i" class="h-8" />
+    </div>
+    <div v-else class="mt-5 rounded-lg bg-error/5 px-3 py-2.5 text-sm">
+      <p class="font-medium text-error">No answer from this machine</p>
+      <p class="mt-0.5 text-muted">
+        {{ state.seenAt ? `Last seen ${relativeTime(state.seenAt)}.` : 'Not reached since the panel opened.' }}
+        Check that it is on and Nexus is running.
+      </p>
     </div>
 
     <div v-if="state.containers" class="mt-4 flex items-center gap-3 border-t border-default pt-3 text-sm">

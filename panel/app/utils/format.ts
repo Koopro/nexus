@@ -63,3 +63,8 @@ export function stateColor(state: string): 'success' | 'warning' | 'error' | 'ne
       return 'neutral'
   }
 }
+
+/** Human name for a mount point: "/" reads as a stray slash on its own. */
+export function diskName(mount: string): string {
+  return mount === '/' || mount === '/host' ? 'Root disk' : `Disk ${mount}`
+}

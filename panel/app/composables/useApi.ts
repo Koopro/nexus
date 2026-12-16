@@ -42,6 +42,8 @@ export function usePolling<T>(fn: () => Promise<T>, ms: number) {
 
   async function tick() {
     if (stopped) return
+    // A manual refresh() must replace the scheduled tick, not start a second polling loop.
+    clearTimeout(timer)
     if (document.visibilityState === 'visible') {
       try {
         data.value = await fn()

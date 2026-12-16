@@ -12,13 +12,19 @@ const sys = usePolling(() => api<Snapshot>(nodePath(node.value, 'system')), 2000
 const hist = usePolling(() => api<HistoryPoint[]>(nodePath(node.value, 'system/history')), 4000)
 
 const s = computed(() => sys.data.value)
+const retrying = ref(false)
+async function retry() {
+  retrying.value = true
+  await Promise.all([sys.refresh(), hist.refresh()])
+  retrying.value = false
+}
 const h = computed(() => hist.data.value ?? [])
 const times = computed(() => h.value.map((p) => p.t))
 const memPct = computed(() => (s.value ? percentOf(s.value.memory.used, s.value.memory.total) : 0))
 const rx = computed(() => s.value?.networks.reduce((a, n) => a + n.rx_rate, 0) ?? 0)
 const tx = computed(() => s.value?.networks.reduce((a, n) => a + n.tx_rate, 0) ?? 0)
 // Interfaces that never moved a byte (ifb, dummy, unused NICs) are noise.
-const nets = computed(() => (s.value?.networks ?? []).filter((n) => n.rx_total + n.tx_total > 0))
+const nets = computed(() => (s.value?.networks ?? []).filter((n) => n.rx_total + n.tx_total > 0 && n.interface !== 'lo'))
 const temps = computed(() => [...(s.value?.temperatures ?? [])].sort((a, b) => b.celsius - a.celsius).slice(0, 6))
 const disks = computed(() =>
   [...(s.value?.disks ?? [])].sort((a, b) => (a.mount === '/' ? -1 : b.mount === '/' ? 1 : b.total - a.total)),
@@ -66,7 +72,27 @@ const powerItems = computed(() => [
 
     <template #body>
       <div class="mx-auto w-full max-w-7xl space-y-4">
-        <UAlert v-if="sys.error.value" color="error" variant="subtle" icon="i-lucide-wifi-off" title="Can't reach this machine" :description="sys.error.value" />
+        <UAlert
+          v-if="sys.error.value && s"
+          color="warning"
+          variant="subtle"
+          icon="i-lucide-wifi-off"
+          title="Lost contact. Showing the last values received."
+          :description="sys.error.value"
+        />
+        <div v-else-if="sys.error.value" class="mx-auto max-w-md py-16 text-center">
+          <div class="mx-auto flex size-12 items-center justify-center rounded-full bg-error/10">
+            <UIcon name="i-lucide-wifi-off" class="size-6 text-error" />
+          </div>
+          <h2 class="mt-4 text-lg font-semibold">Can't reach {{ entry?.name ?? 'this machine' }}</h2>
+          <p class="mt-1 text-sm text-muted">The hub asked{{ entry?.url ? ` ${entry.url}` : '' }} and got no answer. Check that the machine is on and that Nexus runs there.</p>
+          <p class="mt-3 font-mono text-xs text-dimmed">{{ sys.error.value }}</p>
+          <div class="mt-6 flex justify-center gap-2">
+            <UButton icon="i-lucide-refresh-cw" label="Try again" :loading="retrying" @click="retry" />
+            <UButton to="/settings" color="neutral" variant="ghost" label="Check address and token" />
+          </div>
+          <p class="mt-4 text-xs text-dimmed">Nexus keeps trying every few seconds on its own.</p>
+        </div>
 
         <template v-if="s">
           <div class="grid gap-4 lg:grid-cols-3">
@@ -91,20 +117,20 @@ const powerItems = computed(() => [
 
           <div class="grid gap-4 lg:grid-cols-5">
             <section class="rounded-xl border border-default bg-default p-5 lg:col-span-3">
-              <h2 class="text-sm font-medium">Storage</h2>
+              <h2 class="text-xs font-medium tracking-wide text-muted uppercase">Storage</h2>
               <div class="mt-4 space-y-4">
                 <Meter
                   v-for="d in disks"
                   :key="d.name + d.mount"
                   size="lg"
-                  :label="d.mount"
+                  :label="d.mount === '/' || d.mount === '/host' ? '/ (root)' : d.mount"
                   :value="percentOf(d.total - d.available, d.total)"
                   :detail="`${formatBytes(d.available)} free of ${formatBytes(d.total)} · ${d.fs}`"
                 />
                 <p v-if="!disks.length" class="text-sm text-muted">No disks reported.</p>
               </div>
 
-              <h2 class="mt-8 text-sm font-medium">Network interfaces</h2>
+              <h2 class="mt-8 text-xs font-medium tracking-wide text-muted uppercase">Network interfaces</h2>
               <table class="mt-2 w-full text-sm">
                 <tbody class="num">
                   <tr v-for="n in nets" :key="n.interface" class="border-t border-default first:border-0">
@@ -118,7 +144,7 @@ const powerItems = computed(() => [
             </section>
 
             <section class="rounded-xl border border-default bg-default p-5 lg:col-span-2">
-              <h2 class="text-sm font-medium">System</h2>
+              <h2 class="text-xs font-medium tracking-wide text-muted uppercase">System</h2>
               <dl class="mt-4 grid grid-cols-[7rem_1fr] gap-x-4 gap-y-2.5 text-sm">
                 <dt class="text-muted">Host</dt><dd class="truncate font-mono text-[13px]">{{ s.hostname }}</dd>
                 <dt class="text-muted">Uptime</dt><dd class="num">{{ formatUptime(s.uptime_secs) }}</dd>
@@ -128,7 +154,7 @@ const powerItems = computed(() => [
                 <template v-if="info?.docker"><dt class="text-muted">Docker</dt><dd class="num">{{ info.docker.version }}</dd></template>
               </dl>
 
-              <h2 class="mt-8 text-sm font-medium">Cores</h2>
+              <h2 class="mt-8 text-xs font-medium tracking-wide text-muted uppercase">Cores <span class="num normal-case tracking-normal text-dimmed">· {{ s.cpu.per_core.length }}</span></h2>
               <div class="mt-3 flex h-10 items-end gap-1" role="img" :aria-label="`Per-core load: ${s.cpu.per_core.map((c) => c.toFixed(0) + '%').join(', ')}`">
                 <UTooltip v-for="(c, i) in s.cpu.per_core" :key="i" :text="`Core ${i}: ${c.toFixed(0)}%`">
                   <div class="flex h-full flex-1 items-end rounded-sm bg-accented/40">
@@ -138,7 +164,7 @@ const powerItems = computed(() => [
               </div>
 
               <template v-if="temps.length">
-                <h2 class="mt-8 text-sm font-medium">Temperatures</h2>
+                <h2 class="mt-8 text-xs font-medium tracking-wide text-muted uppercase">Temperatures</h2>
                 <ul class="mt-3 space-y-1.5 text-sm">
                   <li v-for="t in temps" :key="t.label" class="flex justify-between gap-2">
                     <span class="truncate text-muted">{{ t.label }}</span>
@@ -149,7 +175,7 @@ const powerItems = computed(() => [
             </section>
           </div>
         </template>
-        <div v-else-if="sys.loading.value" class="grid gap-4 lg:grid-cols-3">
+        <div v-else-if="sys.loading.value && !sys.error.value" class="grid gap-4 lg:grid-cols-3">
           <USkeleton v-for="i in 3" :key="i" class="h-44 rounded-xl" />
         </div>
       </div>

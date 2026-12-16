@@ -66,11 +66,15 @@ const fullId = computed(() => inspect.data.value?.Id ?? id.value)
 const memPct = computed(() => (stats.value?.memory_limit ? percentOf(stats.value.memory_used, stats.value.memory_limit) : 0))
 
 const busy = ref<string | null>(null)
+const busyLabel: Record<string, string> = { start: 'Starting…', stop: 'Stopping…', restart: 'Restarting…' }
+const doneLabel: Record<string, string> = { start: 'started', stop: 'stopped', restart: 'restarted' }
 async function act(action: string) {
+  if (busy.value) return
   busy.value = action
   try {
     await api(nodePath(node.value, `containers/${id.value}/${action}`), { method: 'POST' })
     await inspect.refresh()
+    toast.add({ title: `${name.value} ${doneLabel[action] ?? action}`, color: 'success', icon: 'i-lucide-circle-check', duration: 2500 })
   } catch (e) {
     toast.add({ title: `Couldn't ${action} ${name.value}`, description: apiError(e), color: 'error' })
   } finally {
@@ -130,10 +134,12 @@ const ports = computed(() =>
       <div class="mx-auto flex h-full w-full max-w-7xl flex-col gap-4">
       <UAlert v-if="inspect.error.value" color="error" variant="subtle" icon="i-lucide-circle-alert" :title="inspect.error.value" />
 
-      <dl v-if="c" class="flex flex-wrap gap-x-10 gap-y-3 text-sm">
+      <dl v-if="c" class="flex flex-wrap gap-x-10 gap-y-3 text-sm [&_dt]:text-xs [&_dt]:text-muted [&_dd]:mt-0.5">
         <div>
           <dt class="text-muted">Status</dt>
-          <dd class="font-medium">{{ busy ? `${busy[0]!.toUpperCase()}${busy.slice(1)}ing…` : running ? `Up since ${new Date(c.State.StartedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}` : `Exited with code ${c.State.ExitCode}` }}</dd>
+          <dd class="font-medium" :title="running ? new Date(c.State.StartedAt).toLocaleString() : undefined">
+            {{ busy ? busyLabel[busy] : running ? `Up ${formatUptime((Date.now() - Date.parse(c.State.StartedAt)) / 1000)}` : `Exited with code ${c.State.ExitCode}` }}
+          </dd>
         </div>
         <div v-if="running">
           <dt class="text-muted">CPU</dt>

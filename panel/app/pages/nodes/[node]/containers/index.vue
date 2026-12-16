@@ -57,11 +57,14 @@ const filterItems = computed(() => [
 ])
 
 const verbs: Record<string, string> = { start: 'Starting', stop: 'Stopping', restart: 'Restarting' }
+const done: Record<string, string> = { start: 'started', stop: 'stopped', restart: 'restarted' }
 async function act(c: Container, action: string) {
+  if (pending.value[c.id]) return
   pending.value = { ...pending.value, [c.id]: verbs[action] ?? action }
   try {
     await api(nodePath(node.value, `containers/${c.id}/${action}`), { method: 'POST' })
     await list.refresh()
+    toast.add({ title: `${c.compose_service ?? c.name} ${done[action] ?? action}`, color: 'success', icon: 'i-lucide-circle-check', duration: 2500 })
   } catch (e) {
     toast.add({ title: `Couldn't ${action} ${c.name}`, description: apiError(e), color: 'error' })
   } finally {
@@ -109,7 +112,7 @@ function portLink(p: string) {
           <header class="flex items-center gap-2 bg-elevated/50 px-4 py-2.5">
             <UIcon :name="g.name ? 'i-lucide-layers' : 'i-lucide-box'" class="size-4 text-muted" />
             <h2 class="text-sm font-medium">{{ g.name || 'Standalone' }}</h2>
-            <span class="num text-xs text-muted">{{ g.running }}/{{ g.items.length }} running</span>
+            <span class="num text-xs text-muted">{{ g.running }} of {{ g.items.length }} running</span>
           </header>
           <ul class="divide-y divide-default">
             <li v-for="c in g.items" :key="c.id" class="group flex items-center gap-4 px-4 py-3 transition hover:bg-elevated/30">
@@ -135,14 +138,26 @@ function portLink(p: string) {
               </div>
               <div class="flex shrink-0 items-center gap-0.5">
                 <template v-if="c.state !== 'running'">
-                  <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-play" label="Start" :loading="!!pending[c.id]" @click="act(c, 'start')" />
+                  <UButton
+                    v-if="containerHealth(c) === 'failed'"
+                    size="sm"
+                    color="neutral"
+                    variant="ghost"
+                    icon="i-lucide-scroll-text"
+                    label="Read logs"
+                    :to="`/nodes/${node}/containers/${c.id}?tab=logs`"
+                  />
+                  <UTooltip v-else text="Logs">
+                    <UButton class="nx-reveal" size="sm" color="neutral" variant="ghost" icon="i-lucide-scroll-text" :to="`/nodes/${node}/containers/${c.id}?tab=logs`" :aria-label="`Logs of ${c.name}`" />
+                  </UTooltip>
+                  <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-play" :label="pending[c.id] ? 'Starting' : 'Start'" :loading="!!pending[c.id]" @click="act(c, 'start')" />
                 </template>
-                <template v-else>
-                  <UTooltip text="Restart"><UButton size="sm" color="neutral" variant="ghost" icon="i-lucide-rotate-cw" :disabled="!!pending[c.id]" aria-label="Restart" @click="act(c, 'restart')" /></UTooltip>
-                  <UTooltip text="Stop"><UButton size="sm" color="neutral" variant="ghost" icon="i-lucide-square" :disabled="!!pending[c.id]" aria-label="Stop" @click="act(c, 'stop')" /></UTooltip>
-                  <UTooltip text="Open console"><UButton size="sm" color="neutral" variant="ghost" icon="i-lucide-square-terminal" :to="`/nodes/${node}/containers/${c.id}?tab=console`" aria-label="Console" /></UTooltip>
-                </template>
-                <UTooltip text="Logs"><UButton size="sm" color="neutral" variant="ghost" icon="i-lucide-scroll-text" :to="`/nodes/${node}/containers/${c.id}?tab=logs`" aria-label="Logs" /></UTooltip>
+                <div v-else class="nx-reveal flex items-center gap-0.5" :data-keep="pending[c.id] ? '' : undefined">
+                  <UTooltip text="Logs"><UButton size="sm" color="neutral" variant="ghost" icon="i-lucide-scroll-text" :to="`/nodes/${node}/containers/${c.id}?tab=logs`" :aria-label="`Logs of ${c.name}`" /></UTooltip>
+                  <UTooltip text="Open console"><UButton size="sm" color="neutral" variant="ghost" icon="i-lucide-square-terminal" :to="`/nodes/${node}/containers/${c.id}?tab=console`" :aria-label="`Console in ${c.name}`" /></UTooltip>
+                  <UTooltip text="Restart"><UButton size="sm" color="neutral" variant="ghost" icon="i-lucide-rotate-cw" :loading="pending[c.id] === 'Restarting'" :disabled="!!pending[c.id]" :aria-label="`Restart ${c.name}`" @click="act(c, 'restart')" /></UTooltip>
+                  <UTooltip text="Stop"><UButton size="sm" color="neutral" variant="ghost" icon="i-lucide-square" :loading="pending[c.id] === 'Stopping'" :disabled="!!pending[c.id]" :aria-label="`Stop ${c.name}`" @click="act(c, 'stop')" /></UTooltip>
+                </div>
               </div>
             </li>
           </ul>

@@ -11,6 +11,8 @@ const headline = computed(() => {
   if (issues.value.length) return `${issues.value.length} ${issues.value.length === 1 ? 'thing' : 'things'} to keep an eye on`
   return 'Everything is running normally'
 })
+// The headline counts only problems; say so when warnings sit below it too, so the list never surprises.
+const warnings = computed(() => issues.value.filter((i) => i.level === 'warning').length)
 const tone = computed(() =>
   loading.value ? 'loading' : issues.value.some((i) => i.level === 'error') ? 'error' : issues.value.length ? 'warning' : 'ok',
 )
@@ -36,19 +38,28 @@ const issueCount = (id: string) => issues.value.filter((i) => i.node === id).len
           <p class="mt-1 text-muted">
             <span class="num">{{ online }}</span> of {{ nodes.length }} machines online ·
             <span class="num">{{ runningTotal }}</span> containers running
+            <template v-if="tone === 'error' && warnings"> · <span class="num">{{ warnings }}</span> {{ warnings === 1 ? 'warning' : 'warnings' }}</template>
           </p>
 
           <ul v-if="issues.length" class="mt-5 divide-y divide-default overflow-hidden rounded-xl border border-default">
             <li v-for="(i, k) in issues" :key="k">
-              <NuxtLink :to="i.to" class="flex items-center gap-3 px-4 py-3 transition hover:bg-elevated/50">
+              <NuxtLink
+                :to="i.to"
+                class="group flex items-center gap-3 px-4 py-3 transition-colors hover:bg-elevated/50 focus-visible:bg-elevated/50 focus-visible:outline-none"
+              >
                 <UIcon
                   :name="i.level === 'error' ? 'i-lucide-octagon-alert' : 'i-lucide-triangle-alert'"
                   class="size-4 shrink-0"
                   :class="i.level === 'error' ? 'text-error' : 'text-warning'"
                 />
-                <span class="flex-1 text-sm">{{ i.title }}</span>
-                <span class="text-xs text-muted">{{ i.nodeName }}</span>
-                <UIcon name="i-lucide-chevron-right" class="size-4 text-dimmed" />
+                <span class="min-w-0 flex-1 truncate text-sm">
+                  {{ i.title }}
+                  <span class="text-muted"> on {{ i.nodeName }}</span>
+                </span>
+                <span class="flex shrink-0 items-center gap-1 text-xs text-muted transition-colors group-hover:text-default">
+                  {{ i.action }}
+                  <UIcon name="i-lucide-arrow-right" class="size-3.5 transition-transform group-hover:translate-x-0.5" />
+                </span>
               </NuxtLink>
             </li>
           </ul>

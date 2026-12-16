@@ -16,6 +16,8 @@ export interface Issue {
   nodeName: string
   title: string
   to: string
+  /** What following the link does, shown as the row's call to action. */
+  action: string
 }
 
 /** Exit code from a Docker status line like "Exited (137) 2 hours ago". */
@@ -53,24 +55,24 @@ export function useFleet() {
     for (const s of list.value) {
       const base = { node: s.node.id, nodeName: s.node.name }
       if (s.error && !s.loading) {
-        out.push({ ...base, level: 'error', title: `${s.node.name} is unreachable`, to: `/nodes/${s.node.id}` })
+        out.push({ ...base, level: 'error', title: 'Machine is unreachable', to: `/nodes/${s.node.id}`, action: 'Troubleshoot' })
         continue
       }
       const sys = s.system
       if (sys) {
         for (const d of sys.disks) {
           const pct = percentOf(d.total - d.available, d.total)
-          if (pct >= 90) out.push({ ...base, level: pct >= 95 ? 'error' : 'warning', title: `Disk ${d.mount} is ${pct.toFixed(0)}% full`, to: `/nodes/${s.node.id}` })
+          if (pct >= 90) out.push({ ...base, level: pct >= 95 ? 'error' : 'warning', title: `${diskName(d.mount)} is ${pct.toFixed(0)}% full`, to: `/nodes/${s.node.id}`, action: 'View storage' })
         }
         const mem = percentOf(sys.memory.used, sys.memory.total)
-        if (mem >= 90) out.push({ ...base, level: 'warning', title: `Memory at ${mem.toFixed(0)}%`, to: `/nodes/${s.node.id}` })
+        if (mem >= 90) out.push({ ...base, level: 'warning', title: `Memory at ${mem.toFixed(0)}%`, to: `/nodes/${s.node.id}`, action: 'View dashboard' })
         const hot = sys.temperatures.find((t) => t.celsius >= 80)
-        if (hot) out.push({ ...base, level: 'warning', title: `${hot.label} at ${hot.celsius.toFixed(0)}°C`, to: `/nodes/${s.node.id}` })
+        if (hot) out.push({ ...base, level: 'warning', title: `${hot.label} at ${hot.celsius.toFixed(0)}°C`, to: `/nodes/${s.node.id}`, action: 'View dashboard' })
       }
       for (const c of s.containers ?? []) {
         const h = containerHealth(c)
-        if (h === 'failed') out.push({ ...base, level: 'error', title: `${c.name} crashed (${c.status.split(' ').slice(0, 2).join(' ')})`, to: `/nodes/${s.node.id}/containers/${c.id}?tab=logs` })
-        if (h === 'unhealthy') out.push({ ...base, level: 'warning', title: `${c.name} is unhealthy`, to: `/nodes/${s.node.id}/containers/${c.id}` })
+        if (h === 'failed') out.push({ ...base, level: 'error', title: `${c.name} crashed (${exitCode(c) != null ? `exit code ${exitCode(c)}` : c.state})`, to: `/nodes/${s.node.id}/containers/${c.id}?tab=logs`, action: 'Read logs' })
+        if (h === 'unhealthy') out.push({ ...base, level: 'warning', title: `${c.name} is unhealthy`, to: `/nodes/${s.node.id}/containers/${c.id}`, action: 'Inspect' })
       }
     }
     return out.sort((a, b) => (a.level === b.level ? 0 : a.level === 'error' ? -1 : 1))

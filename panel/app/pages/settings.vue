@@ -12,7 +12,8 @@ const showForm = ref(false)
 watch(
   () => nodes.value.length,
   (n) => {
-    if (n <= 1) showForm.value = true
+    // 0 means the list has not loaded yet; 1 is the hub alone, so open the form to add the first machine.
+    if (n === 1) showForm.value = true
   },
   { immediate: true },
 )
@@ -51,6 +52,14 @@ async function remove(id: string) {
   }
 }
 const stateOf = (id: string) => list.value.find((s) => s.node.id === id)
+
+const installCmd = 'sudo ./scripts/install.sh agent'
+const copied = ref(false)
+async function copyCmd() {
+  await navigator.clipboard?.writeText(installCmd).catch(() => {})
+  copied.value = true
+  setTimeout(() => (copied.value = false), 1500)
+}
 </script>
 
 <template>
@@ -68,10 +77,14 @@ const stateOf = (id: string) => list.value.find((s) => s.node.id === id)
 
           <ul class="mt-5 divide-y divide-default rounded-xl border border-default">
             <li v-for="n in nodes" :key="n.id" class="flex items-center gap-3 px-4 py-3">
-              <StatusDot :status="stateOf(n.id)?.loading ? 'loading' : stateOf(n.id)?.error ? 'error' : 'ok'" />
+              <StatusDot
+                :status="stateOf(n.id)?.loading ? 'loading' : stateOf(n.id)?.error ? 'error' : 'ok'"
+                :label="stateOf(n.id)?.error ? 'Unreachable' : 'Online'"
+              />
               <div class="min-w-0 flex-1">
                 <p class="font-medium">{{ n.name }}</p>
-                <p class="truncate font-mono text-xs text-muted">{{ n.local ? 'This machine · serves the panel' : n.url }}</p>
+                <p v-if="n.local" class="truncate text-xs text-muted">This machine · serves the panel</p>
+                <p v-else class="truncate font-mono text-xs text-muted">{{ n.url }}</p>
               </div>
               <template v-if="!n.local">
                 <template v-if="removing === n.id">
@@ -91,14 +104,22 @@ const stateOf = (id: string) => list.value.find((s) => s.node.id === id)
         <section v-if="showForm" class="rounded-xl border border-default p-6">
           <h2 class="font-semibold">Add a machine</h2>
           <ol class="mt-2 list-inside list-decimal space-y-1 text-sm text-muted">
-            <li>On the Pi or NAS, run <code class="rounded bg-elevated px-1 font-mono text-xs">sudo ./scripts/install.sh agent</code></li>
+            <li>
+              On the Pi or NAS, run
+              <span class="inline-flex items-center gap-0.5 rounded bg-elevated pl-1.5 align-middle">
+                <code class="font-mono text-xs text-default">{{ installCmd }}</code>
+                <UTooltip :text="copied ? 'Copied' : 'Copy command'">
+                  <UButton size="xs" color="neutral" variant="link" :icon="copied ? 'i-lucide-check' : 'i-lucide-copy'" aria-label="Copy install command" @click="copyCmd" />
+                </UTooltip>
+              </span>
+            </li>
             <li>It prints an address and a token. Enter them here.</li>
           </ol>
           <form class="mt-5 space-y-4" @submit.prevent="add">
             <UFormField label="Name">
               <UInput v-model="form.name" placeholder="Raspberry Pi" class="w-full" autofocus />
             </UFormField>
-            <UFormField label="Address" hint="Port 8790 is added if you leave it out">
+            <UFormField label="Address" :hint="form.url.trim() ? `Connects to ${normalizedUrl()}` : 'Port 8790 is added if you leave it out'" :ui="{ hint: 'font-mono text-xs' }">
               <UInput v-model="form.url" placeholder="192.168.1.50" class="w-full font-mono" />
             </UFormField>
             <UFormField label="Token">
