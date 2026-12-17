@@ -1,0 +1,93 @@
+{
+  "setup": {
+    "check": {
+      "password": "Panel-Passwort festlegen",
+      "machines": "Pi, NAS oder andere Server verbinden",
+      "discoveryOff": "Netzwerkerkennung ist aus",
+      "scan": "Netzwerk scannen",
+      "security": "Prüfen, wie deine Einrichtung geschützt ist",
+      "title": "Nexus fertig einrichten",
+      "progress": "{done} von {total} erledigt",
+      "continue": "Einrichtung fortsetzen",
+      "hide": "Ausblenden"
+    },
+    "steps": {
+      "password": "Passwort",
+      "intro": "So funktioniert es",
+      "machines": "Geräte",
+      "network": "Netzwerk",
+      "security": "Sicherheit"
+    },
+    "pw": {
+      "tooShort": "Mindestens {min} Zeichen ({n} bisher)",
+      "differ": "Die beiden Passwörter sind unterschiedlich",
+      "welcome": "Willkommen bei Nexus",
+      "intro": "Wähle das Passwort für dieses Panel. Das kann nur, wer Zugriff auf diesen Server hat.",
+      "code": "Einrichtungscode",
+      "password": "Passwort",
+      "repeat": "Passwort wiederholen",
+      "submit": "Passwort setzen und weiter",
+      "codeHelp": "Wird am Ende der Installation angezeigt. Auf dem Server zeigst du ihn erneut mit {cat} oder {journal} an (Docker: {docker})."
+    },
+    "net": {
+      "scanFailed": "Scan konnte nicht gestartet werden",
+      "title": "Dein Netzwerk ansehen",
+      "text": "Nexus kann die Geräte in deinem LAN (Router, Switches, NAS, Fernseher, Drucker) finden und als Karte zeichnen. Es schaut nur: kein root, nichts wird auf ihnen installiert.",
+      "off": "Die Netzwerkerkennung ist auf diesem Hub aus",
+      "takes": "Dauert bis zu einer Minute. Du kannst weitermachen, es läuft im Hintergrund weiter.",
+      "openMap": "Karte öffnen",
+      "again": "Erneut scannen",
+      "none": "Noch kein Scan",
+      "interval": "Danach scannt Nexus alle 15 Minuten erneut. Das änderst du unter [discovery] in nexus.toml.",
+      "now": "Jetzt scannen",
+      "offHow": "Schalte sie mit {setting} in nexus.toml ein und starte Nexus neu.",
+      "scanning": "Scanne {what}…",
+      "yourNetwork": "dein Netzwerk",
+      "found": "{n} Gerät gefunden | {n} Geräte gefunden",
+      "nexusFound": "{n} davon laufen schon mit Nexus: {list}. Du kannst sie über die Karte verbinden."
+    },
+    "sec": {
+      "pwTitle": "Das Panel hat ein Passwort",
+      "pwConfig": "In nexus.toml gesetzt. Falsche Versuche werden ausgebremst.",
+      "pwHash": "Als Argon2-Hash auf dem Hub gespeichert. Falsche Versuche werden ausgebremst.",
+      "lanTitle": "Nexus im eigenen Netzwerk halten",
+      "lanText": "Leite Port 8790 nicht im Router weiter. Für den Zugriff von außen nutze ein VPN wie WireGuard oder Tailscale.",
+      "httpsTitle": "Cookies nur über HTTPS",
+      "httpTitle": "Einfaches HTTP im LAN",
+      "httpsText": "panel.secure_cookies ist an.",
+      "httpText": "Zu Hause in Ordnung. Wenn Nexus hinter einem HTTPS-Reverse-Proxy (Caddy, Traefik) läuft, setze panel.secure_cookies = true in nexus.toml.",
+      "powerOnTitle": "Mächtige Funktionen sind an",
+      "powerOffTitle": "Host-Shell und Energie sind aus",
+      "powerOnText": "Host-Shell oder Neustart ist auf diesem Hub aktiv. Schalte sie nur dort ein, wo du sie brauchst, unter [features] in nexus.toml.",
+      "powerOffText": "Shell öffnen oder Neustart bleiben aus, bis du sie pro Gerät in nexus.toml einschaltest.",
+      "tokenTitle": "Jedes Gerät hat ein eigenes Token",
+      "tokenText": "Der Hub speichert sie in /var/lib/nexus/nodes.json, nur für root lesbar. Trennst du ein Gerät im Panel, wird sein Token dort entfernt.",
+      "title": "So ist deine Einrichtung geschützt",
+      "text": "Nexus kann deine Geräte steuern, deshalb ist es standardmäßig abgesichert. Hier siehst du, wo du stehst."
+    },
+    "saveFailed": "Speichern fehlgeschlagen",
+    "title": "Nexus-Einrichtung",
+    "skip": "Vorerst überspringen",
+    "stepsAria": "Einrichtungsschritte",
+    "intro": {
+      "title": "Wo Nexus läuft",
+      "text": "Ein Nexus-Programm, installiert auf jedem Gerät, das du sehen willst. Eines davon zeigt auch dieses Panel.",
+      "hubTitle": "Der Hub: dieses Gerät",
+      "hubText": "Stellt das Panel bereit und spricht mit den anderen Geräten. Installiere ihn auf etwas, das immer läuft, etwa einem Heimserver, deinem NAS oder einem Pi.",
+      "agentTitle": "Agents: alle anderen Geräte",
+      "agentText": "Raspberry Pi, NAS, Medienserver. Jedes führt Nexus ohne Panel aus und antwortet nur dem Hub, mit eigenem geheimem Token.",
+      "pc": "Dein Windows-PC braucht kein Nexus: Du öffnest dieses Panel einfach im Browser. Im nächsten Schritt bekommst du die Befehle für jedes Gerät.",
+      "next": "Geräte hinzufügen"
+    },
+    "machines": {
+      "title": "Deine Geräte hinzufügen",
+      "text": "Verbinde jeden Pi, jedes NAS oder jeden Server. Weitere kannst du später unter Geräte verwalten hinzufügen.",
+      "thisHub": "dieser Hub",
+      "another": "Weiteres Gerät hinzufügen",
+      "first": "Dein erstes Gerät hinzufügen"
+    },
+    "continue": "Weiter",
+    "later": "Später erledigen",
+    "finish": "Einrichtung abschließen"
+  }
+}

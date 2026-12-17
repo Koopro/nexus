@@ -104,7 +104,7 @@ defineExpose({ connect, disconnect, clear: () => term?.clear() })
           'bg-red-500': status === 'error',
         }"
       />
-      <span>{{ { open: interactive ? 'Connected' : 'Live', connecting: 'Connecting…', closed: interactive ? 'Disconnected' : 'Stream ended', error: 'Connection failed', idle: 'Not connected' }[status] }}</span>
+      <span>{{ $t(`node.term.${status === 'open' ? (interactive ? 'connected' : 'live') : status === 'closed' ? (interactive ? 'disconnected' : 'ended') : status}`) }}</span>
       <slot name="toolbar" />
       <UButton
         v-if="status !== 'open' && status !== 'connecting'"
@@ -112,11 +112,11 @@ defineExpose({ connect, disconnect, clear: () => term?.clear() })
         color="neutral"
         variant="ghost"
         icon="i-lucide-refresh-cw"
-        :label="status === 'idle' ? 'Connect' : 'Reconnect'"
+        :label="status === 'idle' ? $t('node.term.connect') : $t('node.term.reconnect')"
         class="ml-auto"
         @click="connect"
       />
-      <UButton v-else size="xs" color="neutral" variant="ghost" icon="i-lucide-unplug" label="Disconnect" class="ml-auto" @click="disconnect(); status = 'closed'" />
+      <UButton v-else size="xs" color="neutral" variant="ghost" icon="i-lucide-unplug" :label="$t('node.term.disconnect')" class="ml-auto" @click="disconnect(); status = 'closed'" />
     </div>
     <div ref="host" class="min-h-0 flex-1 p-2" />
   </div>

@@ -1,0 +1,93 @@
+{
+  "setup": {
+    "check": {
+      "password": "Choose a panel password",
+      "machines": "Connect your Pi, NAS or other servers",
+      "discoveryOff": "Network discovery is off",
+      "scan": "Scan your network",
+      "security": "Check how your setup is protected",
+      "title": "Finish setting up Nexus",
+      "progress": "{done} of {total} done",
+      "continue": "Continue setup",
+      "hide": "Hide"
+    },
+    "steps": {
+      "password": "Password",
+      "intro": "How it works",
+      "machines": "Machines",
+      "network": "Network",
+      "security": "Security"
+    },
+    "pw": {
+      "tooShort": "At least {min} characters ({n} so far)",
+      "differ": "The two passwords differ",
+      "welcome": "Welcome to Nexus",
+      "intro": "Choose the password for this panel. Only someone with access to this server can do this.",
+      "code": "Setup code",
+      "password": "Password",
+      "repeat": "Repeat password",
+      "submit": "Set password and continue",
+      "codeHelp": "Printed at the end of the install. On the server, show it again with {cat} or {journal} (Docker: {docker})."
+    },
+    "net": {
+      "scanFailed": "Could not start a scan",
+      "title": "See your network",
+      "text": "Nexus can find the devices on your LAN (router, switches, NAS, TVs, printers) and draw them as a map. It only looks: no root, nothing installed on them.",
+      "off": "Network discovery is off on this hub",
+      "takes": "Takes up to a minute. You can go on, it continues in the background.",
+      "openMap": "Open the map",
+      "again": "Scan again",
+      "none": "No scan yet",
+      "interval": "After this, Nexus rescans every 15 minutes. Change that in [discovery] of nexus.toml.",
+      "now": "Scan now",
+      "offHow": "Turn it on with {setting} in nexus.toml and restart Nexus.",
+      "scanning": "Scanning {what}…",
+      "yourNetwork": "your network",
+      "found": "{n} device found | {n} devices found",
+      "nexusFound": "{n} of them already run Nexus: {list}. You can connect them from the map."
+    },
+    "sec": {
+      "pwTitle": "The panel has a password",
+      "pwConfig": "Set in nexus.toml. Wrong guesses are slowed down.",
+      "pwHash": "Stored as an Argon2 hash on the hub. Wrong guesses are slowed down.",
+      "lanTitle": "Keep Nexus inside your network",
+      "lanText": "Don't forward port 8790 on your router. To reach Nexus from outside, use a VPN such as WireGuard or Tailscale.",
+      "httpsTitle": "Cookies are HTTPS-only",
+      "httpTitle": "Plain HTTP on your LAN",
+      "httpsText": "panel.secure_cookies is on.",
+      "httpText": "Fine at home. If you put Nexus behind an HTTPS reverse proxy (Caddy, Traefik), set panel.secure_cookies = true in nexus.toml.",
+      "powerOnTitle": "Powerful features are on",
+      "powerOffTitle": "Host shell and power are off",
+      "powerOnText": "Host shell or reboot is enabled on this hub. Turn them on only where you need them, in [features] of nexus.toml.",
+      "powerOffText": "Opening a shell on a machine or rebooting it stays off until you turn it on in nexus.toml, per machine.",
+      "tokenTitle": "Each machine has its own token",
+      "tokenText": "The hub keeps them in /var/lib/nexus/nodes.json, readable by root only. Disconnecting a machine in the panel removes its token there.",
+      "title": "How your setup is protected",
+      "text": "Nexus can control your machines, so it is locked down by default. Here is where you stand."
+    },
+    "saveFailed": "Could not save",
+    "title": "Nexus setup",
+    "skip": "Skip for now",
+    "stepsAria": "Setup steps",
+    "intro": {
+      "title": "Where Nexus runs",
+      "text": "One Nexus program, installed on every machine you want to see. One of them also shows this panel.",
+      "hubTitle": "The hub: this machine",
+      "hubText": "Serves the panel and talks to the other machines. Put it on something that is always on, like a home server, your NAS or a Pi.",
+      "agentTitle": "Agents: every other machine",
+      "agentText": "Raspberry Pi, NAS, media server. Each runs Nexus without the panel and only answers the hub, with its own secret token.",
+      "pc": "Your Windows PC doesn't need Nexus: you just open this panel in the browser. The next step gives you the commands for each machine.",
+      "next": "Add machines"
+    },
+    "machines": {
+      "title": "Add your machines",
+      "text": "Connect each Pi, NAS or server. You can add more later under Manage machines.",
+      "thisHub": "this hub",
+      "another": "Add another machine",
+      "first": "Add your first machine"
+    },
+    "continue": "Continue",
+    "later": "Do this later",
+    "finish": "Finish setup"
+  }
+}

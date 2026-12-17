@@ -1,15 +1,16 @@
 <script setup lang="ts">
 const { list, issues } = useFleet()
 const { nodes } = useNodes()
+const { t } = useI18n()
 
 const online = computed(() => list.value.filter((s) => s.system && !s.error).length)
 const loading = computed(() => list.value.some((s) => s.loading))
 const headline = computed(() => {
-  if (!nodes.value.length || loading.value) return 'Checking your machines…'
+  if (!nodes.value.length || loading.value) return t('overview.checking')
   const errs = issues.value.filter((i) => i.level === 'error').length
-  if (errs) return `${errs} ${errs === 1 ? 'problem needs' : 'problems need'} your attention`
-  if (issues.value.length) return `${issues.value.length} ${issues.value.length === 1 ? 'thing' : 'things'} to keep an eye on`
-  return 'Everything is running normally'
+  if (errs) return t('overview.problems', errs)
+  if (issues.value.length) return t('overview.watch', issues.value.length)
+  return t('overview.allGood')
 })
 // The headline counts only problems; say so when warnings sit below it too, so the list never surprises.
 const warnings = computed(() => issues.value.filter((i) => i.level === 'warning').length)
@@ -23,7 +24,7 @@ const issueCount = (id: string) => issues.value.filter((i) => i.node === id).len
 <template>
   <UDashboardPanel id="overview">
     <template #header>
-      <UDashboardNavbar title="Overview">
+      <UDashboardNavbar :title="t('nav.overview')">
         <template #leading><UDashboardSidebarCollapse /></template>
       </UDashboardNavbar>
     </template>
@@ -37,9 +38,9 @@ const issueCount = (id: string) => issues.value.filter((i) => i.node === id).len
             <h1 class="text-2xl font-semibold tracking-tight text-balance">{{ headline }}</h1>
           </div>
           <p class="mt-1 text-muted">
-            <span class="num">{{ online }}</span> of {{ nodes.length }} machines online ·
-            <span class="num">{{ runningTotal }}</span> containers running
-            <template v-if="tone === 'error' && warnings"> · <span class="num">{{ warnings }}</span> {{ warnings === 1 ? 'warning' : 'warnings' }}</template>
+            {{ t('overview.online', { online, total: nodes.length }) }} ·
+            {{ t('overview.running', { n: runningTotal }, runningTotal) }}
+            <template v-if="tone === 'error' && warnings"> · {{ t('overview.warnings', warnings) }}</template>
           </p>
 
           <ul v-if="issues.length" class="mt-5 divide-y divide-default overflow-hidden rounded-xl border border-default">
@@ -55,7 +56,7 @@ const issueCount = (id: string) => issues.value.filter((i) => i.node === id).len
                 />
                 <span class="min-w-0 flex-1 truncate text-sm">
                   {{ i.title }}
-                  <span class="text-muted"> on {{ i.nodeName }}</span>
+                  <span class="text-muted"> {{ t('overview.on', { name: i.nodeName }) }}</span>
                 </span>
                 <span class="flex shrink-0 items-center gap-1 text-xs text-muted transition-colors group-hover:text-default">
                   {{ i.action }}
@@ -68,8 +69,8 @@ const issueCount = (id: string) => issues.value.filter((i) => i.node === id).len
 
         <section>
           <div class="mb-3 flex items-center justify-between">
-            <h2 class="text-sm font-medium text-muted">Machines</h2>
-            <UButton to="/settings" icon="i-lucide-plus" label="Add machine" color="neutral" variant="ghost" size="sm" />
+            <h2 class="text-sm font-medium text-muted">{{ t('nav.machines') }}</h2>
+            <UButton to="/settings" icon="i-lucide-plus" :label="t('overview.addMachine')" color="neutral" variant="ghost" size="sm" />
           </div>
           <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             <MachineCard v-for="s in list" :key="s.node.id" :state="s" :issue-count="issueCount(s.node.id)" />
@@ -79,8 +80,8 @@ const issueCount = (id: string) => issues.value.filter((i) => i.node === id).len
               class="flex min-h-40 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-default p-5 text-center text-sm text-muted transition hover:border-accented hover:text-default"
             >
               <UIcon name="i-lucide-plus" class="size-5" />
-              <span class="font-medium">Add your Raspberry Pi or NAS</span>
-              <span class="max-w-60 text-xs text-dimmed">Install Nexus there, then connect it with its address and token.</span>
+              <span class="font-medium">{{ t('overview.addPi') }}</span>
+              <span class="max-w-60 text-xs text-dimmed">{{ t('overview.addPiHint') }}</span>
             </NuxtLink>
           </div>
         </section>

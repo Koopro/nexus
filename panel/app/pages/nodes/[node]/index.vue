@@ -7,6 +7,7 @@ const { nodes } = useNodes()
 const entry = computed(() => nodes.value.find((n) => n.id === node.value))
 const { info } = useNodeInfo(node)
 const toast = useToast()
+const { t } = useI18n()
 
 const sys = usePolling(async () => {
   const snap = await api<Snapshot>(nodePath(node.value, 'system'))
@@ -51,13 +52,13 @@ async function runPower() {
   try {
     await api(nodePath(node.value, `power/${powerAction.value}`), { method: 'POST' })
     toast.add({
-      title: `${powerAction.value === 'reboot' ? 'Rebooting' : 'Shutting down'} ${entry.value?.name ?? node.value}`,
-      description: powerAction.value === 'reboot' ? 'It should be back in a minute or two.' : undefined,
+      title: t(powerAction.value === 'reboot' ? 'node.power.rebooting' : 'node.power.shuttingDown', { name: entry.value?.name ?? node.value }),
+      description: powerAction.value === 'reboot' ? t('node.power.backSoon') : undefined,
       color: 'warning',
       icon: 'i-lucide-power',
     })
   } catch (e) {
-    toast.add({ title: 'Power action failed', description: apiError(e), color: 'error' })
+    toast.add({ title: t('node.power.failed'), description: apiError(e), color: 'error' })
   } finally {
     powerBusy.value = false
     powerAction.value = null
@@ -65,8 +66,8 @@ async function runPower() {
 }
 const powerItems = computed(() => [
   [
-    { label: 'Reboot…', icon: 'i-lucide-rotate-ccw', onSelect: (): void => { powerAction.value = 'reboot' } },
-    { label: 'Shut down…', icon: 'i-lucide-power', color: 'error' as const, onSelect: (): void => { powerAction.value = 'shutdown' } },
+    { label: t('node.power.rebootMenu'), icon: 'i-lucide-rotate-ccw', onSelect: (): void => { powerAction.value = 'reboot' } },
+    { label: t('node.power.shutdownMenu'), icon: 'i-lucide-power', color: 'error' as const, onSelect: (): void => { powerAction.value = 'shutdown' } },
   ],
 ])
 </script>
@@ -77,7 +78,7 @@ const powerItems = computed(() => [
       <NodeShell :node="node">
         <template #right>
           <UDropdownMenu v-if="info?.features.power" :items="powerItems" :content="{ align: 'end' }">
-            <UButton icon="i-lucide-power" label="Power" color="neutral" variant="ghost" />
+            <UButton icon="i-lucide-power" :label="t('node.power.label')" color="neutral" variant="ghost" />
           </UDropdownMenu>
         </template>
       </NodeShell>
@@ -90,37 +91,37 @@ const powerItems = computed(() => [
           color="warning"
           variant="subtle"
           icon="i-lucide-wifi-off"
-          title="Lost contact. Showing the last values received."
+          :title="t('node.lostContact')"
           :description="sys.error.value"
         />
         <div v-else-if="sys.error.value" class="mx-auto max-w-md py-16 text-center">
           <div class="mx-auto flex size-12 items-center justify-center rounded-full bg-error/10">
             <UIcon name="i-lucide-wifi-off" class="size-6 text-error" />
           </div>
-          <h2 class="mt-4 text-lg font-semibold">Can't reach {{ entry?.name ?? 'this machine' }}</h2>
-          <p class="mt-1 text-sm text-muted">The hub asked{{ entry?.url ? ` ${entry.url}` : '' }} and got no answer. Check that the machine is on and that Nexus runs there.</p>
+          <h2 class="mt-4 text-lg font-semibold">{{ t('node.cantReach', { name: entry?.name ?? t('node.thisMachine') }) }}</h2>
+          <p class="mt-1 text-sm text-muted">{{ t('node.noAnswer', { url: entry?.url ?? '' }) }}</p>
           <p class="mt-3 font-mono text-xs text-dimmed">{{ sys.error.value }}</p>
           <div class="mt-6 flex justify-center gap-2">
-            <UButton icon="i-lucide-refresh-cw" label="Try again" :loading="retrying" @click="retry" />
-            <UButton to="/settings" color="neutral" variant="ghost" label="Check address and token" />
+            <UButton icon="i-lucide-refresh-cw"   :label="t('common.retry')" :loading="retrying" @click="retry" />
+            <UButton to="/settings" color="neutral" variant="ghost" :label="t('node.checkAddress')" />
           </div>
-          <p class="mt-4 text-xs text-dimmed">Nexus keeps trying every few seconds on its own.</p>
+          <p class="mt-4 text-xs text-dimmed">{{ t('node.keepsTrying') }}</p>
         </div>
 
         <template v-if="s">
           <div class="grid gap-4 lg:grid-cols-3">
-            <MetricTile label="CPU" :value="formatPercent(s.cpu.usage)" :sub="`${s.cpu.cores} cores · load ${s.load[0].toFixed(2)}`" :tone="usageColor(s.cpu.usage)">
+            <MetricTile label="CPU" :value="formatPercent(s.cpu.usage)" :sub="t('node.coresLoad', { n: s.cpu.cores, load: formatNumber(s.load[0], 2) })" :tone="usageColor(s.cpu.usage)">
               <TimeChart :times="times" :series="[{ label: 'CPU', values: h.map((p) => p.cpu), color: 'var(--ui-primary)' }]" :max="100" :height="72" :format="(v) => formatPercent(v)" />
             </MetricTile>
-            <MetricTile label="Memory" :value="formatPercent(memPct)" :sub="`${formatBytes(s.memory.used)} of ${formatBytes(s.memory.total)}`" :tone="usageColor(memPct)">
-              <TimeChart :times="times" :series="[{ label: 'Memory', values: h.map((p) => p.mem), color: 'var(--ui-primary)' }]" :max="100" :height="72" :format="(v) => formatPercent(v)" />
+            <MetricTile :label="t('node.memory')" :value="formatPercent(memPct)" :sub="t('node.usedOf', { used: formatBytes(s.memory.used), total: formatBytes(s.memory.total) })" :tone="usageColor(memPct)">
+              <TimeChart :times="times" :series="[{ label: t('node.memory'), values: h.map((p) => p.mem), color: 'var(--ui-primary)' }]" :max="100" :height="72" :format="(v) => formatPercent(v)" />
             </MetricTile>
-            <MetricTile label="Network" :value="formatRate(rx + tx)" :sub="`↓ ${formatRate(rx)}   ↑ ${formatRate(tx)}`">
+            <MetricTile :label="t('node.network')" :value="formatRate(rx + tx)" :sub="`↓ ${formatRate(rx)}   ↑ ${formatRate(tx)}`">
               <TimeChart
                 :times="times"
                 :series="[
-                  { label: 'Download', values: h.map((p) => p.rx), color: 'var(--ui-primary)' },
-                  { label: 'Upload', values: h.map((p) => p.tx), color: 'var(--ui-info)' },
+                  { label: t('node.download'), values: h.map((p) => p.rx), color: 'var(--ui-primary)' },
+                  { label: t('node.upload'), values: h.map((p) => p.tx), color: 'var(--ui-info)' },
                 ]"
                 :height="72"
                 :format="formatRate"
@@ -130,46 +131,46 @@ const powerItems = computed(() => [
 
           <div class="grid gap-4 lg:grid-cols-5">
             <section class="rounded-xl border border-default bg-default p-5 lg:col-span-3">
-              <h2 class="text-xs font-medium tracking-wide text-muted uppercase">Storage</h2>
+              <h2 class="text-xs font-medium tracking-wide text-muted uppercase">{{ t('node.storage') }}</h2>
               <div class="mt-4 space-y-4">
                 <Meter
                   v-for="d in disks"
                   :key="d.name + d.mount"
                   size="lg"
-                  :label="d.mount === '/' || d.mount === '/host' ? '/ (root)' : d.mount"
+                  :label="d.mount === '/' || d.mount === '/host' ? t('node.rootMount') : d.mount"
                   :value="percentOf(d.total - d.available, d.total)"
-                  :detail="`${formatBytes(d.available)} free of ${formatBytes(d.total)} · ${d.fs}`"
+                  :detail="t('node.freeOf', { free: formatBytes(d.available), total: formatBytes(d.total), fs: d.fs })"
                 />
-                <p v-if="!disks.length" class="text-sm text-muted">No disks reported.</p>
+                <p v-if="!disks.length" class="text-sm text-muted">{{ t('node.noDisks') }}</p>
               </div>
 
-              <h2 class="mt-8 text-xs font-medium tracking-wide text-muted uppercase">Network interfaces</h2>
+              <h2 class="mt-8 text-xs font-medium tracking-wide text-muted uppercase">{{ t('node.interfaces') }}</h2>
               <table class="mt-2 w-full text-sm">
                 <tbody class="num">
                   <tr v-for="n in nets" :key="n.interface" class="border-t border-default first:border-0">
                     <td class="py-2 font-mono text-[13px]">{{ n.interface }}</td>
                     <td class="py-2 text-right">↓ {{ formatRate(n.rx_rate) }}</td>
                     <td class="py-2 text-right">↑ {{ formatRate(n.tx_rate) }}</td>
-                    <td class="hidden py-2 text-right text-dimmed sm:table-cell">{{ formatBytes(n.rx_total) }} / {{ formatBytes(n.tx_total) }} total</td>
+                    <td class="hidden py-2 text-right text-dimmed sm:table-cell">{{ t('node.totals', { rx: formatBytes(n.rx_total), tx: formatBytes(n.tx_total) }) }}</td>
                   </tr>
                 </tbody>
               </table>
             </section>
 
             <section class="rounded-xl border border-default bg-default p-5 lg:col-span-2">
-              <h2 class="text-xs font-medium tracking-wide text-muted uppercase">System</h2>
+              <h2 class="text-xs font-medium tracking-wide text-muted uppercase">{{ t('node.system') }}</h2>
               <dl class="mt-4 grid grid-cols-[7rem_1fr] gap-x-4 gap-y-2.5 text-sm">
-                <dt class="text-muted">Host</dt><dd class="truncate font-mono text-[13px]">{{ s.hostname }}</dd>
-                <dt class="text-muted">Uptime</dt><dd class="num">{{ formatUptime(s.uptime_secs) }}</dd>
-                <dt class="text-muted">Load</dt><dd class="num">{{ s.load.map((l) => l.toFixed(2)).join('  ') }}</dd>
-                <dt class="text-muted">Processor</dt><dd class="truncate" :title="s.cpu.brand">{{ s.cpu.brand }}</dd>
+                <dt class="text-muted">{{ t('node.host') }}</dt><dd class="truncate font-mono text-[13px]">{{ s.hostname }}</dd>
+                <dt class="text-muted">{{ t('node.uptime') }}</dt><dd class="num">{{ formatUptime(s.uptime_secs) }}</dd>
+                <dt class="text-muted">{{ t('node.load') }}</dt><dd class="num">{{ s.load.map((l) => formatNumber(l, 2)).join('  ') }}</dd>
+                <dt class="text-muted">{{ t('node.processor') }}</dt><dd class="truncate" :title="s.cpu.brand">{{ s.cpu.brand }}</dd>
                 <dt class="text-muted">Kernel</dt><dd class="truncate font-mono text-[13px]">{{ s.kernel }}</dd>
                 <template v-if="info?.docker"><dt class="text-muted">Docker</dt><dd class="num">{{ info.docker.version }}</dd></template>
               </dl>
 
-              <h2 class="mt-8 text-xs font-medium tracking-wide text-muted uppercase">Cores <span class="num normal-case tracking-normal text-dimmed">· {{ s.cpu.per_core.length }}</span></h2>
-              <div class="mt-3 flex h-10 items-end gap-1" role="img" :aria-label="`Per-core load: ${s.cpu.per_core.map((c) => c.toFixed(0) + '%').join(', ')}`">
-                <UTooltip v-for="(c, i) in s.cpu.per_core" :key="i" :text="`Core ${i}: ${c.toFixed(0)}%`">
+              <h2 class="mt-8 text-xs font-medium tracking-wide text-muted uppercase">{{ t('node.cores') }} <span class="num normal-case tracking-normal text-dimmed">· {{ s.cpu.per_core.length }}</span></h2>
+              <div class="mt-3 flex h-10 items-end gap-1" role="img" :aria-label="t('node.perCoreAria', { list: s.cpu.per_core.map((c) => formatPercent(c)).join(', ') })">
+                <UTooltip v-for="(c, i) in s.cpu.per_core" :key="i" :text="t('node.coreTip', { i, pct: formatPercent(c) })">
                   <div class="flex h-full flex-1 items-end rounded-sm bg-accented/40">
                     <div class="w-full rounded-sm bg-primary transition-[height] duration-700" :style="{ height: `${Math.max(4, c)}%` }" />
                   </div>
@@ -177,11 +178,11 @@ const powerItems = computed(() => [
               </div>
 
               <template v-if="temps.length">
-                <h2 class="mt-8 text-xs font-medium tracking-wide text-muted uppercase">Temperatures</h2>
+                <h2 class="mt-8 text-xs font-medium tracking-wide text-muted uppercase">{{ t('node.temperatures') }}</h2>
                 <ul class="mt-3 space-y-1.5 text-sm">
                   <li v-for="t in temps" :key="t.label" class="flex justify-between gap-2">
                     <span class="truncate text-muted">{{ t.label }}</span>
-                    <span class="num" :class="t.celsius >= 80 ? 'text-error' : t.celsius >= 65 ? 'text-warning' : ''">{{ t.celsius.toFixed(0) }} °C</span>
+                    <span class="num" :class="t.celsius >= 80 ? 'text-error' : t.celsius >= 65 ? 'text-warning' : ''">{{ formatNumber(t.celsius) }} °C</span>
                   </li>
                 </ul>
               </template>
@@ -193,18 +194,18 @@ const powerItems = computed(() => [
         </div>
       </div>
 
-      <UModal :open="!!powerAction" :title="powerAction === 'reboot' ? `Reboot ${entry?.name ?? 'this machine'}?` : `Shut down ${entry?.name ?? 'this machine'}?`" @update:open="(o) => { if (!o) powerAction = null }">
+      <UModal :open="!!powerAction" :title="t(powerAction === 'reboot' ? 'node.power.confirmReboot' : 'node.power.confirmShutdown', { name: entry?.name ?? t('node.thisMachine') })" @update:open="(o) => { if (!o) powerAction = null }">
         <template #body>
           <p class="text-sm text-muted">
-            Running containers stop{{ powerAction === 'reboot' ? ' and start again with their restart policy' : '' }}.
-            <template v-if="powerAction === 'shutdown'"> You'll need physical access to turn it back on.</template>
-            <template v-if="entry?.local"> This machine is the hub, so this panel goes offline too.</template>
+            {{ powerAction === 'reboot' ? t('node.power.rebootNote') : t('node.power.shutdownNote') }}
+            <template v-if="powerAction === 'shutdown'"> {{ t('node.power.physicalAccess') }}</template>
+            <template v-if="entry?.local"> {{ t('node.power.hubNote') }}</template>
           </p>
         </template>
         <template #footer>
           <div class="flex w-full justify-end gap-2">
-            <UButton color="neutral" variant="ghost" label="Cancel" @click="powerAction = null" />
-            <UButton color="error" :loading="powerBusy" :label="powerAction === 'reboot' ? 'Reboot now' : 'Shut down now'" @click="runPower" />
+            <UButton color="neutral" variant="ghost" :label="t('common.cancel')" @click="powerAction = null" />
+            <UButton color="error" :loading="powerBusy" :label="powerAction === 'reboot' ? t('node.power.rebootNow') : t('node.power.shutdownNow')" @click="runPower" />
           </div>
         </template>
       </UModal>

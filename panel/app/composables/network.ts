@@ -57,20 +57,9 @@ export interface NetworkMap {
   links: NetLink[]
 }
 
-export const KIND_LABELS: Record<DeviceKind, string> = {
-  router: 'Router',
-  switch: 'Switch',
-  access_point: 'Access point',
-  nas: 'NAS',
-  server: 'Server',
-  computer: 'Computer',
-  phone: 'Phone or tablet',
-  printer: 'Printer',
-  media: 'TV and media',
-  iot: 'Smart home',
-  camera: 'Camera',
-  virtual: 'Virtual machine',
-  unknown: 'Unknown device',
+/** Readable name of a device kind, in the panel language. */
+export function kindLabel(kind: DeviceKind): string {
+  return tr(`network.kind.${kind}`)
 }
 
 /** Infrastructure is drawn larger and listed first. */
@@ -88,7 +77,7 @@ export const PORT_NAMES: Record<number, string> = {
   631: 'IPP',
   1400: 'Sonos',
   1883: 'MQTT',
-  3389: 'Remote Desktop',
+  3389: 'RDP',
   5000: 'DSM',
   5001: 'DSM (HTTPS)',
   5900: 'VNC',
@@ -100,9 +89,9 @@ export const PORT_NAMES: Record<number, string> = {
   8123: 'Home Assistant',
   8443: 'HTTPS',
   8790: 'Nexus',
-  9100: 'Printing',
+  9100: 'JetDirect',
   32400: 'Plex',
-  62078: 'Apple device',
+  62078: 'Apple',
 }
 
 /** Ports that serve a web UI worth linking to, best first. */
@@ -129,8 +118,8 @@ export function webUrl(d: NetDevice): string | null {
 export function deviceName(d: NetDevice): string {
   if (d.name) return d.name
   if (d.hostname) return d.hostname.replace(/\.(local|lan|fritz\.box|home)$/, '')
-  if (d.is_gateway) return d.vendor ? `${d.vendor} router` : 'Router'
-  if (d.vendor && !d.randomized_mac) return `${d.vendor} device`
+  if (d.is_gateway) return d.vendor ? tr('network.vendorRouter', { vendor: d.vendor }) : tr('network.kind.router')
+  if (d.vendor && !d.randomized_mac) return tr('network.vendorDevice', { vendor: d.vendor })
   return d.ip
 }
 

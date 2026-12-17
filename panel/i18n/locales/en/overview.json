@@ -1,0 +1,15 @@
+{
+  "overview": {
+    "checking": "Checking your machines…",
+    "problems": "{n} problem needs your attention | {n} problems need your attention",
+    "watch": "{n} thing to keep an eye on | {n} things to keep an eye on",
+    "allGood": "Everything is running normally",
+    "online": "{online} of {total} machines online",
+    "running": "{n} container running | {n} containers running",
+    "warnings": "{n} warning | {n} warnings",
+    "on": "on {name}",
+    "addMachine": "Add machine",
+    "addPi": "Add your Raspberry Pi or NAS",
+    "addPiHint": "Install Nexus there, then connect it with its address and token."
+  }
+}

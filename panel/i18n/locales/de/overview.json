@@ -1,0 +1,15 @@
+{
+  "overview": {
+    "checking": "Deine Geräte werden geprüft…",
+    "problems": "{n} Problem braucht deine Aufmerksamkeit | {n} Probleme brauchen deine Aufmerksamkeit",
+    "watch": "{n} Sache im Auge behalten | {n} Dinge im Auge behalten",
+    "allGood": "Alles läuft normal",
+    "online": "{online} von {total} Geräten online",
+    "running": "{n} Container läuft | {n} Container laufen",
+    "warnings": "{n} Warnung | {n} Warnungen",
+    "on": "auf {name}",
+    "addMachine": "Gerät hinzufügen",
+    "addPi": "Raspberry Pi oder NAS hinzufügen",
+    "addPiHint": "Installiere Nexus dort und verbinde es dann mit Adresse und Token."
+  }
+}

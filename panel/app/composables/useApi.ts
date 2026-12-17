@@ -2,7 +2,7 @@
 /** Error text from a failed API call, as the hub or node phrased it. */
 export function apiError(e: unknown): string {
   const err = e as { data?: { error?: string }; message?: string }
-  return err?.data?.error ?? err?.message ?? 'Request failed'
+  return err?.data?.error ?? err?.message ?? tr('common.requestFailed')
 }
 
 /** Calls the hub API. A 401 sends the user to the login page. */

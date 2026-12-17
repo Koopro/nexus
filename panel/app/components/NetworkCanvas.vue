@@ -115,10 +115,10 @@ function build() {
   }
   let root: MapNode
   if (props.gateway && byId.has(props.gateway)) {
-    root = mk(INTERNET, 'internet', 'Internet', '', { virtual: true })
+    root = mk(INTERNET, 'internet', tr('network.internet'), '', { virtual: true })
     parentId.set(props.gateway, INTERNET)
   } else {
-    root = mk(LAN, 'switch', 'Local network', '', { virtual: true })
+    root = mk(LAN, 'switch', tr('network.localNetwork'), '', { virtual: true })
   }
   byId.set(root.id, root)
   for (const n of byId.values()) {
@@ -565,7 +565,7 @@ defineExpose({ fit, focus, resetLayout })
       class="block"
       :class="grabbing ? 'cursor-grabbing' : pointing ? 'cursor-pointer' : 'cursor-grab'"
       role="img"
-      aria-label="Map of the devices on this network. The list below has the same information."
+      :aria-label="$t('network.canvasAria')"
       @pointerdown="onDown"
       @pointermove="onMove"
       @pointerup="onUp"

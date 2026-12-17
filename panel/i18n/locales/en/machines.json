@@ -1,0 +1,24 @@
+{
+  "machine": {
+    "hub": "Hub",
+    "osUp": "{os} · up {up}",
+    "connecting": "Connecting…",
+    "disk": "Disk",
+    "noAnswer": "No answer from this machine",
+    "lastSeen": "Last seen {when}.",
+    "notReached": "Not reached since the panel opened.",
+    "checkOn": "Check that it is on and Nexus is running.",
+    "containersRunning": "{running} of {total} containers running",
+    "crashed": "{n} crashed"
+  },
+  "machines": {
+    "removeFailed": "Could not remove machine",
+    "intro": "Everything this hub controls. Each machine runs its own copy of Nexus.",
+    "thisMachine": "This machine · serves the panel",
+    "disconnectQ": "Disconnect?",
+    "disconnect": "Disconnect",
+    "disconnectTip": "Disconnect from this hub",
+    "disconnectAria": "Disconnect {name}",
+    "addIntro": "Every Pi, NAS or server you want to see here runs its own copy of Nexus, without the panel."
+  }
+}

@@ -4,6 +4,7 @@ import type { NetworkMap } from '~/composables/network'
 /** Shown on the overview until the setup guide is finished or hidden. */
 const { status, setGuideDone } = useSetup()
 const { nodes } = useNodes()
+const { t } = useI18n()
 const map = ref<NetworkMap | null>(null)
 
 onMounted(async () => {
@@ -11,14 +12,14 @@ onMounted(async () => {
 })
 
 const items = computed(() => [
-  { done: true, label: 'Choose a panel password', to: undefined },
-  { done: nodes.value.length > 1, label: 'Connect your Pi, NAS or other servers', to: '/setup?step=machines' },
+  { done: true, label: t('setup.check.password'), to: undefined },
+  { done: nodes.value.length > 1, label: t('setup.check.machines'), to: '/setup?step=machines' },
   {
     done: !!map.value?.last_scan,
-    label: map.value?.enabled === false ? 'Network discovery is off' : 'Scan your network',
+    label: map.value?.enabled === false ? t('setup.check.discoveryOff') : t('setup.check.scan'),
     to: '/setup?step=network',
   },
-  { done: false, label: 'Check how your setup is protected', to: '/setup?step=security' },
+  { done: false, label: t('setup.check.security'), to: '/setup?step=security' },
 ])
 const doneCount = computed(() => items.value.filter((i) => i.done).length)
 </script>
@@ -27,12 +28,12 @@ const doneCount = computed(() => items.value.filter((i) => i.done).length)
   <section v-if="status && status.guide_done === false" class="rounded-xl border border-default p-5">
     <div class="flex items-start justify-between gap-4">
       <div>
-        <h2 class="font-semibold">Finish setting up Nexus</h2>
-        <p class="mt-0.5 text-sm text-muted"><span class="num">{{ doneCount }}</span> of {{ items.length }} done</p>
+        <h2 class="font-semibold">{{ t('setup.check.title') }}</h2>
+        <p class="mt-0.5 text-sm text-muted">{{ t('setup.check.progress', { done: doneCount, total: items.length }) }}</p>
       </div>
       <div class="flex shrink-0 gap-1">
-        <UButton to="/setup" label="Continue setup" size="sm" />
-        <UButton label="Hide" size="sm" color="neutral" variant="ghost" @click="setGuideDone(true)" />
+        <UButton to="/setup" :label="t('setup.check.continue')" size="sm" />
+        <UButton :label="t('setup.check.hide')" size="sm" color="neutral" variant="ghost" @click="setGuideDone(true)" />
       </div>
     </div>
     <ul class="mt-4 grid gap-1 sm:grid-cols-2">

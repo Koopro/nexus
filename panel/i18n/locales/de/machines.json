@@ -1,0 +1,24 @@
+{
+  "machine": {
+    "hub": "Hub",
+    "osUp": "{os} · läuft seit {up}",
+    "connecting": "Verbinde…",
+    "disk": "Laufwerk",
+    "noAnswer": "Keine Antwort von diesem Gerät",
+    "lastSeen": "Zuletzt gesehen {when}.",
+    "notReached": "Seit dem Öffnen des Panels nicht erreicht.",
+    "checkOn": "Prüfe, ob es an ist und Nexus läuft.",
+    "containersRunning": "{running} von {total} Containern laufen",
+    "crashed": "{n} abgestürzt"
+  },
+  "machines": {
+    "removeFailed": "Gerät konnte nicht entfernt werden",
+    "intro": "Alles, was dieser Hub steuert. Auf jedem Gerät läuft eine eigene Nexus-Kopie.",
+    "thisMachine": "Dieses Gerät · stellt das Panel bereit",
+    "disconnectQ": "Trennen?",
+    "disconnect": "Trennen",
+    "disconnectTip": "Von diesem Hub trennen",
+    "disconnectAria": "{name} trennen",
+    "addIntro": "Jeder Pi, jedes NAS und jeder Server, den du hier sehen willst, bekommt eine eigene Nexus-Kopie, ohne Panel."
+  }
+}

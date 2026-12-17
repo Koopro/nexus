@@ -23,7 +23,8 @@
     "on": "An",
     "off": "Aus",
     "name": "Name",
-    "address": "Adresse"
+    "address": "Adresse",
+    "requestFailed": "Anfrage fehlgeschlagen"
   },
   "nav": {
     "overview": "Übersicht",
