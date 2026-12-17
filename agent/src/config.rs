@@ -89,6 +89,9 @@ pub struct Features {
     /// List and control Docker containers.
     #[serde(default = "yes")]
     pub docker: bool,
+    /// Create, edit and remove containers, stacks, images, volumes and networks. Needs `docker`.
+    #[serde(default = "yes")]
+    pub docker_manage: bool,
     /// Open interactive consoles inside containers.
     #[serde(default = "yes")]
     pub container_exec: bool,
@@ -107,6 +110,7 @@ impl Default for Features {
     fn default() -> Self {
         Self {
             docker: true,
+            docker_manage: true,
             container_exec: true,
             host_shell: false,
             power: false,

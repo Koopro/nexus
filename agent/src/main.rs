@@ -7,6 +7,7 @@ mod discovery;
 mod docker;
 mod error;
 mod homeassistant;
+mod manage;
 mod monitor;
 mod nodes;
 mod power;
@@ -48,6 +49,7 @@ pub struct AppState {
     pub docker: Option<bollard::Docker>,
     pub metrics: SharedMetrics,
     pub docker_cache: Arc<docker::Cache>,
+    pub manage: Arc<manage::Manager>,
     pub sessions: Arc<auth::Sessions>,
     pub registry: Arc<nodes::Registry>,
     pub http: reqwest::Client,
@@ -196,6 +198,7 @@ async fn serve(config_path: PathBuf) -> anyhow::Result<()> {
             cfg.panel.password_hash.clone(),
         )?),
         homeassistant: Arc::new(homeassistant::Store::load(&cfg.data_dir)?),
+        manage: manage::Manager::load(&cfg.data_dir)?,
         cfg: Arc::new(cfg),
         docker,
         metrics: system::spawn_sampler(),
@@ -314,6 +317,7 @@ fn agent_api(state: AppState) -> Router {
             "/api/v1/homeassistant/{id}/entities/{entity_id}/toggle",
             post(homeassistant::toggle),
         )
+        .merge(manage::routes())
         .route_layer(middleware::from_fn_with_state(state.clone(), auth::require_auth))
         // JSON shrinks 5-10x; matters for a Pi on Wi-Fi and for the hub proxy.
         .layer(api_compression())
