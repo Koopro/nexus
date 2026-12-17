@@ -7,6 +7,7 @@ mod discovery;
 mod docker;
 mod error;
 mod homeassistant;
+mod monitor;
 mod nodes;
 mod power;
 mod security;
@@ -54,6 +55,7 @@ pub struct AppState {
     pub setup: Arc<setup::Setup>,
     pub login_guard: Arc<security::LoginGuard>,
     pub homeassistant: Arc<homeassistant::Store>,
+    pub monitoring: Arc<monitor::Monitoring>,
     /// Content-Security-Policy for the panel, with hashes of index.html's inline scripts.
     pub panel_csp: Option<Arc<str>>,
 }
@@ -187,6 +189,7 @@ async fn serve(config_path: PathBuf) -> anyhow::Result<()> {
     let mut state = AppState {
         discovery: discovery::Discovery::start(cfg.discovery.clone(), &cfg.data_dir),
         registry: Arc::new(nodes::Registry::load(&cfg.data_dir)?),
+        monitoring: Arc::new(monitor::Monitoring::load(&cfg.data_dir)?),
         setup: Arc::new(setup::Setup::load(
             &cfg.data_dir,
             cfg.panel.enabled,
@@ -213,6 +216,11 @@ async fn serve(config_path: PathBuf) -> anyhow::Result<()> {
             "accepting connections only from {:?} and loopback",
             state.cfg.allow_from
         );
+    }
+
+    // Uptime checks run on the hub, which also sends the alerts.
+    if state.cfg.panel.enabled {
+        state.monitoring.start(&state).await;
     }
 
     let app = build_app(state.clone());
@@ -323,6 +331,7 @@ pub fn build_app(state: AppState) -> Router {
             .route("/api/nodes/{id}", delete(nodes::remove))
             .route("/api/setup/guide", post(setup::set_guide))
             .route("/api/install", get(install_info))
+            .merge(monitor::api::routes())
             .route(
                 "/api/nodes/{id}/{*rest}",
                 any(
@@ -338,6 +347,7 @@ pub fn build_app(state: AppState) -> Router {
             .route("/api/auth/me", get(auth::me))
             .route("/api/setup", get(setup::status))
             .route("/api/setup/password", post(setup::set_password))
+            .merge(monitor::api::public_routes())
             .with_state(state.clone());
 
         let dir = &state.cfg.panel.dir;
