@@ -28,7 +28,7 @@ function nodeStatus(id: string) {
 }
 
 const top = computed<NavigationMenuItem[]>(() => [
-  { label: t('nav.dashboard'), icon: 'i-lucide-house', to: '/dashboard' },
+  { label: t('nav.dashboard'), icon: 'i-lucide-layout-dashboard', to: '/dashboard' },
   {
     label: t('nav.overview'),
     icon: 'i-lucide-layout-grid',
@@ -82,7 +82,7 @@ const searchGroups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => [
     label: t('nav.actions'),
     items: [
       { label: t('nav.addMachine'), icon: 'i-lucide-plus', to: '/settings' },
-      { label: t('nav.dashboard'), icon: 'i-lucide-house', to: '/dashboard' },
+      { label: t('nav.dashboard'), icon: 'i-lucide-layout-dashboard', to: '/dashboard' },
       { label: t('nav.personalize'), icon: 'i-lucide-palette', to: '/appearance' },
       { label: t('nav.networkMap'), icon: 'i-lucide-network', to: '/network' },
       { label: t('wake.nav'), icon: 'i-lucide-sunrise', to: '/wake' },

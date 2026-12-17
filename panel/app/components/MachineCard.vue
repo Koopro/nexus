@@ -26,7 +26,7 @@ const status = computed(() =>
 <template>
   <NuxtLink
     :to="`/nodes/${state.node.id}`"
-    class="group block rounded-xl border border-default bg-default p-5 transition hover:border-accented hover:shadow-sm focus-visible:outline-2 focus-visible:outline-primary"
+    class="group block rounded-xl border border-default bg-default p-5 nx-lift hover:border-accented hover:shadow-md focus-visible:outline-2 focus-visible:outline-primary"
   >
     <div class="flex items-start gap-3">
       <div class="min-w-0 flex-1">
@@ -46,7 +46,7 @@ const status = computed(() =>
 
     <div v-if="s" class="mt-5 grid grid-cols-3 gap-4">
       <Meter label="CPU" :value="s.cpu.usage" />
-      <Meter :label="t('node.memory')" :value="percentOf(s.memory.used, s.memory.total)" />
+      <Meter :label="t('machine.memory')" :value="percentOf(s.memory.used, s.memory.total)" />
       <Meter v-if="mainDisk" :label="t('machine.disk')" :value="percentOf(mainDisk.total - mainDisk.available, mainDisk.total)" />
     </div>
     <div v-else-if="!state.error" class="mt-5 grid grid-cols-3 gap-4">

@@ -48,8 +48,10 @@ watch(runner.open, (o) => {
       <UDashboardNavbar :ui="{ title: 'gap-2.5' }">
         <template #leading><UDashboardSidebarCollapse /></template>
         <template #title>
-          <NuxtLink :to="`/nodes/${node}/stacks`" class="font-normal text-muted hover:text-default">{{ t('docker.stacks.title') }}</NuxtLink>
-          <UIcon name="i-lucide-chevron-right" class="size-4 text-dimmed" />
+          <!-- Phones: a back arrow instead of the full trail, so the name has room. -->
+          <UButton :to="`/nodes/${node}/stacks`" icon="i-lucide-arrow-left" color="neutral" variant="ghost" size="sm" class="-ml-1.5 sm:hidden" :aria-label="t('docker.stacks.title')" />
+          <NuxtLink :to="`/nodes/${node}/stacks`" class="font-normal text-muted hover:text-default max-sm:hidden">{{ t('docker.stacks.title') }}</NuxtLink>
+          <UIcon name="i-lucide-chevron-right" class="size-4 text-dimmed max-sm:hidden" />
           <span>{{ t('docker.stacks.new') }}</span>
         </template>
       </UDashboardNavbar>

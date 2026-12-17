@@ -18,7 +18,7 @@ const tip = computed(() => {
     :href="editing ? undefined : widget.url"
     target="_blank"
     rel="noopener"
-    class="group relative flex h-full items-center gap-3 p-3"
+    class="group relative flex h-full items-center gap-3 p-3 outline-primary focus-visible:outline-2 focus-visible:-outline-offset-2"
     :class="wide ? 'flex-row px-4' : 'flex-col justify-center text-center'"
   >
     <AppIcon :icon="widget.icon" :name="widget.name" :url="widget.url" :size="widget.h > 1 ? 'lg' : 'md'" class="transition-transform group-hover:scale-105" />

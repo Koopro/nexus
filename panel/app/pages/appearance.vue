@@ -95,7 +95,7 @@ const startItems = computed(() => [
 
         <section class="space-y-3">
           <h2 class="font-semibold">{{ t('appearance.accent') }}</h2>
-          <div class="flex flex-wrap gap-2" role="radiogroup" :aria-label="t('appearance.accent')">
+          <div class="grid w-fit grid-cols-8 gap-2" role="radiogroup" :aria-label="t('appearance.accent')">
             <UTooltip v-for="c in PRIMARY_COLORS" :key="c" :text="t(`appearance.colors.${c}`)">
               <button
                 type="button"

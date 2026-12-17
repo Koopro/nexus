@@ -59,7 +59,7 @@ const issueCount = (id: string) => issues.value.filter((i) => i.node === id).len
                   <span class="text-muted"> {{ t('overview.on', { name: i.nodeName }) }}</span>
                 </span>
                 <span class="flex shrink-0 items-center gap-1 text-xs text-muted transition-colors group-hover:text-default">
-                  {{ i.action }}
+                  <span class="max-sm:sr-only">{{ i.action }}</span>
                   <UIcon name="i-lucide-arrow-right" class="size-3.5 transition-transform group-hover:translate-x-0.5" />
                 </span>
               </NuxtLink>
@@ -72,7 +72,7 @@ const issueCount = (id: string) => issues.value.filter((i) => i.node === id).len
             <h2 class="text-sm font-medium text-muted">{{ t('nav.machines') }}</h2>
             <UButton to="/settings" icon="i-lucide-plus" :label="t('overview.addMachine')" color="neutral" variant="ghost" size="sm" />
           </div>
-          <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             <MachineCard v-for="s in list" :key="s.node.id" :state="s" :issue-count="issueCount(s.node.id)" />
             <NuxtLink
               v-if="nodes.length < 3"

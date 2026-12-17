@@ -152,7 +152,7 @@ const greeting = computed(() => {
               class="group relative min-w-0 overflow-hidden rounded-xl border bg-default transition-[border-color,box-shadow]"
               :class="[
                 editing ? 'cursor-grab border-dashed border-accented active:cursor-grabbing' : 'border-default',
-                !editing && (w.type === 'app' || w.type === 'machine') ? 'hover:border-accented hover:shadow-sm' : '',
+                !editing && (w.type === 'app' || w.type === 'machine') ? 'nx-lift hover:border-accented hover:shadow-md' : '',
               ]"
               :style="{ '--w': w.w, '--h': w.h }"
             >

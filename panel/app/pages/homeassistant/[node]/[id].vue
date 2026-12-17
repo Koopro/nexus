@@ -206,8 +206,10 @@ watch(logLines, loadLogs)
       <UDashboardNavbar :ui="{ title: 'gap-2.5' }">
         <template #leading><UDashboardSidebarCollapse /></template>
         <template #title>
-          <NuxtLink to="/homeassistant" class="font-normal text-muted hover:text-default">{{ t('homeassistant.title') }}</NuxtLink>
-          <UIcon name="i-lucide-chevron-right" class="size-4 text-dimmed" />
+          <!-- Phones: a back arrow instead of the full trail, so the name has room. -->
+          <UButton to="/homeassistant" icon="i-lucide-arrow-left" color="neutral" variant="ghost" size="sm" class="-ml-1.5 sm:hidden" :aria-label="t('homeassistant.title')" />
+          <NuxtLink to="/homeassistant" class="font-normal text-muted hover:text-default max-sm:hidden">{{ t('homeassistant.title') }}</NuxtLink>
+          <UIcon name="i-lucide-chevron-right" class="size-4 text-dimmed max-sm:hidden" />
           <StatusDot v-if="ha" :status="haDot(ha)" :label="t(`homeassistant.status.${ha.status}`)" />
           <span class="truncate">{{ title }}</span>
         </template>
@@ -285,9 +287,9 @@ watch(logLines, loadLogs)
             />
             <ul v-if="ha.updates.length" class="divide-y divide-default rounded-xl border border-default">
               <li v-for="u in ha.updates" :key="u.entity_id" class="flex flex-wrap items-center gap-3 px-4 py-3">
-                <div class="min-w-0 flex-1">
+                <div class="min-w-0 flex-1 basis-48">
                   <p class="truncate font-medium">{{ u.title }}</p>
-                  <p class="num text-sm text-muted">{{ u.installed }} → <span class="text-default">{{ u.latest }}</span></p>
+                  <p class="num text-sm whitespace-nowrap text-muted">{{ u.installed }} → <span class="text-default">{{ u.latest }}</span></p>
                 </div>
                 <UButton v-if="u.release_url" size="sm" color="neutral" variant="ghost" icon="i-lucide-file-text" :label="t('homeassistant.updates.notes')" :to="u.release_url" target="_blank" />
                 <UCheckbox

@@ -198,7 +198,8 @@ async function removeRegistry(r: RegistryRow) {
           <li v-for="img in filtered" :key="img.id" class="group flex items-center gap-4 px-4 py-3">
             <div class="min-w-0 flex-1">
               <p class="truncate font-mono text-[13px] font-medium">
-                {{ img.tags[0] ?? t('docker.images.dangling') }}
+                <template v-if="img.tags[0]">{{ img.tags[0] }}</template>
+                <span v-else class="font-sans font-normal text-muted italic">{{ t('docker.images.dangling') }}</span>
                 <span v-if="img.tags.length > 1" class="font-sans text-xs font-normal text-dimmed">+{{ img.tags.length - 1 }}</span>
               </p>
               <p class="truncate text-sm text-muted">

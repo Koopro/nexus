@@ -15,8 +15,48 @@
   --ui-radius: 0.5rem;
 }
 
+/* On white, the 500 shades of the accent and of amber are below 3:1 as text (active nav item,
+   "update available"). One shade darker reads clearly and still looks like the chosen color. */
+:root:not(.dark) {
+  --ui-primary: var(--ui-color-primary-600);
+  --ui-warning: var(--ui-color-warning-600);
+}
+
 body {
   font-feature-settings: 'ss01', 'cv11';
+  /* Light text on dark backgrounds looks bold and blurry with subpixel smoothing. */
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Phones: header buttons keep their icon and lose the visible label, so the page title is not
+   squeezed to a few letters. The label stays for screen readers. */
+@media (max-width: 639px) {
+  [data-slot='right'] :is(a, button):has(> [data-slot='leadingIcon']) > [data-slot='label'] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* A list that scrolls inside a fixed tile fades out instead of cutting a row in half. */
+.nx-fade-bottom {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 1.5rem), transparent);
+}
+
+/* Clickable cards: a small lift on hover, pressed back down on click. */
+.nx-lift {
+  transition: transform 150ms ease-out, box-shadow 150ms ease-out, border-color 150ms ease-out;
+}
+@media (hover: hover) {
+  .nx-lift:hover { transform: translateY(-1px); }
+}
+.nx-lift:active { transform: translateY(0) scale(0.995); }
+@media (prefers-reduced-motion: reduce) {
+  .nx-lift, .nx-lift:hover, .nx-lift:active { transform: none; }
 }
 
 /* Numbers that update live should not jitter. */

@@ -160,8 +160,10 @@ const ports = computed(() =>
           <UDashboardSidebarCollapse />
         </template>
         <template #title>
-          <NuxtLink :to="`/nodes/${node}/containers`" class="font-normal text-muted hover:text-default">{{ t('node.tabs.containers') }}</NuxtLink>
-          <UIcon name="i-lucide-chevron-right" class="size-4 text-dimmed" />
+          <!-- Phones: a back arrow instead of the full trail, so the name has room. -->
+          <UButton :to="`/nodes/${node}/containers`" icon="i-lucide-arrow-left" color="neutral" variant="ghost" size="sm" class="-ml-1.5 sm:hidden" :aria-label="t('node.tabs.containers')" />
+          <NuxtLink :to="`/nodes/${node}/containers`" class="font-normal text-muted hover:text-default max-sm:hidden">{{ t('node.tabs.containers') }}</NuxtLink>
+          <UIcon name="i-lucide-chevron-right" class="size-4 text-dimmed max-sm:hidden" />
           <StatusDot v-if="c" :status="running ? 'ok' : c.State.ExitCode && ![0, 137, 143].includes(c.State.ExitCode) ? 'error' : 'idle'" :live="running" />
           <span class="truncate">{{ name }}</span>
           <UBadge v-if="c?.State.Health" :color="c.State.Health.Status === 'healthy' ? 'success' : 'warning'" variant="subtle" size="sm" :label="c.State.Health.Status" />

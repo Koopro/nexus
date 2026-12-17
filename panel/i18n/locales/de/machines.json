@@ -4,6 +4,7 @@
     "osUp": "{os} · läuft seit {up}",
     "connecting": "Verbinde…",
     "disk": "Laufwerk",
+    "memory": "RAM",
     "noAnswer": "Keine Antwort von diesem Gerät",
     "lastSeen": "Zuletzt gesehen {when}.",
     "notReached": "Seit dem Öffnen des Panels nicht erreicht.",

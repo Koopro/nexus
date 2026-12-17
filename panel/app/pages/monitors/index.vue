@@ -91,7 +91,7 @@ async function saved(m: Monitor) {
                     <span class="truncate" :class="m.status === 'down' ? 'text-error' : ''">{{ m.status === 'down' ? m.message : m.target }}</span>
                   </p>
                 </div>
-                <UptimeBars :beats="m.beats" :slots="40" class="col-span-3 md:col-span-1" />
+                <UptimeBars :beats="m.beats" :slots="40" class="col-span-3 md:col-span-1" :class="m.status === 'paused' ? 'opacity-40 grayscale' : ''" />
                 <span class="num text-right text-sm max-md:hidden" :title="t('uptime.uptime24h')">{{ formatUptimePct(m.uptime_24h) }}</span>
                 <span class="num text-right text-sm text-muted max-md:hidden" :title="t('uptime.responseTime')">{{ formatMs(m.ms) }}</span>
               </NuxtLink>

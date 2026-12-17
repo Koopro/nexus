@@ -38,7 +38,7 @@ const tabs = computed(() => [
     <template #right><slot name="right" /></template>
   </UDashboardNavbar>
   <UDashboardToolbar class="py-0">
-    <UNavigationMenu :items="tabs" highlight class="-mx-1 min-w-0 flex-1 overflow-x-auto" :ui="{ link: 'py-3 whitespace-nowrap' }" />
+    <UNavigationMenu :items="tabs" highlight class="-mx-1 min-w-0 flex-1 overflow-x-auto" :ui="{ list: 'min-w-max', item: 'shrink-0', link: 'py-3 whitespace-nowrap', linkLabel: 'overflow-visible' }" />
     <slot name="toolbar" />
   </UDashboardToolbar>
 </template>

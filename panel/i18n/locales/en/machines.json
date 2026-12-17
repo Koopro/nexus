@@ -4,6 +4,7 @@
     "osUp": "{os} · up {up}",
     "connecting": "Connecting…",
     "disk": "Disk",
+    "memory": "Memory",
     "noAnswer": "No answer from this machine",
     "lastSeen": "Last seen {when}.",
     "notReached": "Not reached since the panel opened.",

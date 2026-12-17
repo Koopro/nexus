@@ -28,7 +28,7 @@ const title = computed(() => (props.widget.node ? (scope.value[0]?.node.name ?? 
       <h3 class="truncate text-xs font-medium tracking-wide text-muted uppercase">{{ t('nav.containers') }} · {{ title }}</h3>
       <span class="num shrink-0 text-xs text-muted">{{ t('dashboard.containers.running', { running, total: all.length }) }}</span>
     </div>
-    <ul class="mt-2 min-h-0 flex-1 space-y-0.5 overflow-y-auto">
+    <ul class="nx-fade-bottom mt-2 min-h-0 flex-1 space-y-0.5 overflow-y-auto pb-4">
       <li v-for="x in rows" :key="x.node.id + x.c.id">
         <component
           :is="editing ? 'div' : resolveComponent('NuxtLink')"
