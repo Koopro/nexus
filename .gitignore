@@ -15,3 +15,6 @@ nexus.toml
 .env
 .env.*
 dist
+
+# Release archives from scripts/package.sh
+/dist/

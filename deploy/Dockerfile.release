@@ -1,0 +1,19 @@
+# Image from the release archives in dist/ (made by the release workflow), so publishing a
+# multi-arch image takes seconds instead of compiling under emulation.
+FROM debian:bookworm-slim
+ARG TARGETARCH
+ARG TARGETVARIANT
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates bash && rm -rf /var/lib/apt/lists/*
+COPY dist/ /usr/share/nexus/dist/
+RUN set -eu; \
+    case "$TARGETARCH$TARGETVARIANT" in arm64*) a=arm64 ;; armv7) a=armv7 ;; *) a="$TARGETARCH" ;; esac; \
+    tar -xzf "/usr/share/nexus/dist/nexus-linux-$a.tar.gz" -C /tmp; \
+    install -m 0755 /tmp/nexus/nexus /usr/local/bin/nexus; \
+    mv /tmp/nexus/panel /usr/share/nexus/panel; \
+    cp /tmp/nexus/install.sh /usr/share/nexus/dist/install.sh; \
+    rm -rf /tmp/nexus
+COPY deploy/docker-entrypoint.sh /usr/local/bin/nexus-entrypoint
+EXPOSE 8790
+VOLUME ["/var/lib/nexus"]
+ENTRYPOINT ["/usr/local/bin/nexus-entrypoint"]
+CMD ["serve"]

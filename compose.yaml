@@ -1,14 +1,25 @@
-# Runs a Nexus hub in Docker. Create ./nexus.toml first (see deploy/nexus.example.toml).
+# Runs a Nexus hub in Docker:
+#
+#   docker compose up -d
+#   docker compose logs nexus     # shows the one-time setup code for the browser
+#
+# The first start writes nexus.toml into the nexus-data volume. To manage it yourself, mount
+# one at /etc/nexus/nexus.toml (see deploy/nexus.example.toml).
 services:
   nexus:
+    image: ghcr.io/koopro/nexus:latest
+    # Without a published image, build it here: docker compose up -d --build
     build: .
-    image: nexus:latest
     restart: unless-stopped
-    # Host networking and PID namespace so CPU, memory and network stats are the host's.
+    environment:
+      # hub serves the panel; agent for a machine another hub controls
+      # (set NEXUS_AGENT_TOKEN to the token the panel shows).
+      NEXUS_ROLE: hub
+    # Host networking and PID namespace so CPU, memory and network stats are the host's,
+    # and network discovery sees the LAN.
     network_mode: host
     pid: host
     volumes:
-      - ./nexus.toml:/etc/nexus/nexus.toml:ro
       - nexus-data:/var/lib/nexus
       - /var/run/docker.sock:/var/run/docker.sock
       # Lets Nexus see the host's root filesystem usage.

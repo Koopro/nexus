@@ -1,105 +1,429 @@
-#!/usr/bin/env sh
-# Installs Nexus on this Linux machine as a systemd service.
+#!/bin/sh
+# Installs, updates and removes Nexus on a Linux machine with systemd.
 #
-#   sudo ./scripts/install.sh agent   # a node the hub controls (Raspberry Pi, NAS)
-#   sudo ./scripts/install.sh hub     # the machine that also serves the web panel
+# From your hub, for a machine you add (the panel's "Add a machine" shows this with a token):
+#   curl -fsSL http://HUB:8790/install.sh | sudo NEXUS_FROM=http://HUB:8790 NEXUS_AGENT_TOKEN=... sh -s agent
 #
-# For an agent, the panel's "Add a machine" guide hands you a command with a token it made,
-# passed as NEXUS_AGENT_TOKEN, so you don't have to copy a token back. A hub asks for no
-# password here: you choose it in the browser with the setup code printed at the end.
+# From a release (once the release files can be downloaded, see README.md):
+#   curl -fsSL https://github.com/Koopro/nexus/releases/latest/download/install.sh | sudo sh -s hub
 #
-# Expects the binary at agent/target/release/nexus and, for a hub, the panel build
-# at panel/.output/public. See README.md for how to build them.
+# From a source checkout, after building (cargo build --release, pnpm build):
+#   sudo ./scripts/install.sh hub
+#
+# Once installed, the same script is `nexusctl`:
+#   sudo nexusctl update | uninstall [--purge] | status | setup-code | logs | version
+#
+# Optional settings:
+#   NEXUS_AGENT_TOKEN   token for a new agent; one is made if not given
+#   NEXUS_FROM          a hub's address; download from that hub instead of the release URL
+#   NEXUS_RELEASE_URL   where release files live (default: GitHub releases of Koopro/nexus)
+#   NEXUS_TARBALL       install this nexus-linux-ARCH.tar.gz file
 set -eu
+umask 022
 
-MODE="${1:-}"
-case "$MODE" in
-  agent|hub) ;;
-  *) echo "usage: sudo $0 agent|hub" >&2; exit 2 ;;
+RELEASE_URL="${NEXUS_RELEASE_URL:-https://github.com/Koopro/nexus/releases/latest/download}"
+BIN=/usr/local/bin/nexus
+CTL=/usr/local/bin/nexusctl
+SHARE=/usr/share/nexus
+CONF_DIR=/etc/nexus
+CONF=$CONF_DIR/nexus.toml
+STATE=$CONF_DIR/install.env
+DATA=/var/lib/nexus
+UNIT=/etc/systemd/system/nexus.service
+PORT=8790
+
+say() { printf '%s\n' "$*"; }
+step() { printf '==> %s\n' "$*"; }
+warn() { printf 'warning: %s\n' "$*" >&2; }
+die() { printf 'error: %s\n' "$*" >&2; exit 1; }
+
+usage() {
+  cat <<'EOF'
+Nexus installer
+
+  install.sh hub              install a hub: this machine also serves the web panel
+  install.sh agent            install an agent: a machine a hub controls (Pi, NAS)
+  nexusctl update             update from where Nexus was installed (hub or release)
+  nexusctl uninstall          remove Nexus, keep settings and data
+  nexusctl uninstall --purge  remove Nexus with its settings and data
+  nexusctl status             service state, version, address
+  nexusctl setup-code         show the hub's one-time setup code
+  nexusctl logs               follow the service log
+  nexusctl version            installed version
+EOF
+}
+
+# ------------------------------------------------------------------------------------------
+# Checks
+
+need_root() { [ "$(id -u)" -eq 0 ] || die "run as root: sudo nexusctl $1 (or sudo sh install.sh $1)"; }
+
+check_system() {
+  [ "$(uname -s)" = Linux ] || die "Nexus runs on Linux. Elsewhere, use Docker (compose.yaml)."
+  [ -d /run/systemd/system ] || die "this machine does not run systemd. Use Docker instead (compose.yaml)."
+  command -v tar >/dev/null || die "tar is missing"
+}
+
+detect_arch() {
+  case "$(uname -m)" in
+    x86_64 | amd64) ARCH=amd64 ;;
+    aarch64 | arm64) ARCH=arm64 ;;
+    armv7* | armv8l) ARCH=armv7 ;;
+    *) ARCH="$(uname -m)" ;;
+  esac
+}
+
+# fetch URL FILE: download, failing on HTTP errors.
+fetch() {
+  if command -v curl >/dev/null; then
+    curl -fsSL --retry 2 -o "$2" "$1"
+  elif command -v wget >/dev/null; then
+    wget -q -O "$2" "$1"
+  else
+    die "curl or wget is needed to download Nexus"
+  fi
+}
+
+# check_sum DIR FILE: verify DIR/FILE against DIR/SHA256SUMS.
+check_sum() {
+  [ -s "$1/SHA256SUMS" ] || { warn "no checksums to verify $2 against"; return 0; }
+  command -v sha256sum >/dev/null || { warn "sha256sum is missing, cannot verify $2"; return 0; }
+  line="$(grep " [* ]$2\$" "$1/SHA256SUMS" || true)"
+  [ -n "$line" ] || die "$2 is not listed in SHA256SUMS"
+  (cd "$1" && printf '%s\n' "$line" | sha256sum -c --status) || die "$2 does not match its checksum; try again"
+}
+
+port_check() {
+  command -v ss >/dev/null || return 0
+  systemctl is-active --quiet nexus 2>/dev/null && return 0
+  if ss -ltnH "sport = :$PORT" 2>/dev/null | grep -q .; then
+    warn "port $PORT is already used by another program; Nexus cannot start until it is free"
+  fi
+  return 0
+}
+
+runs() { "$1" --version >/dev/null 2>&1; }
+
+# ------------------------------------------------------------------------------------------
+# Getting a bundle: a directory with the nexus binary, nexus.service, install.sh and, for a
+# hub, panel/. Sets BUNDLE, SOURCE (where updates come from) and ARCHIVE (the .tar.gz, if any).
+
+SCRIPT_DIR=""
+case "$0" in
+  */*) SCRIPT_DIR="$(cd "$(dirname "$0")" 2>/dev/null && pwd || true)" ;;
 esac
-[ "$(id -u)" -eq 0 ] || { echo "run as root (sudo)" >&2; exit 1; }
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-BIN="$ROOT/agent/target/release/nexus"
-[ -x "$BIN" ] || { echo "missing $BIN; build it first: cd agent && cargo build --release" >&2; exit 1; }
+unpack() {
+  rm -rf "$WORK/bundle"
+  mkdir -p "$WORK/bundle"
+  tar -xzf "$1" -C "$WORK/bundle" || die "could not unpack $1"
+  BUNDLE="$WORK/bundle/nexus"
+  [ -f "$BUNDLE/nexus" ] || die "$1 does not contain a Nexus build"
+  ARCHIVE="$1"
+}
 
-install -m 0755 "$BIN" /usr/local/bin/nexus
-install -d -m 0755 /etc/nexus /var/lib/nexus
+# A source checkout: scripts/install.sh with agent/ and panel/ next to it.
+from_checkout() {
+  ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+  b="$ROOT/agent/target/release/nexus"
+  [ -x "$b" ] || die "missing $b; build it first: cd agent && cargo build --release"
+  BUNDLE="$WORK/bundle/nexus"
+  mkdir -p "$BUNDLE"
+  cp "$b" "$BUNDLE/nexus"
+  cp "$ROOT/deploy/nexus.service" "$ROOT/scripts/install.sh" "$BUNDLE/"
+  if [ -f "$ROOT/panel/.output/public/index.html" ]; then
+    cp -r "$ROOT/panel/.output/public" "$BUNDLE/panel"
+  elif [ "$MODE" = hub ]; then
+    die "missing panel build; build it first: cd panel && pnpm install && pnpm build"
+  fi
+  SOURCE="checkout:$ROOT"
+}
 
-if [ "$MODE" = hub ]; then
-  PANEL="$ROOT/panel/.output/public"
-  [ -f "$PANEL/index.html" ] || { echo "missing $PANEL; build it first: cd panel && pnpm install && pnpm build" >&2; exit 1; }
-  rm -rf /usr/share/nexus/panel
-  install -d /usr/share/nexus
-  cp -r "$PANEL" /usr/share/nexus/panel
-fi
+# Download from a hub or a release. Without a build for this CPU type, or one that does not
+# run here, build from the source archive instead.
+from_url() { # from_url BASE_URL KIND
+  base="${1%/}"
+  file="nexus-linux-$ARCH.tar.gz"
+  step "Downloading Nexus for $ARCH from $base"
+  fetch "$base/SHA256SUMS" "$WORK/SHA256SUMS" 2>/dev/null || : > "$WORK/SHA256SUMS"
+  if fetch "$base/$file" "$WORK/$file" 2>/dev/null; then
+    check_sum "$WORK" "$file"
+    unpack "$WORK/$file"
+  fi
+  if [ -z "${BUNDLE:-}" ] || ! runs "$BUNDLE/nexus"; then
+    fetch "$base/nexus-src.tar.gz" "$WORK/nexus-src.tar.gz" 2>/dev/null ||
+      die "no Nexus build for $ARCH at $base, and no source to build one from"
+    check_sum "$WORK" nexus-src.tar.gz
+    build_from_source "$WORK/nexus-src.tar.gz"
+  fi
+  SOURCE="$2:$base"
+}
 
-CONF=/etc/nexus/nexus.toml
-if [ -f "$CONF" ]; then
-  echo "Keeping existing $CONF"
-else
-  TOKEN="${NEXUS_AGENT_TOKEN:-}"
-  if [ -n "$TOKEN" ]; then
-    case "$TOKEN" in
-      *[!0-9a-fA-F]*) echo "NEXUS_AGENT_TOKEN must be hexadecimal" >&2; exit 1 ;;
-    esac
-    [ "${#TOKEN}" -ge 32 ] || { echo "NEXUS_AGENT_TOKEN must be at least 32 characters" >&2; exit 1; }
+# Builds Nexus on this machine. Takes a while (10-30 minutes on a Raspberry Pi).
+build_from_source() {
+  [ "$MODE" = agent ] || die "no ready build for $ARCH; install the hub from a release or a checkout"
+  step "No ready build for $ARCH; building Nexus here from source (10-30 minutes on a Pi)"
+  rm -rf "$WORK/src"
+  mkdir -p "$WORK/src"
+  tar -xzf "$1" -C "$WORK/src"
+  [ -d "$WORK/src/agent" ] || die "the source archive has no agent/"
+  if ! command -v cc >/dev/null; then
+    command -v apt-get >/dev/null || die "a C compiler is needed to build Nexus; install gcc and try again"
+    step "Installing a C compiler (build-essential)"
+    apt-get update -qq && apt-get install -y -qq build-essential >/dev/null
+  fi
+  if ! command -v cargo >/dev/null; then
+    # Rust goes to /var/cache/nexus/rust so nobody's home folder is touched.
+    export RUSTUP_HOME=/var/cache/nexus/rust/rustup CARGO_HOME=/var/cache/nexus/rust/cargo
+    if [ ! -x "$CARGO_HOME/bin/cargo" ]; then
+      step "Installing Rust to /var/cache/nexus/rust"
+      fetch https://sh.rustup.rs "$WORK/rustup.sh"
+      sh "$WORK/rustup.sh" -y -q --no-modify-path --profile minimal >/dev/null
+    fi
+    PATH="$CARGO_HOME/bin:$PATH"
+  fi
+  (cd "$WORK/src/agent" && cargo build --release --locked) || die "the build failed"
+  BUNDLE="$WORK/bundle/nexus" ARCHIVE=""
+  rm -rf "$WORK/bundle"
+  mkdir -p "$BUNDLE"
+  cp "$WORK/src/agent/target/release/nexus" "$BUNDLE/nexus"
+  cp "$WORK/src/deploy/nexus.service" "$WORK/src/scripts/install.sh" "$BUNDLE/"
+}
+
+get_bundle() {
+  BUNDLE="" ARCHIVE="" SOURCE=""
+  if [ -n "${NEXUS_TARBALL:-}" ]; then
+    unpack "$NEXUS_TARBALL"
+    SOURCE="tarball:$NEXUS_TARBALL"
+  elif [ -n "${NEXUS_FROM:-}" ]; then
+    from_url "${NEXUS_FROM%/}/dist" hub
+  elif [ -n "$SCRIPT_DIR" ] && [ -f "$SCRIPT_DIR/nexus" ] && [ -f "$SCRIPT_DIR/nexus.service" ]; then
+    # Run from an unpacked release archive.
+    BUNDLE="$SCRIPT_DIR"
+    SOURCE="dir:$SCRIPT_DIR"
+  elif [ -n "$SCRIPT_DIR" ] && [ -d "$SCRIPT_DIR/../agent" ] && [ -d "$SCRIPT_DIR/../panel" ]; then
+    from_checkout
   else
-    TOKEN="$(/usr/local/bin/nexus gen-token)"
+    from_url "$RELEASE_URL" release
   fi
-  PANEL_BLOCK="enabled = false"
-  if [ "$MODE" = hub ]; then
-    # No password_hash: the hub starts in first-run setup and the password is set in the browser.
-    PANEL_BLOCK="enabled = true"
-  fi
-  umask 077
-  cat > "$CONF" <<CONF
-listen = "0.0.0.0:8790"
-data_dir = "/var/lib/nexus"
-agent_token = "$TOKEN"
+}
 
-[panel]
-$PANEL_BLOCK
-dir = "/usr/share/nexus/panel"
+# ------------------------------------------------------------------------------------------
+# A hub hands out this script and its builds at /install.sh and /dist/, so adding a machine
+# takes one command and no internet.
 
-[features]
-docker = true
-container_exec = true
-host_shell = false
-power = false
-CONF
-  chmod 600 "$CONF"
-  echo "Wrote $CONF"
-fi
-
-install -m 0644 "$ROOT/deploy/nexus.service" /etc/systemd/system/nexus.service
-# A setup code from an earlier start is replaced on restart; don't print a stale one.
-rm -f /var/lib/nexus/setup-code
-systemctl daemon-reload
-systemctl enable --now nexus
-systemctl restart nexus
-
-IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
-echo
-echo "Nexus is running on http://${IP:-this-machine}:8790"
-if [ "$MODE" = agent ]; then
-  if [ -n "${NEXUS_AGENT_TOKEN:-}" ]; then
-    echo "Go back to the panel and press Connect."
+fill_dist() {
+  nd="$SHARE/dist.new"
+  rm -rf "$nd"
+  mkdir -p "$nd"
+  cp "$BUNDLE/install.sh" "$nd/install.sh"
+  own="nexus-linux-$ARCH.tar.gz"
+  if [ -n "$ARCHIVE" ]; then
+    cp "$ARCHIVE" "$nd/$own"
   else
-    echo "Add it in your hub's panel under Machines with this address and token:"
-    grep '^agent_token' "$CONF" | cut -d'"' -f2
+    # The agent needs no panel.
+    tar -czf "$nd/$own" -C "$(dirname "$BUNDLE")" --exclude=nexus/panel "$(basename "$BUNDLE")"
   fi
-else
-  CODE_FILE=/var/lib/nexus/setup-code
+  case "$SOURCE" in
+    checkout:*)
+      root="${SOURCE#checkout:}"
+      # Builds for other CPU types, made with scripts/package.sh.
+      for f in "$root"/dist/nexus-linux-*.tar.gz; do
+        [ -f "$f" ] && [ "$(basename "$f")" != "$own" ] && cp "$f" "$nd/"
+      done
+      if command -v git >/dev/null && git -c safe.directory='*' -C "$root" rev-parse -q HEAD >/dev/null 2>&1; then
+        git -c safe.directory='*' -C "$root" archive --format=tar.gz -o "$nd/nexus-src.tar.gz" HEAD
+      fi
+      ;;
+    release:*)
+      base="${SOURCE#release:}"
+      for a in amd64 arm64 armv7; do
+        f="nexus-linux-$a.tar.gz"
+        [ "$f" = "$own" ] && continue
+        fetch "$base/$f" "$nd/$f" 2>/dev/null || rm -f "$nd/$f"
+      done
+      fetch "$base/nexus-src.tar.gz" "$nd/nexus-src.tar.gz" 2>/dev/null || rm -f "$nd/nexus-src.tar.gz"
+      ;;
+  esac
+  if command -v sha256sum >/dev/null; then
+    (cd "$nd" && sha256sum nexus-*.tar.gz > SHA256SUMS)
+  fi
+  chmod -R a+rX "$nd"
+  rm -rf "$SHARE/dist"
+  mv "$nd" "$SHARE/dist"
+}
+
+# ------------------------------------------------------------------------------------------
+
+version_of() { "$1" --version 2>/dev/null | awk '{print $2}'; }
+
+wait_until_up() {
   i=0
-  while [ ! -f "$CODE_FILE" ] && [ "$i" -lt 20 ]; do sleep 0.5; i=$((i + 1)); done
-  if [ -f "$CODE_FILE" ]; then
-    echo "Open the address above in your browser and enter this setup code:"
-    echo
-    echo "    $(cat "$CODE_FILE")"
-    echo
-    echo "It works once. Show it again with: sudo cat $CODE_FILE"
-  else
-    echo "Open the address above in your browser and sign in."
+  while [ "$i" -lt 30 ]; do
+    if command -v curl >/dev/null; then
+      code="$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/api/v1/info" || true)"
+      [ -n "$code" ] && [ "$code" != 000 ] && return 0
+    elif [ "$i" -ge 6 ] && systemctl is-active --quiet nexus; then
+      return 0
+    fi
+    sleep 0.5
+    i=$((i + 1))
+  done
+  warn "Nexus did not come up. Its log:"
+  journalctl -u nexus -n 20 --no-pager >&2 || true
+  exit 1
+}
+
+address() {
+  ip="$(hostname -I 2>/dev/null | awk '{print $1}')"
+  say "http://${ip:-$(hostname)}:$PORT"
+}
+
+install_nexus() {
+  need_root "$MODE"
+  check_system
+  detect_arch
+  [ -f "$CONF" ] || port_check
+  WORK="$(mktemp -d)"
+  trap 'rm -rf "$WORK"' EXIT
+  get_bundle
+
+  old=""
+  [ -x "$BIN" ] && old="$(version_of "$BIN" || true)"
+  runs "$BUNDLE/nexus" || die "this Nexus build does not run on this machine ($ARCH)"
+  new="$(version_of "$BUNDLE/nexus")"
+
+  step "Installing Nexus $new as $MODE"
+  install -d -m 0755 "$CONF_DIR" "$DATA"
+  # Copy, then rename, so a running service never sees a half-written binary.
+  install -m 0755 "$BUNDLE/nexus" "$BIN.new"
+  mv -f "$BIN.new" "$BIN"
+  install -m 0755 "$BUNDLE/install.sh" "$CTL"
+  install -m 0644 "$BUNDLE/nexus.service" "$UNIT"
+
+  if [ "$MODE" = hub ]; then
+    [ -f "$BUNDLE/panel/index.html" ] || die "this build has no panel, which a hub needs"
+    install -d -m 0755 "$SHARE"
+    rm -rf "$SHARE/panel.new"
+    cp -r "$BUNDLE/panel" "$SHARE/panel.new"
+    chmod -R a+rX "$SHARE/panel.new"
+    rm -rf "$SHARE/panel"
+    mv "$SHARE/panel.new" "$SHARE/panel"
+    fill_dist
   fi
-fi
+
+  # Writes nexus.toml (mode 600) only if there is none; takes NEXUS_AGENT_TOKEN.
+  "$BIN" --config "$CONF" init "$MODE"
+  printf "MODE=%s\nSOURCE='%s'\n" "$MODE" "$SOURCE" > "$STATE"
+  chmod 600 "$STATE"
+
+  # A setup code from an earlier start is replaced on restart; don't print a stale one.
+  rm -f "$DATA/setup-code"
+  systemctl daemon-reload
+  systemctl enable nexus >/dev/null 2>&1
+  systemctl restart nexus
+  wait_until_up
+
+  say
+  [ -n "$old" ] && [ "$old" != "$new" ] && say "Updated Nexus $old -> $new."
+  if ! command -v docker >/dev/null && [ ! -S /var/run/docker.sock ]; then
+    say "Docker is not installed here, so container features stay off until it is."
+  fi
+  say "Nexus is running on $(address)"
+  if [ "$MODE" = agent ]; then
+    if [ -n "${NEXUS_AGENT_TOKEN:-}" ]; then
+      say "Go back to the panel and press Connect."
+    elif [ -z "$old" ]; then
+      say "Add it in your hub's panel under Machines with this address and token:"
+      grep '^agent_token' "$CONF" | cut -d'"' -f2
+    fi
+  else
+    show_setup_code wait
+  fi
+}
+
+show_setup_code() {
+  f="$DATA/setup-code"
+  if [ "${1:-}" = wait ]; then
+    i=0
+    while [ ! -f "$f" ] && [ "$i" -lt 20 ]; do sleep 0.5; i=$((i + 1)); done
+  fi
+  if [ -f "$f" ]; then
+    say "Open the address above in your browser and enter this setup code:"
+    say
+    say "    $(cat "$f")"
+    say
+    say "It works once. Show it again with: sudo nexusctl setup-code"
+  elif [ "${1:-}" = wait ]; then
+    say "Open the address above in your browser and sign in."
+  else
+    say "No setup code: the panel password is already set."
+  fi
+}
+
+update() {
+  [ -f "$STATE" ] || die "Nexus was not installed with this script ($STATE is missing)"
+  MODE="" SOURCE=""
+  # shellcheck disable=SC1090
+  . "$STATE"
+  [ -n "$MODE" ] || die "$STATE is incomplete"
+  unset NEXUS_TARBALL NEXUS_AGENT_TOKEN NEXUS_FROM
+  SCRIPT_DIR=""
+  case "$SOURCE" in
+    hub:*) NEXUS_FROM="${SOURCE#hub:}"; NEXUS_FROM="${NEXUS_FROM%/dist}" ;;
+    release:*) RELEASE_URL="${SOURCE#release:}" ;;
+    checkout:*)
+      root="${SOURCE#checkout:}"
+      [ -d "$root/scripts" ] || die "the checkout $root is gone; run install.sh from a new one"
+      say "Installing what is built in $root. To get a newer version, first run there:"
+      say "  git pull && (cd agent && cargo build --release) && (cd panel && pnpm build)"
+      SCRIPT_DIR="$root/scripts"
+      ;;
+    *) die "installed from a file; run install.sh from the new release instead" ;;
+  esac
+  install_nexus
+}
+
+uninstall() {
+  need_root uninstall
+  step "Removing Nexus"
+  systemctl disable --now nexus >/dev/null 2>&1 || true
+  rm -f "$UNIT" "$BIN" "$CTL"
+  rm -rf "$SHARE" /var/cache/nexus
+  systemctl daemon-reload || true
+  if [ "${1:-}" = --purge ]; then
+    rm -rf "$CONF_DIR" "$DATA"
+    say "Removed Nexus with its settings and data."
+  else
+    say "Removed Nexus. Settings in $CONF_DIR and data in $DATA are kept."
+    say "To remove them too: sudo rm -rf $CONF_DIR $DATA"
+  fi
+}
+
+status() {
+  [ -x "$BIN" ] || { say "Nexus is not installed."; return 0; }
+  say "Nexus   $(version_of "$BIN")"
+  if [ -r "$STATE" ]; then
+    MODE="" SOURCE=""
+    # shellcheck disable=SC1090
+    . "$STATE"
+    say "Role    $MODE"
+    say "From    ${SOURCE#*:}"
+  fi
+  say "Service $(systemctl is-active nexus 2>/dev/null || true)"
+  say "Address $(address)"
+}
+
+CMD="${1:-}"
+[ $# -gt 0 ] && shift
+case "$CMD" in
+  hub | agent) MODE="$CMD"; install_nexus ;;
+  update | upgrade) need_root update; update ;;
+  uninstall | remove) uninstall "$@" ;;
+  status) status ;;
+  setup-code) need_root setup-code; show_setup_code ;;
+  logs) exec journalctl -u nexus -f ;;
+  version | --version) version_of "$BIN" ;;
+  help | -h | --help) usage ;;
+  *) usage >&2; exit 2 ;;
+esac

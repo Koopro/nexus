@@ -1,0 +1,31 @@
+{
+  "install": {
+    "tabNew": "Install Nexus there",
+    "tabExisting": "Already installed",
+    "name": "Name",
+    "address": "Address",
+    "addressHint": "IP or host name",
+    "runThis": "On that machine, run this in a terminal (over SSH, for example):",
+    "oneLinerNote": "It downloads Nexus from this hub, so the machine needs no internet. Works on Linux with systemd: Raspberry Pi OS, Ubuntu, Debian, OpenMediaVault, TrueNAS SCALE.",
+    "readyBuilds": "Ready to install for {arches}.",
+    "otherBuilt": "Other CPU types build Nexus on the machine first (10 to 30 minutes on a Pi).",
+    "otherUnsupported": "Other CPU types cannot be installed from this hub yet.",
+    "tokenKept": "Keep this page open or come back later: the token stays the same.",
+    "localHub": "You opened this panel as localhost, which the other machine cannot reach. Open it with this hub's LAN address instead, then copy the command.",
+    "whenRunning": "When it says it's running, connect.",
+    "manualCopy": "Copy Nexus onto the machine. On your PC, in the folder that holds Nexus:",
+    "manualCopyNote": "Replace USER with your login there, such as pi. Works in Windows PowerShell, macOS and Linux.",
+    "manualBuild": "On that machine, build and install. The token is already in the last line:",
+    "manualBuildNote": "This hub has no installer to hand out (it was not installed with scripts/install.sh), so the machine builds Nexus itself. The first build takes 5 to 15 minutes on a Pi.",
+    "copyCommand": "Copy command",
+    "copyFailed": "Could not copy",
+    "copyByHand": "Select the text and copy it by hand.",
+    "token": "Token",
+    "tokenHint": "Shown at the end of the install, or: sudo grep agent_token /etc/nexus/nexus.toml",
+    "tokenPlaceholder": "64 characters",
+    "testing": "Testing connection…",
+    "connect": "Connect",
+    "connected": "{name} is connected",
+    "unreachableHint": "Is the install finished, and is port 8790 open on that machine?"
+  }
+}

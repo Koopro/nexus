@@ -63,6 +63,10 @@ pub struct PanelConfig {
     /// address. Only needed for development (`pnpm dev`), e.g. `["http://localhost:3000"]`.
     #[serde(default)]
     pub allowed_origins: Vec<String>,
+    /// Release archives the hub hands out to machines being added, so their install is one
+    /// command (`curl http://hub:8790/install.sh | sh`). Filled by the installer.
+    #[serde(default = "default_dist_dir")]
+    pub dist_dir: PathBuf,
 }
 
 impl Default for PanelConfig {
@@ -74,6 +78,7 @@ impl Default for PanelConfig {
             secure_cookies: false,
             session_hours: default_session_hours(),
             allowed_origins: Vec::new(),
+            dist_dir: default_dist_dir(),
         }
     }
 }
@@ -122,6 +127,9 @@ fn default_data_dir() -> PathBuf {
 fn default_panel_dir() -> PathBuf {
     PathBuf::from("/usr/share/nexus/panel")
 }
+fn default_dist_dir() -> PathBuf {
+    PathBuf::from("/usr/share/nexus/dist")
+}
 fn default_session_hours() -> u64 {
     24 * 7
 }
@@ -150,6 +158,52 @@ impl Config {
     }
 }
 
+/// What `nexus init` sets up: a hub serves the panel, an agent is only controlled.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum Role {
+    Hub,
+    Agent,
+}
+
+/// A first config for `nexus init`. Safe defaults: no host shell, no power control, and for a
+/// hub no password, so it starts in first-run setup and the password is chosen in the browser.
+pub fn initial(role: Role, token: &str, data_dir: &std::path::Path) -> anyhow::Result<String> {
+    if token.len() < 32 || !token.bytes().all(|b| b.is_ascii_hexdigit()) {
+        bail!("the agent token must be at least 32 hexadecimal characters");
+    }
+    let data_dir = data_dir.display().to_string();
+    if data_dir.contains(['"', '\\', '\n']) {
+        bail!("data_dir contains characters that cannot go into nexus.toml");
+    }
+    let panel = match role {
+        Role::Hub => "enabled = true",
+        Role::Agent => "enabled = false",
+    };
+    let s = format!(
+        r#"# Written by `nexus init`. All options: deploy/nexus.example.toml in the Nexus sources.
+listen = "0.0.0.0:8790"
+data_dir = "{data_dir}"
+agent_token = "{token}"
+
+# Only these addresses or networks may connect (loopback always may), e.g. ["192.168.1.0/24"].
+# allow_from = []
+
+[panel]
+{panel}
+
+[features]
+docker = true
+container_exec = true
+host_shell = false
+power = false
+"#
+    );
+    // Whatever we write must load.
+    let cfg: Config = toml::from_str(&s)?;
+    cfg.validate()?;
+    Ok(s)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -166,6 +220,26 @@ mod tests {
         assert!(!c.panel.enabled);
         assert!(c.features.docker && c.features.container_exec);
         assert!(!c.features.host_shell && !c.features.power);
+    }
+
+    #[test]
+    fn initial_configs_load() {
+        let t = "ab".repeat(32);
+        let hub = parse(&initial(Role::Hub, &t, std::path::Path::new("/var/lib/nexus")).unwrap()).unwrap();
+        assert!(hub.panel.enabled && hub.panel.password_hash.is_none());
+        assert!(!hub.features.host_shell && !hub.features.power);
+        let agent = parse(&initial(Role::Agent, &t, std::path::Path::new("/data")).unwrap()).unwrap();
+        assert!(!agent.panel.enabled);
+        assert_eq!(agent.data_dir, PathBuf::from("/data"));
+        assert!(
+            initial(
+                Role::Agent,
+                "not-hex-at-all-but-long-enough-0000000",
+                std::path::Path::new("/d")
+            )
+            .is_err()
+        );
+        assert!(initial(Role::Agent, &t, std::path::Path::new("/d\"x")).is_err());
     }
 
     #[test]

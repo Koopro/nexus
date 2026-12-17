@@ -7,7 +7,17 @@ const props = defineProps<{ initialName?: string; initialUrl?: string; installed
 const emit = defineEmits<{ added: [name: string]; cancel: [] }>()
 
 const toast = useToast()
+const { t } = useI18n()
 const { refresh } = useNodes()
+
+// What this hub can hand out: its installer and builds per CPU type (see scripts/install.sh).
+const { data: dist } = useFetch<{ script: boolean; arches: string[]; source: boolean }>('/api/install', {
+  server: false,
+  default: () => ({ script: false, arches: [], source: false }),
+})
+const hubUrl = import.meta.client ? window.location.origin : ''
+// Another machine cannot reach the hub as localhost.
+const hubIsLocal = computed(() => /^https?:\/\/(localhost|127\.|\[::1\])/.test(hubUrl))
 
 // Kept for the browser session, so leaving the page while the Pi builds doesn't lose the token
 // that is already in the command.
@@ -34,6 +44,11 @@ function normalizedUrl() {
   return /:\d+(\/|$)/.test(withScheme.replace(/^https?:\/\//, '')) ? withScheme : `${withScheme.replace(/\/$/, '')}:8790`
 }
 
+const oneLiner = computed(
+  () => `curl -fsSL ${hubUrl}/install.sh | sudo NEXUS_FROM=${hubUrl} NEXUS_AGENT_TOKEN=${form.token} sh -s agent`,
+)
+
+// Without the installer on the hub (built by hand, or pnpm dev): copy the source and build there.
 // git archive packs only the source, not agent/target or node_modules (gigabytes).
 const copyCmd = computed(() => [`git -C Nexus archive -o nexus.tar HEAD`, `scp nexus.tar USER@${host.value}:~/`].join('\n'))
 const installCmd = computed(() =>
@@ -53,7 +68,7 @@ async function copy(which: string, text: string) {
     copied.value = which
     setTimeout(() => (copied.value = null), 1500)
   } else {
-    toast.add({ title: 'Could not copy', description: 'Select the text and copy it by hand.', color: 'warning' })
+    toast.add({ title: t('install.copyFailed'), description: t('install.copyByHand'), color: 'warning' })
   }
 }
 
@@ -66,7 +81,7 @@ async function connect() {
       method: 'POST',
       body: { name, url: normalizedUrl(), token: mode.value === 'new' ? form.token : existingToken.value.trim() },
     })
-    toast.add({ title: `${name} is connected`, color: 'success', icon: 'i-lucide-circle-check' })
+    toast.add({ title: t('install.connected', { name }), color: 'success', icon: 'i-lucide-circle-check' })
     sessionStorage.removeItem(STORE)
     Object.assign(form, { name: '', url: '', token: newAgentToken() })
     existingToken.value = ''
@@ -75,7 +90,7 @@ async function connect() {
   } catch (e) {
     const msg = apiError(e)
     error.value = /could not reach/i.test(msg)
-      ? `${msg}. Is the install finished, and is port 8790 open on that machine?`
+      ? `${msg}. ${t('install.unreachableHint')}`
       : msg
   } finally {
     busy.value = false
@@ -88,8 +103,8 @@ async function connect() {
     <UTabs
       v-model="mode"
       :items="[
-        { label: 'Install Nexus there', value: 'new' },
-        { label: 'Already installed', value: 'existing' },
+        { label: $t('install.tabNew'), value: 'new' },
+        { label: $t('install.tabExisting'), value: 'existing' },
       ]"
       :content="false"
       size="sm"
@@ -98,41 +113,58 @@ async function connect() {
 
     <form class="mt-5 space-y-5" @submit.prevent="connect">
       <div class="grid gap-4 sm:grid-cols-2">
-        <UFormField label="Name">
+        <UFormField :label="$t('install.name')">
           <UInput v-model="form.name" placeholder="Raspberry Pi" class="w-full" />
         </UFormField>
-        <UFormField label="Address" :hint="form.url.trim() ? normalizedUrl() : 'IP or host name'" :ui="{ hint: 'font-mono text-xs' }">
+        <UFormField :label="$t('install.address')" :hint="form.url.trim() ? normalizedUrl() : $t('install.addressHint')" :ui="{ hint: 'font-mono text-xs' }">
           <UInput v-model="form.url" placeholder="192.168.1.50" class="w-full font-mono" />
         </UFormField>
       </div>
 
-      <ol v-if="mode === 'new'" class="space-y-4 text-sm">
+      <ol v-if="mode === 'new' && dist.script" class="space-y-4 text-sm">
         <li>
-          <p><span class="num mr-1.5 text-muted">1</span>Copy Nexus onto the machine. On your PC, in the folder that holds Nexus:</p>
+          <p><span class="num mr-1.5 text-muted">1</span>{{ $t('install.runThis') }}</p>
           <div class="mt-1.5 flex items-start gap-1 rounded-lg bg-elevated px-3 py-2">
-            <pre class="min-w-0 flex-1 overflow-x-auto font-mono text-xs leading-5">{{ copyCmd }}</pre>
-            <UButton size="xs" color="neutral" variant="ghost" :icon="copied === 'scp' ? 'i-lucide-check' : 'i-lucide-copy'" aria-label="Copy command" @click="copy('scp', copyCmd)" />
+            <pre class="min-w-0 flex-1 overflow-x-auto font-mono text-xs leading-5">{{ oneLiner }}</pre>
+            <UButton size="xs" color="neutral" variant="ghost" :icon="copied === 'one' ? 'i-lucide-check' : 'i-lucide-copy'" :aria-label="$t('install.copyCommand')" @click="copy('one', oneLiner)" />
           </div>
-          <p class="mt-1 text-xs text-muted">Replace USER with your login there, such as <code>pi</code>. Works in Windows PowerShell, macOS and Linux.</p>
-        </li>
-        <li>
-          <p><span class="num mr-1.5 text-muted">2</span>On that machine, build and install. The token is already in the last line:</p>
-          <div class="mt-1.5 flex items-start gap-1 rounded-lg bg-elevated px-3 py-2">
-            <pre class="min-w-0 flex-1 overflow-x-auto font-mono text-xs leading-5">{{ installCmd }}</pre>
-            <UButton size="xs" color="neutral" variant="ghost" :icon="copied === 'install' ? 'i-lucide-check' : 'i-lucide-copy'" aria-label="Copy install commands" @click="copy('install', installCmd)" />
-          </div>
+          <UAlert v-if="hubIsLocal" class="mt-2" color="warning" variant="subtle" icon="i-lucide-triangle-alert" :title="$t('install.localHub')" />
           <p class="mt-1 text-xs text-muted">
-            For Debian-based systems: Raspberry Pi OS, Ubuntu, Debian, OpenMediaVault, TrueNAS SCALE. The first build takes 5 to 15 minutes on a Pi.
-            Keep this page open or come back later: the token stays the same.
+            {{ $t('install.oneLinerNote') }}
+            <template v-if="dist.arches.length">{{ $t('install.readyBuilds', { arches: dist.arches.join(', ') }) }}</template>
+            {{ dist.source ? $t('install.otherBuilt') : $t('install.otherUnsupported') }}
+            {{ $t('install.tokenKept') }}
           </p>
         </li>
         <li>
-          <p><span class="num mr-1.5 text-muted">3</span>When it says it's running, connect.</p>
+          <p><span class="num mr-1.5 text-muted">2</span>{{ $t('install.whenRunning') }}</p>
         </li>
       </ol>
 
-      <UFormField v-else label="Token" hint="Shown at the end of the install, or: sudo grep agent_token /etc/nexus/nexus.toml" :ui="{ hint: 'font-mono text-xs' }">
-        <UInput v-model="existingToken" type="password" placeholder="64 characters" class="w-full font-mono" />
+      <ol v-else-if="mode === 'new'" class="space-y-4 text-sm">
+        <li>
+          <p><span class="num mr-1.5 text-muted">1</span>{{ $t('install.manualCopy') }}</p>
+          <div class="mt-1.5 flex items-start gap-1 rounded-lg bg-elevated px-3 py-2">
+            <pre class="min-w-0 flex-1 overflow-x-auto font-mono text-xs leading-5">{{ copyCmd }}</pre>
+            <UButton size="xs" color="neutral" variant="ghost" :icon="copied === 'scp' ? 'i-lucide-check' : 'i-lucide-copy'" :aria-label="$t('install.copyCommand')" @click="copy('scp', copyCmd)" />
+          </div>
+          <p class="mt-1 text-xs text-muted">{{ $t('install.manualCopyNote') }}</p>
+        </li>
+        <li>
+          <p><span class="num mr-1.5 text-muted">2</span>{{ $t('install.manualBuild') }}</p>
+          <div class="mt-1.5 flex items-start gap-1 rounded-lg bg-elevated px-3 py-2">
+            <pre class="min-w-0 flex-1 overflow-x-auto font-mono text-xs leading-5">{{ installCmd }}</pre>
+            <UButton size="xs" color="neutral" variant="ghost" :icon="copied === 'install' ? 'i-lucide-check' : 'i-lucide-copy'" :aria-label="$t('install.copyCommand')" @click="copy('install', installCmd)" />
+          </div>
+          <p class="mt-1 text-xs text-muted">{{ $t('install.manualBuildNote') }} {{ $t('install.tokenKept') }}</p>
+        </li>
+        <li>
+          <p><span class="num mr-1.5 text-muted">3</span>{{ $t('install.whenRunning') }}</p>
+        </li>
+      </ol>
+
+      <UFormField v-else :label="$t('install.token')" :hint="$t('install.tokenHint')" :ui="{ hint: 'font-mono text-xs' }">
+        <UInput v-model="existingToken" type="password" :placeholder="$t('install.tokenPlaceholder')" class="w-full font-mono" />
       </UFormField>
 
       <UAlert v-if="error" color="error" variant="subtle" :title="error" icon="i-lucide-circle-alert" />
@@ -141,9 +173,9 @@ async function connect() {
           type="submit"
           :loading="busy"
           :disabled="!form.name.trim() || !form.url.trim() || (mode === 'existing' && !existingToken.trim())"
-          :label="busy ? 'Testing connection…' : 'Connect'"
+          :label="busy ? $t('install.testing') : $t('install.connect')"
         />
-        <UButton v-if="cancelable" color="neutral" variant="ghost" label="Cancel" @click="emit('cancel')" />
+        <UButton v-if="cancelable" color="neutral" variant="ghost" :label="$t('common.cancel')" @click="emit('cancel')" />
       </div>
     </form>
   </div>

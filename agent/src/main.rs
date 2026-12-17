@@ -35,6 +35,10 @@ use tower_http::{
 
 use crate::{config::Config, system::SharedMetrics};
 
+#[cfg(target_env = "musl")]
+#[global_allocator]
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 #[derive(Clone)]
@@ -78,6 +82,20 @@ enum Cmd {
     GenToken,
     /// Read a password from stdin and print its Argon2 hash for panel.password_hash.
     HashPassword,
+    /// Write a first nexus.toml with safe defaults, unless one exists.
+    Init {
+        /// hub serves the web panel; agent is a machine the hub controls.
+        #[arg(value_enum)]
+        role: config::Role,
+        /// Token the hub uses to reach this machine (hex). A new one is made if not given.
+        #[arg(long, env = "NEXUS_AGENT_TOKEN", hide_env_values = true)]
+        token: Option<String>,
+        #[arg(long, default_value = "/var/lib/nexus")]
+        data_dir: PathBuf,
+        /// Replace an existing config.
+        #[arg(long)]
+        force: bool,
+    },
 }
 
 #[tokio::main]
@@ -85,12 +103,16 @@ async fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
     match cli.cmd.unwrap_or(Cmd::Serve) {
         Cmd::GenToken => {
-            let mut b = [0u8; 32];
-            rand::fill(&mut b);
-            println!("{}", hex::encode(b));
+            println!("{}", new_token());
             Ok(())
         }
         Cmd::HashPassword => hash_password(),
+        Cmd::Init {
+            role,
+            token,
+            data_dir,
+            force,
+        } => init(&cli.config, role, token, &data_dir, force),
         Cmd::Serve => serve(cli.config).await,
     }
 }
@@ -106,6 +128,30 @@ fn hash_password() -> anyhow::Result<()> {
         .hash_password(pw.as_bytes())
         .map_err(|e| anyhow::anyhow!("hashing failed: {e}"))?;
     println!("{hash}");
+    Ok(())
+}
+
+fn new_token() -> String {
+    let mut b = [0u8; 32];
+    rand::fill(&mut b);
+    hex::encode(b)
+}
+
+fn init(
+    path: &std::path::Path,
+    role: config::Role,
+    token: Option<String>,
+    data_dir: &std::path::Path,
+    force: bool,
+) -> anyhow::Result<()> {
+    if path.exists() && !force {
+        eprintln!("Keeping existing {}", path.display());
+        return Ok(());
+    }
+    let token = token.filter(|t| !t.is_empty()).unwrap_or_else(new_token);
+    let toml = config::initial(role, &token, data_dir)?;
+    setup::write_private(path, toml.as_bytes())?;
+    eprintln!("Wrote {}", path.display());
     Ok(())
 }
 
@@ -154,10 +200,7 @@ async fn serve(config_path: PathBuf) -> anyhow::Result<()> {
         sessions: Arc::default(),
         login_guard: Arc::default(),
         panel_csp: None,
-        http: reqwest::Client::builder()
-            .connect_timeout(std::time::Duration::from_secs(5))
-            .timeout(std::time::Duration::from_secs(30))
-            .build()?,
+        http: http_client()?,
     };
 
     if state.cfg.panel.enabled
@@ -190,6 +233,26 @@ async fn serve(config_path: PathBuf) -> anyhow::Result<()> {
     .with_graceful_shutdown(shutdown())
     .await?;
     Ok(())
+}
+
+/// Client for reaching other machines. A minimal system without CA certificates (no
+/// ca-certificates package) must still start: then plain http works and https fails per request.
+fn http_client() -> anyhow::Result<reqwest::Client> {
+    let builder = || {
+        reqwest::Client::builder()
+            .connect_timeout(std::time::Duration::from_secs(5))
+            .timeout(std::time::Duration::from_secs(30))
+    };
+    match builder().build() {
+        Ok(c) => Ok(c),
+        Err(e) => {
+            tracing::warn!(
+                "no CA certificates on this system ({e}); https:// machines cannot be reached \
+                 until the ca-certificates package is installed"
+            );
+            Ok(builder().tls_certs_only([]).build()?)
+        }
+    }
 }
 
 async fn shutdown() {
@@ -259,6 +322,7 @@ pub fn build_app(state: AppState) -> Router {
             .route("/api/nodes", get(nodes::list).post(nodes::add))
             .route("/api/nodes/{id}", delete(nodes::remove))
             .route("/api/setup/guide", post(setup::set_guide))
+            .route("/api/install", get(install_info))
             .route(
                 "/api/nodes/{id}/{*rest}",
                 any(
@@ -291,7 +355,17 @@ pub fn build_app(state: AppState) -> Router {
         let spa = Router::new()
             .fallback_service(spa)
             .layer(middleware::from_fn(cache_headers));
-        app = app.merge(hub.layer(api_compression())).fallback_service(spa);
+        // Install script and release archives for machines being added. No login: the machine
+        // fetching them has none, and they hold no secrets (allow_from still applies).
+        let dist = &state.cfg.panel.dist_dir;
+        let downloads = Router::new()
+            .route_service("/install.sh", ServeFile::new(dist.join("install.sh")))
+            .nest_service("/dist", ServeDir::new(dist))
+            .layer(middleware::from_fn(no_cache));
+        app = app
+            .merge(hub.layer(api_compression()))
+            .merge(downloads)
+            .fallback_service(spa);
     }
 
     // Outermost first: drop disallowed addresses, then cross-site requests, then add headers.
@@ -323,6 +397,40 @@ async fn cache_headers(req: Request, next: middleware::Next) -> Response {
     res.headers_mut()
         .insert(header::CACHE_CONTROL, HeaderValue::from_static(value));
     res
+}
+
+async fn no_cache(req: Request, next: middleware::Next) -> Response {
+    let mut res = next.run(req).await;
+    res.headers_mut()
+        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
+    res
+}
+
+/// What the hub can hand out to a new machine: prebuilt archives per CPU type, and whether a
+/// source archive is there to build from on a CPU type without one.
+async fn install_info(State(state): State<AppState>) -> Json<Value> {
+    let dir = state.cfg.panel.dist_dir.clone();
+    let (arches, source, script) = tokio::task::spawn_blocking(move || {
+        let mut arches: Vec<String> = std::fs::read_dir(&dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|e| {
+                let name = e.file_name().into_string().ok()?;
+                let arch = name.strip_prefix("nexus-linux-")?.strip_suffix(".tar.gz")?;
+                Some(arch.to_owned())
+            })
+            .collect();
+        arches.sort();
+        (
+            arches,
+            dir.join("nexus-src.tar.gz").is_file(),
+            dir.join("install.sh").is_file(),
+        )
+    })
+    .await
+    .unwrap_or_default();
+    Json(json!({ "script": script, "arches": arches, "source": source }))
 }
 
 async fn info(State(state): State<AppState>) -> Json<Value> {

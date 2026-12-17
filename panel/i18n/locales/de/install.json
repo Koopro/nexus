@@ -1,0 +1,31 @@
+{
+  "install": {
+    "tabNew": "Nexus dort installieren",
+    "tabExisting": "Schon installiert",
+    "name": "Name",
+    "address": "Adresse",
+    "addressHint": "IP oder Hostname",
+    "runThis": "Führe das auf dem Gerät in einem Terminal aus (zum Beispiel per SSH):",
+    "oneLinerNote": "Nexus wird von diesem Hub geladen, das Gerät braucht also kein Internet. Läuft auf Linux mit systemd: Raspberry Pi OS, Ubuntu, Debian, OpenMediaVault, TrueNAS SCALE.",
+    "readyBuilds": "Fertig zum Installieren für {arches}.",
+    "otherBuilt": "Andere CPU-Typen bauen Nexus zuerst auf dem Gerät (10 bis 30 Minuten auf einem Pi).",
+    "otherUnsupported": "Andere CPU-Typen kann dieser Hub noch nicht installieren.",
+    "tokenKept": "Lass die Seite offen oder komm später zurück: Der Token bleibt gleich.",
+    "localHub": "Du hast das Panel über localhost geöffnet, das andere Gerät erreicht das nicht. Öffne es über die LAN-Adresse dieses Hubs und kopiere dann den Befehl.",
+    "whenRunning": "Wenn es läuft, verbinde es.",
+    "manualCopy": "Kopiere Nexus auf das Gerät. Auf deinem PC, im Ordner mit Nexus:",
+    "manualCopyNote": "Ersetze USER durch deinen Login dort, zum Beispiel pi. Geht in Windows PowerShell, macOS und Linux.",
+    "manualBuild": "Auf dem Gerät bauen und installieren. Der Token steht schon in der letzten Zeile:",
+    "manualBuildNote": "Dieser Hub hat keinen Installer zum Verteilen (er wurde nicht mit scripts/install.sh installiert), also baut das Gerät Nexus selbst. Der erste Build dauert auf einem Pi 5 bis 15 Minuten.",
+    "copyCommand": "Befehl kopieren",
+    "copyFailed": "Kopieren ging nicht",
+    "copyByHand": "Markiere den Text und kopiere ihn von Hand.",
+    "token": "Token",
+    "tokenHint": "Steht am Ende der Installation, oder: sudo grep agent_token /etc/nexus/nexus.toml",
+    "tokenPlaceholder": "64 Zeichen",
+    "testing": "Verbindung wird geprüft…",
+    "connect": "Verbinden",
+    "connected": "{name} ist verbunden",
+    "unreachableHint": "Ist die Installation fertig und Port 8790 auf dem Gerät offen?"
+  }
+}

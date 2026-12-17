@@ -39,6 +39,78 @@ proxied the same way.
 | Nodes | Add a Pi or NAS by address and token; the hub tests the connection before saving |
 | Network map | Finds every device on the LAN (router, switches, access points, NAS, PCs, phones, TVs, smart home) and draws the network as an interactive map; managed switches show which port each device is on; new and offline devices stand out |
 
+## Install
+
+Nexus runs on every machine you want to see. One of them, the **hub**, also serves the web
+panel; put it on something that is always on (home server, NAS, Pi). Every other machine runs it
+as an **agent** without the panel. Your desktop needs nothing: you just open the panel.
+Linux with systemd on amd64, arm64 (Pi 3/4/5 with 64-bit OS) or armv7 (32-bit Pi OS). Release
+builds are static, so they run on any distribution.
+
+### The hub
+
+From a release:
+
+```sh
+curl -fsSL https://github.com/Koopro/nexus/releases/latest/download/install.sh | sudo sh -s hub
+```
+
+Or from a source checkout, after [building](#build): `sudo ./scripts/install.sh hub`.
+
+It prints the panel address and a one-time **setup code**. Open the address, enter the code and
+choose the panel password. The setup guide then walks you through adding machines, the network
+map and a security check. (Show the code again with `sudo nexusctl setup-code`; it is also in the
+log. Ten wrong codes lock setup until Nexus restarts. A `panel.password_hash` in nexus.toml skips
+browser setup.)
+
+### Other machines
+
+The panel's **Add a machine** gives you one command with a token it made, so nothing has to be
+copied back:
+
+```sh
+curl -fsSL http://HUB:8790/install.sh | sudo NEXUS_FROM=http://HUB:8790 NEXUS_AGENT_TOKEN=... sh -s agent
+```
+
+The machine downloads Nexus **from your hub**, so it needs no internet and no GitHub. The hub
+hands out the installer (`/install.sh`) and its builds (`/dist/`) without a login (`allow_from`
+still applies). A hub installed from a release has builds for every CPU type. A hub installed from
+a checkout has its own type, plus anything you packed into `dist/` with `scripts/package.sh`; for
+other types it hands out the source and the machine builds Nexus itself (10 to 30 minutes on a Pi,
+Rust is installed to `/var/cache/nexus`).
+
+### Managing an installation
+
+The installer stays on the machine as `nexusctl`:
+
+```sh
+sudo nexusctl update             # newest version from where it was installed (hub or release)
+sudo nexusctl status             # version, role, service state, address
+sudo nexusctl setup-code         # the hub's one-time setup code
+sudo nexusctl logs               # follow the log
+sudo nexusctl uninstall          # remove Nexus, keep /etc/nexus and /var/lib/nexus
+sudo nexusctl uninstall --purge  # remove everything
+```
+
+Update the hub first, then `nexusctl update` on each agent fetches the hub's new build.
+
+The installer puts the binary in `/usr/local/bin/nexus`, the panel in `/usr/share/nexus`, writes
+`/etc/nexus/nexus.toml` (mode 600, via `nexus init`) only if there is none, and runs the `nexus`
+systemd service on port 8790. Downloads are checked against `SHA256SUMS`.
+
+### Docker
+
+```sh
+docker compose up -d
+docker compose logs nexus   # shows the setup code
+```
+
+No preparation: the first start writes `nexus.toml` into the `nexus-data` volume (mount your own
+at `/etc/nexus/nexus.toml` to manage it yourself). The image comes from
+`ghcr.io/koopro/nexus`; until one is published, use `docker compose up -d --build`. Set
+`NEXUS_ROLE: agent` (and `NEXUS_AGENT_TOKEN`) to run an agent instead. A native install gives
+the most accurate disk stats.
+
 ## Build
 
 You need Rust (stable) and Node.js 22 with pnpm.
@@ -48,42 +120,25 @@ cd agent && cargo build --release            # -> agent/target/release/nexus
 cd ../panel && pnpm install && pnpm build     # -> panel/.output/public
 ```
 
-For a Raspberry Pi (64-bit OS), build on the Pi itself with the same `cargo build --release`, or
-cross-compile from another machine with [cross](https://github.com/cross-rs/cross):
-`cross build --release --target aarch64-unknown-linux-gnu`. CI also builds an arm64 binary.
-
-## Install
-
-Nexus runs on every machine you want to see. One of them, the **hub**, also serves the web
-panel; put it on something that is always on (home server, NAS, Pi). Every other machine runs it
-as an **agent** without the panel. Your desktop needs nothing: you just open the panel.
-
-On the hub:
+Static builds for other machines, as the releases have them, with
+[cargo-zigbuild](https://github.com/rust-cross/cargo-zigbuild) (`pip install ziglang cargo-zigbuild`):
 
 ```sh
-sudo ./scripts/install.sh hub
+rustup target add aarch64-unknown-linux-musl
+cd agent && cargo zigbuild --release --target aarch64-unknown-linux-musl
+cd .. && ./scripts/package.sh agent/target/aarch64-unknown-linux-musl/release/nexus arm64
+# -> dist/nexus-linux-arm64.tar.gz; reinstall the hub from the checkout to hand it out
 ```
 
-It prints the panel address and a one-time **setup code**. Open the address, enter the code and
-choose the panel password. The setup guide then walks you through adding machines, the network
-map and a security check. (Show the code again with `sudo cat /var/lib/nexus/setup-code`; it is
-also in the log. Ten wrong codes lock setup until Nexus restarts. A `panel.password_hash` in
-nexus.toml skips browser setup.)
+Targets: `x86_64-unknown-linux-musl` (amd64), `aarch64-unknown-linux-musl` (arm64),
+`armv7-unknown-linux-musleabihf` (armv7).
 
-For each other machine (Pi, NAS), the panel's **Add a machine** guide gives you the exact
-commands, with a token it created, so nothing has to be copied back. By hand it is:
+### Releases
 
-```sh
-sudo ./scripts/install.sh agent   # or: sudo NEXUS_AGENT_TOKEN=<hex> ./scripts/install.sh agent
-```
-
-Without a preset token the agent install prints its address and token; add it under **Manage machines**.
-
-The script installs `/usr/local/bin/nexus`, writes `/etc/nexus/nexus.toml` (mode 600) with a fresh
-token, and starts the `nexus` systemd service. Port 8790 by default.
-
-Prefer Docker for the hub? `compose.yaml` runs it with host networking and the Docker socket;
-create `./nexus.toml` first. Native install gives the most accurate disk stats.
+Pushing a tag such as `v2.0.0-alpha.2` to GitHub runs `.github/workflows/release.yml`: static
+builds for all three CPU types, the source archive, `SHA256SUMS`, `install.sh` and a multi-arch
+image on ghcr.io. The one-line hub install needs those release files to be downloadable without a
+login, so the repository (or at least its releases) must be public.
 
 ## Configuration
 

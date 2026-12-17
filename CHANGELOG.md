@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- Easier install:
+  - Adding a machine is one command from the panel: `curl http://HUB:8790/install.sh | sudo ... sh -s agent`.
+    The hub hands out the installer and its builds, so the machine needs no internet, no source
+    copy and no Rust. For a CPU type the hub has no build for, the machine builds from source the
+    hub hands out.
+  - Static release builds for amd64, arm64 and armv7 (musl, mimalloc) that run on any Linux, a
+    release workflow that publishes them with checksums and a multi-arch image on ghcr.io, and
+    `scripts/package.sh` to make them locally.
+  - The installer stays as `nexusctl`: `update`, `uninstall [--purge]`, `status`, `setup-code`,
+    `logs`. It checks downloads against SHA256SUMS, swaps files atomically, waits until the
+    service answers and shows the log if it doesn't.
+  - New `nexus init hub|agent` writes a first nexus.toml with safe defaults.
+  - Docker: `docker compose up -d` works without a nexus.toml (written into the data volume on
+    first start); `NEXUS_ROLE=agent` runs an agent.
+  - Nexus no longer refuses to start on systems without CA certificates.
+  - The "Add a machine" dialog is in English and German.
 - Security hardening:
   - Changes and console/shell WebSockets made with a session cookie must come from the panel's
     own origin. Before, any other web app on the same IP or domain (another port, a container)
