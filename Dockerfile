@@ -38,6 +38,9 @@ COPY --from=bundle /bundle/nexus/nexus /usr/local/bin/nexus
 COPY --from=bundle /bundle/nexus/panel /usr/share/nexus/panel
 COPY --from=bundle /dist /usr/share/nexus/dist
 COPY deploy/docker-entrypoint.sh /usr/local/bin/nexus-entrypoint
+# Stacks run through the Docker Compose CLI, talking to the host's Docker over the socket.
+COPY --from=docker:cli /usr/local/bin/docker /usr/local/bin/docker
+COPY --from=docker:cli /usr/local/libexec/docker/cli-plugins/docker-compose /usr/local/libexec/docker/cli-plugins/docker-compose
 EXPOSE 8790
 VOLUME ["/var/lib/nexus"]
 ENTRYPOINT ["/usr/local/bin/nexus-entrypoint"]

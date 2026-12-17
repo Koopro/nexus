@@ -31,7 +31,9 @@ proxied the same way.
 | --- | --- |
 | Overview | All nodes at a glance: online state, CPU, memory, disk, running containers |
 | Node dashboard | Live CPU, memory and network charts (10 min history), per-core load, disks, interfaces, temperatures, uptime, load |
-| Containers | List with filter, start, stop, restart; Compose stack names; per-container CPU, memory and network |
+| Containers | List with filter, start, stop, restart; per-container CPU, memory and network; create, edit (recreate with rollback), duplicate, rename, remove, update to a newer image |
+| Stacks | Docker Compose stacks: write or paste a compose file and `.env`, deploy, pull and redeploy, start, stop, take down; take over stacks started by Portainer or by hand ([docs/docker.md](docs/docker.md)) |
+| Images, volumes, networks | Pull, remove and prune images; check registries for newer images and update the containers on them; create and remove volumes and networks (bridge, macvlan, ipvlan), connect containers; disk usage and cleanup; private registry logins |
 | Logs | Live log stream (last 500 lines, then follows) |
 | Console | Interactive terminal inside a container (bash, or sh), with custom command and user |
 | Host terminal | Shell on the machine itself (off by default) |
@@ -235,6 +237,7 @@ All routes need `Authorization: Bearer <agent_token>` or a panel session.
 | WS | `/api/v1/containers/{id}/exec?cmd=&user=` | Console |
 | WS | `/api/v1/shell` | Host shell |
 | POST | `/api/v1/power/{reboot\|shutdown}` | Power |
+| | `/api/v1/stacks`, `/images`, `/volumes`, `/networks`, `/registries`, `/jobs`, `/docker/usage` | Managing Docker; see [docs/docker.md](docs/docker.md) |
 | GET | `/api/v1/network` | Devices and links found on this node's LAN, scan status |
 | POST | `/api/v1/network/scan` | Start a scan now |
 | GET, POST | `/api/v1/homeassistant` | Home Assistant instances with status, and ones found on the network; connect one |
@@ -254,8 +257,7 @@ Terminal WebSockets carry keystrokes and output as binary frames, and resizes as
 ## Roadmap
 
 - NAS and media server integrations (storage pools, SMART, Jellyfin/Plex status)
-- Compose stack actions (up, down, pull and recreate)
-- Image updates and pruning
+- Scheduled image updates
 - Alerts (disk full, container down) with ntfy
 - Prebuilt release binaries for amd64 and arm64
 

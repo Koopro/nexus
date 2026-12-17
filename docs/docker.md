@@ -1,0 +1,115 @@
+# Managing Docker (instead of Portainer)
+
+Every machine's page has tabs for **Containers**, **Stacks**, **Images**, **Volumes** and
+**Networks**. Everything runs on the machine itself through its Nexus agent, so it works the
+same for the hub and for a Pi or NAS added to it.
+
+Turn it off per machine with `docker_manage = false` under `[features]` in `nexus.toml`;
+listing, logs, consoles and start/stop stay available as long as `docker = true`.
+
+## Stacks
+
+A stack is a Docker Compose project. Nexus keeps the files of the stacks it manages in
+`data_dir/stacks/<name>/` (`compose.yaml`, `.env`, `stack.json`, readable only by the Nexus
+user) and runs `docker compose --project-name <name>` for deploy, update (pull and redeploy),
+start, stop, restart and take down. A save is checked with `docker compose config` first and
+rejected with compose's own message if the file is wrong.
+
+Needs the Docker Compose plugin on the machine (`docker compose version`). Docker's official
+packages include it (`docker-compose-plugin`); the standalone `docker-compose` also works. The
+Nexus container image ships the CLI and the plugin.
+
+## Moving off Portainer
+
+1. Open **Stacks**. Stacks Portainer started are listed with the label *From Portainer*.
+2. Open one and press **Take over**. Nexus copies its compose file and its `stack.env`/`.env`
+   from Portainer's data volume. The running containers are not touched.
+3. From now on edit and deploy it in Nexus. The compose project name stays the same, so the
+   next deploy updates the same containers.
+4. When every stack is taken over, stop and remove the Portainer container. Keep the
+   `portainer_data` volume until you are sure: if a compose file uses relative paths like
+   `./config:/config`, Nexus keeps pointing them at the old folder inside that volume (the stack
+   page says so). Move that data to an absolute path and change the file to drop the dependency.
+
+Nexus finds Portainer's files by translating `/data/compose/<id>/…` through the mounts of the
+Portainer container, so the Portainer container must still exist when you take over (it may be
+stopped). If the file can't be read, paste it into the stack page and save: that takes the
+stack over too. Stacks Portainer pulled from Git have to be pasted the same way.
+
+Running Nexus itself in Docker: relative paths in compose files resolve inside the Nexus
+container, which Docker on the host doesn't see. Use absolute paths or named volumes there, and
+mount `/var/lib/docker/volumes` read-only into the Nexus container if it should read
+Portainer's files. A native install has neither limitation.
+
+## Containers
+
+**New container** and **Edit** use the same form: image, name, command, ports, volumes (a
+volume name or an absolute host path), environment, restart policy, networks, labels, memory
+and CPU limits, hostname, user, privileged.
+
+Editing recreates the container, as Docker can't change these settings in place. Nexus renames
+and stops the old container, creates the new one, connects its networks and starts it; if any
+step fails the old container is renamed back and started again. Settings the form doesn't show
+(devices, capabilities, log driver, healthcheck, DNS, …) are carried over unchanged, and
+anonymous volumes are handed to the new container so their data stays. Values that came from the
+image (its environment, command, entrypoint, labels) are left out, so a newer image brings its
+own.
+
+Containers of a Compose stack can be edited too, but the next deploy of the stack undoes it; the
+form says so and links the stack.
+
+## Image updates
+
+**Images → Check for updates** asks each registry for the current digest of every image a
+container uses (`docker`'s distribution API, with stored logins) and remembers the answer for
+three hours. **Update** pulls the image and moves every container on it over: stacks are
+redeployed with `docker compose up`, standalone containers are recreated as above. A container
+for an image that was built locally can't be checked.
+
+Nexus won't recreate the container it runs in, as that would stop the update halfway; update
+Nexus itself with `docker compose pull && docker compose up -d` or `nexusctl`.
+
+## Registries
+
+**Images → Registries** stores logins for private registries (GitHub, GitLab, self-hosted) per
+machine in `data_dir/registries.json` (mode 0600). Passwords and tokens are never sent back to
+the panel. They're used for pulls, update checks and stack deploys; for compose, Nexus writes a
+temporary Docker config with these logins merged into the user's own and deletes it afterwards.
+
+## Long-running tasks
+
+Pulls, deploys, updates and recreations run as background jobs on the machine. The panel shows
+their log live; closing the dialog doesn't stop them. `GET /api/v1/jobs` lists the last 50,
+`GET /api/v1/jobs/{id}?from=N` returns new log lines.
+
+## API
+
+All under `/api/v1` on a node (through the hub: `/api/nodes/{node}/…`).
+
+| Method | Path | |
+| --- | --- | --- |
+| GET, POST | `/stacks` | List (managed and found), create `{name, compose, env, deploy}` |
+| GET, PUT, DELETE | `/stacks/{name}` | Files and containers; save (`deploy`); take down and forget (`?volumes=true` deletes volumes) |
+| POST | `/stacks/{name}/{deploy\|update\|start\|stop\|restart\|down}` | Job |
+| POST | `/stacks/{name}/adopt` | Take over a stack started elsewhere |
+| POST | `/containers` | Create `{spec, pull, start}`, job |
+| GET | `/containers/{id}/spec` | Editable settings |
+| POST | `/containers/{id}/recreate` | `{spec?, pull}`; without spec: pull and recreate as is. Job |
+| POST | `/containers/{id}/rename` | `{name}` |
+| DELETE | `/containers/{id}?force=&volumes=` | Remove |
+| GET | `/images` | Images with the containers using them |
+| POST | `/images/pull`, `/images/update` | `{image}`, job |
+| GET, POST | `/images/updates` | Last check results; start a check (job) |
+| POST | `/images/prune` | `{all}` |
+| DELETE | `/images/{id}?force=` | Remove |
+| GET, POST | `/volumes` | List, create `{name, driver}` |
+| DELETE | `/volumes/{name}?force=` | Remove |
+| GET, POST | `/networks` | List, create `{name, driver, subnet, gateway, ip_range, parent, internal, attachable, ipv6}` |
+| DELETE | `/networks/{id}` | Remove |
+| POST | `/networks/{id}/{connect\|disconnect}` | `{container, ip?}` |
+| POST | `/volumes/prune`, `/networks/prune` | Remove unused |
+| GET | `/docker/usage` | Disk usage, compose version |
+| POST | `/docker/prune` | `{containers, images, all_images, networks, volumes, build_cache}` |
+| GET, POST | `/registries` | Logins (without passwords); add `{server, username, password}` |
+| PUT, DELETE | `/registries/{id}` | Change, remove |
+| GET | `/jobs`, `/jobs/{id}?from=N` | Background tasks and their log |

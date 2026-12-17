@@ -38,6 +38,7 @@ session_hours = 168
 
 [features]
 docker = true          # list, start, stop, restart containers and read logs
+docker_manage = true   # create and edit containers, stacks, images, volumes, networks, registry logins
 container_exec = true  # open consoles inside containers
 host_shell = false     # open a shell on this machine, as the user Nexus runs as
 power = false          # reboot and shut down this machine
