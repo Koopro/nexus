@@ -144,7 +144,7 @@ All routes need `Authorization: Bearer <agent_token>` or a panel session.
 | --- | --- | --- |
 | GET | `/api/v1/info` | Name, version, OS, enabled features, Docker version |
 | GET | `/api/v1/system` | Current CPU, memory, disks, networks, temperatures |
-| GET | `/api/v1/system/history` | Last 10 minutes of CPU, memory and network |
+| GET | `/api/v1/system/history` | Last 10 minutes of CPU, memory and network; `?since=<unix time>` returns only newer points |
 | GET | `/api/v1/containers` | All containers |
 | GET | `/api/v1/containers/{id}` | Docker inspect |
 | GET | `/api/v1/containers/{id}/stats` | CPU, memory, network, PIDs |

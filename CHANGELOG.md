@@ -7,6 +7,14 @@
   Managed switches reveal which port each device is on (forwarding tables and LLDP). New and
   offline devices are highlighted, and found Nexus agents can be added as machines in one click.
   Configure under `[discovery]` in nexus.toml.
+- Container stats answer in about 5 ms instead of 1 to 2 s (Docker one-shot mode, CPU usage
+  computed from the previous reading).
+- The container list is cached for 1.5 s and shared by all pollers; container actions clear it.
+- API responses are compressed; the panel ships pre-compressed (.br/.gz) and hashed assets are
+  cached by the browser for a year. First load of the panel drops from about 750 KB to 175 KB.
+- `/api/v1/system/history?since=<unix time>` returns only newer points; the node page fetches
+  the full history once and then only the new points.
+- The overview poller no longer asks for a machine's stats while its node page already does.
 
 ## 2.0.0-alpha.1
 

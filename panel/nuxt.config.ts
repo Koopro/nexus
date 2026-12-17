@@ -23,6 +23,8 @@ export default defineNuxtConfig({
     },
   },
   nitro: {
+    // Pre-compress the build (.br, .gz) so the hub serves ~4x smaller files without spending CPU.
+    compressPublicAssets: { gzip: true, brotli: true },
     devProxy: {
       '/api': { target: process.env.NEXUS_DEV_HUB ?? 'http://127.0.0.1:8790/api', ws: true, changeOrigin: true },
     },

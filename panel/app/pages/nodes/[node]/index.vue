@@ -8,8 +8,21 @@ const entry = computed(() => nodes.value.find((n) => n.id === node.value))
 const { info } = useNodeInfo(node)
 const toast = useToast()
 
-const sys = usePolling(() => api<Snapshot>(nodePath(node.value, 'system')), 2000)
-const hist = usePolling(() => api<HistoryPoint[]>(nodePath(node.value, 'system/history')), 4000)
+const sys = usePolling(async () => {
+  const snap = await api<Snapshot>(nodePath(node.value, 'system'))
+  if (entry.value) shareSnapshot(entry.value, snap)
+  return snap
+}, 2000)
+
+// The full 10-minute history once, then only the points added since the last one we have.
+let histNode = ''
+const hist = usePolling(async (): Promise<HistoryPoint[]> => {
+  const have: HistoryPoint[] = histNode === node.value ? (hist.data.value ?? []) : []
+  const since = have.at(-1)?.t ?? 0
+  const fresh = await api<HistoryPoint[]>(nodePath(node.value, `system/history${since ? `?since=${since}` : ''}`))
+  histNode = node.value
+  return fresh.length ? [...have, ...fresh].slice(-300) : have
+}, 4000)
 
 const s = computed(() => sys.data.value)
 const retrying = ref(false)

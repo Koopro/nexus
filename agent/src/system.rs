@@ -82,7 +82,18 @@ pub struct Point {
 #[derive(Default)]
 pub struct Metrics {
     pub latest: Snapshot,
+    /// `latest` as JSON, serialized once per sample so requests only copy a buffer.
+    pub latest_json: bytes::Bytes,
     pub history: VecDeque<Point>,
+}
+
+impl Metrics {
+    /// History points newer than `since` (unix seconds), serialized as a JSON array.
+    pub fn history_json(&self, since: u64) -> Vec<u8> {
+        let start = self.history.partition_point(|p| p.t <= since);
+        let points: Vec<&Point> = self.history.range(start..).collect();
+        serde_json::to_vec(&points).unwrap_or_else(|_| b"[]".to_vec())
+    }
 }
 
 pub type SharedMetrics = Arc<RwLock<Metrics>>;
@@ -132,6 +143,11 @@ fn sample_loop(shared: SharedMetrics) {
     let mut nets = Networks::new_with_refreshed_list().ok();
     let mut comps = Components::new_with_refreshed_list().ok();
     let mut tick: u64 = 0;
+    // These never change while the process runs; reading them every sample costs file reads.
+    let hostname = System::host_name().unwrap_or_default();
+    let os = System::long_os_version().unwrap_or_default();
+    let kernel = System::kernel_version().unwrap_or_default();
+    let arch = System::cpu_arch();
 
     loop {
         std::thread::sleep(SAMPLE_INTERVAL);
@@ -206,10 +222,10 @@ fn sample_loop(shared: SharedMetrics) {
 
         let snap = Snapshot {
             timestamp: now(),
-            hostname: System::host_name().unwrap_or_default(),
-            os: System::long_os_version().unwrap_or_default(),
-            kernel: System::kernel_version().unwrap_or_default(),
-            arch: System::cpu_arch(),
+            hostname: hostname.clone(),
+            os: os.clone(),
+            kernel: kernel.clone(),
+            arch: arch.clone(),
             uptime_secs: System::uptime().unwrap_or(0),
             load: [load.one, load.five, load.fifteen],
             cpu: Cpu {
@@ -242,8 +258,10 @@ fn sample_loop(shared: SharedMetrics) {
             tx: snap.networks.iter().map(|n| n.tx_rate).sum(),
         };
 
+        let json = bytes::Bytes::from(serde_json::to_vec(&snap).unwrap_or_default());
         let mut m = shared.blocking_write();
         m.latest = snap;
+        m.latest_json = json;
         m.history.push_back(point);
         while m.history.len() > HISTORY_LEN {
             m.history.pop_front();

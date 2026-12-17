@@ -81,6 +81,16 @@ export function useFleet() {
   return { list, issues, states }
 }
 
+/** Stores a snapshot a page fetched itself, so the shared poller can skip that machine. */
+export function shareSnapshot(node: NodeEntry, system: Snapshot) {
+  const states = useState<Record<string, NodeState>>('fleet', () => ({}))
+  const prev = states.value[node.id]
+  states.value = {
+    ...states.value,
+    [node.id]: { containers: null, ...prev, node, system, error: null, seenAt: Date.now(), loading: false },
+  }
+}
+
 /** Starts the shared poller. Call once, from the layout. */
 export function useFleetPoller() {
   const { nodes } = useNodes()
@@ -92,8 +102,12 @@ export function useFleetPoller() {
   async function pollNode(n: NodeEntry, withContainers: boolean) {
     const prev = states.value[n.id]
     const next: NodeState = prev ? { ...prev, node: n } : { node: n, system: null, containers: null, error: null, seenAt: null, loading: true }
+    // A node page polling this machine already keeps its snapshot fresh; don't ask twice.
+    const fresh = prev?.seenAt != null && !prev.error && Date.now() - prev.seenAt < 3500
     await Promise.all([
-      api<Snapshot>(nodePath(n.id, 'system'))
+      fresh
+        ? Promise.resolve()
+        : api<Snapshot>(nodePath(n.id, 'system'))
         .then((s) => {
           next.system = s
           next.error = null
@@ -109,6 +123,12 @@ export function useFleetPoller() {
         : Promise.resolve(),
     ])
     next.loading = false
+    // Keep a snapshot a node page wrote while this request was in flight.
+    const cur = states.value[n.id]
+    if (fresh && cur?.seenAt) {
+      next.system = cur.system
+      next.seenAt = cur.seenAt
+    }
     states.value = { ...states.value, [n.id]: next }
   }
 

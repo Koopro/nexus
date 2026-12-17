@@ -16,14 +16,16 @@ use std::{path::PathBuf, sync::Arc};
 use anyhow::Context;
 use axum::{
     Json, Router,
-    extract::{Path, Request, State},
+    extract::{Path, Query, Request, State},
+    http::{HeaderValue, header},
     middleware,
-    response::IntoResponse,
+    response::{IntoResponse, Response},
     routing::{any, delete, get, post},
 };
 use clap::{Parser, Subcommand};
 use serde_json::{Value, json};
 use tower_http::{
+    compression::CompressionLayer,
     services::{ServeDir, ServeFile},
     trace::TraceLayer,
 };
@@ -37,6 +39,7 @@ pub struct AppState {
     pub cfg: Arc<Config>,
     pub docker: Option<bollard::Docker>,
     pub metrics: SharedMetrics,
+    pub docker_cache: Arc<docker::Cache>,
     pub sessions: Arc<auth::Sessions>,
     pub registry: Arc<nodes::Registry>,
     pub http: reqwest::Client,
@@ -133,6 +136,7 @@ async fn serve(config_path: PathBuf) -> anyhow::Result<()> {
         cfg: Arc::new(cfg),
         docker,
         metrics: system::spawn_sampler(),
+        docker_cache: Arc::default(),
         sessions: Arc::default(),
         http: reqwest::Client::builder()
             .connect_timeout(std::time::Duration::from_secs(5))
@@ -187,6 +191,8 @@ fn agent_api(state: AppState) -> Router {
         .route("/api/v1/network", get(discovery::get_map))
         .route("/api/v1/network/scan", post(discovery::start_scan))
         .route_layer(middleware::from_fn_with_state(state.clone(), auth::require_auth))
+        // JSON shrinks 5-10x; matters for a Pi on Wi-Fi and for the hub proxy.
+        .layer(api_compression())
         .with_state(state)
 }
 
@@ -218,11 +224,42 @@ pub fn build_app(state: AppState) -> Router {
         if !dir.join("index.html").exists() {
             tracing::warn!("panel files not found in {}; only the API will work", dir.display());
         }
-        let spa = ServeDir::new(dir).fallback(ServeFile::new(dir.join("index.html")));
-        app = app.merge(hub).fallback_service(spa);
+        // `nuxt generate` writes .br and .gz next to each file, so nothing is compressed at runtime.
+        let index = ServeFile::new(dir.join("index.html"))
+            .precompressed_br()
+            .precompressed_gzip();
+        let spa = ServeDir::new(dir)
+            .precompressed_br()
+            .precompressed_gzip()
+            .fallback(index);
+        let spa = Router::new()
+            .fallback_service(spa)
+            .layer(middleware::from_fn(cache_headers));
+        app = app.merge(hub.layer(api_compression())).fallback_service(spa);
     }
 
     app.layer(TraceLayer::new_for_http())
+}
+
+/// Compression for JSON. The fastest level keeps nearly all of the size win at a fraction of
+/// the CPU, which matters on a Raspberry Pi answering a poll every two seconds.
+fn api_compression() -> CompressionLayer {
+    CompressionLayer::new().quality(tower_http::CompressionLevel::Fastest)
+}
+
+/// Hashed build assets never change, so the browser keeps them for a year and only revalidates
+/// the HTML. Repeat visits then load nothing but index.html.
+async fn cache_headers(req: Request, next: middleware::Next) -> Response {
+    let immutable = req.uri().path().starts_with("/_nuxt/");
+    let mut res = next.run(req).await;
+    let value = if immutable && res.status().is_success() {
+        "public, max-age=31536000, immutable"
+    } else {
+        "no-cache"
+    };
+    res.headers_mut()
+        .insert(header::CACHE_CONTROL, HeaderValue::from_static(value));
+    res
 }
 
 async fn info(State(state): State<AppState>) -> Json<Value> {
@@ -239,10 +276,25 @@ async fn info(State(state): State<AppState>) -> Json<Value> {
     }))
 }
 
-async fn system_snapshot(State(state): State<AppState>) -> impl IntoResponse {
-    Json(state.metrics.read().await.latest.clone())
+fn json_response(body: impl Into<axum::body::Body>) -> Response {
+    ([(header::CONTENT_TYPE, "application/json")], body.into()).into_response()
 }
 
-async fn system_history(State(state): State<AppState>) -> impl IntoResponse {
-    Json(state.metrics.read().await.history.iter().copied().collect::<Vec<_>>())
+async fn system_snapshot(State(state): State<AppState>) -> Response {
+    let m = state.metrics.read().await;
+    if m.latest_json.is_empty() {
+        // Before the first sample.
+        return Json(&m.latest).into_response();
+    }
+    json_response(m.latest_json.clone())
+}
+
+#[derive(serde::Deserialize)]
+struct HistoryQuery {
+    /// Only points newer than this unix time, so a live chart fetches what it lacks.
+    since: Option<u64>,
+}
+
+async fn system_history(State(state): State<AppState>, Query(q): Query<HistoryQuery>) -> Response {
+    json_response(state.metrics.read().await.history_json(q.since.unwrap_or(0)))
 }
