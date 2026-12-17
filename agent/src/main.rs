@@ -3,6 +3,7 @@
 
 mod auth;
 mod config;
+mod discovery;
 mod docker;
 mod error;
 mod nodes;
@@ -39,6 +40,7 @@ pub struct AppState {
     pub sessions: Arc<auth::Sessions>,
     pub registry: Arc<nodes::Registry>,
     pub http: reqwest::Client,
+    pub discovery: Arc<discovery::Discovery>,
 }
 
 #[derive(Parser)]
@@ -126,6 +128,7 @@ async fn serve(config_path: PathBuf) -> anyhow::Result<()> {
     };
 
     let state = AppState {
+        discovery: discovery::Discovery::start(cfg.discovery.clone(), &cfg.data_dir),
         registry: Arc::new(nodes::Registry::load(&cfg.data_dir)?),
         cfg: Arc::new(cfg),
         docker,
@@ -181,6 +184,8 @@ fn agent_api(state: AppState) -> Router {
         .route("/api/v1/containers/{id}/{action}", post(docker::action))
         .route("/api/v1/shell", get(shell::host_shell))
         .route("/api/v1/power/{action}", post(power::power))
+        .route("/api/v1/network", get(discovery::get_map))
+        .route("/api/v1/network/scan", post(discovery::start_scan))
         .route_layer(middleware::from_fn_with_state(state.clone(), auth::require_auth))
         .with_state(state)
 }
@@ -229,6 +234,7 @@ async fn info(State(state): State<AppState>) -> Json<Value> {
         "os": snap.os,
         "arch": snap.arch,
         "features": state.cfg.features,
+        "discovery": state.cfg.discovery.enabled,
         "docker": docker::engine_info(&state).await,
     }))
 }

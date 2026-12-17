@@ -14,7 +14,14 @@ export default defineNuxtConfig({
     },
   },
   ui: { fonts: false },
-  icon: { serverBundle: false, clientBundle: { scan: true } },
+  icon: {
+    serverBundle: false,
+    clientBundle: {
+      scan: true,
+      // Picked at runtime per device kind (app/utils/netIcons.ts), so the scanner can't see them.
+      icons: ['router', 'network', 'wifi', 'hard-drive', 'server', 'monitor', 'smartphone', 'printer', 'tv', 'lightbulb', 'cctv', 'box', 'circle-question-mark', 'globe'].map((i) => `lucide:${i}`),
+    },
+  },
   nitro: {
     devProxy: {
       '/api': { target: process.env.NEXUS_DEV_HUB ?? 'http://127.0.0.1:8790/api', ws: true, changeOrigin: true },

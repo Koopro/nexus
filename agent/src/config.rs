@@ -19,6 +19,8 @@ pub struct Config {
     pub panel: PanelConfig,
     #[serde(default)]
     pub features: Features,
+    #[serde(default)]
+    pub discovery: crate::discovery::DiscoveryConfig,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -110,6 +112,7 @@ impl Config {
         if self.panel.enabled && self.panel.password_hash.is_none() {
             bail!("panel.enabled needs panel.password_hash. Create one with `nexus hash-password`.");
         }
+        self.discovery.validate()?;
         Ok(())
     }
 

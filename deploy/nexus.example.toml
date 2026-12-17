@@ -30,3 +30,11 @@ docker = true          # list, start, stop, restart containers and read logs
 container_exec = true  # open consoles inside containers
 host_shell = false     # open a shell on this machine, as the user Nexus runs as
 power = false          # reboot and shut down this machine
+
+[discovery]
+# Scan this machine's LAN for other devices and draw them on the Network page.
+# Uses ARP, TCP connects, mDNS, reverse DNS, NetBIOS and SNMP; needs no root and no extra software.
+enabled = true
+interval_minutes = 15                # 0 = only when you press "Scan now"
+snmp_communities = ["public"]        # read-only SNMP v2c communities to try on switches and routers
+# subnets = ["192.168.1.0/24"]       # default: the private networks this machine is on

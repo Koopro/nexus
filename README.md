@@ -37,6 +37,7 @@ proxied the same way.
 | Host terminal | Shell on the machine itself (off by default) |
 | Power | Reboot and shut down, with confirmation (off by default) |
 | Nodes | Add a Pi or NAS by address and token; the hub tests the connection before saving |
+| Network map | Finds every device on the LAN (router, switches, access points, NAS, PCs, phones, TVs, smart home) and draws the network as an interactive map; managed switches show which port each device is on; new and offline devices stand out |
 
 ## Build
 
@@ -105,6 +106,24 @@ cd panel && pnpm dev
 
 `cargo test`, `cargo clippy`, and `pnpm typecheck` run in CI.
 
+### Network discovery
+
+Every node can map the LAN it sits on (Network page, pick the machine at the top). A scan of a /24
+takes about 4 seconds and runs every 15 minutes, or on demand:
+
+- **Who is there:** a UDP nudge to every address fills the kernel's ARP table, TCP connects to a
+  few common ports catch the rest. No root, no raw sockets, no nmap.
+- **What it is:** MAC vendor, open ports, mDNS/Bonjour services, reverse DNS, NetBIOS names and
+  SNMP `sysDescr` decide between router, switch, access point, NAS, server, PC, phone, printer,
+  TV, smart home device and camera. Machines running Nexus are marked and can be added in one click.
+- **How it is wired:** managed switches that answer SNMP v2c report their forwarding tables
+  (BRIDGE-MIB / Q-BRIDGE-MIB) and LLDP neighbours, so the map shows which switch port each device
+  is plugged into. Unmanaged switches are invisible to any scan; devices behind them are drawn
+  under the router with a dashed line.
+
+Devices that disappear stay on the map as offline for 30 days. In Docker, discovery needs
+`network_mode: host` (already set in `compose.yaml`).
+
 ## Security
 
 Nexus can run commands on your machines, so treat it like SSH:
@@ -134,6 +153,8 @@ All routes need `Authorization: Bearer <agent_token>` or a panel session.
 | WS | `/api/v1/containers/{id}/exec?cmd=&user=` | Console |
 | WS | `/api/v1/shell` | Host shell |
 | POST | `/api/v1/power/{reboot\|shutdown}` | Power |
+| GET | `/api/v1/network` | Devices and links found on this node's LAN, scan status |
+| POST | `/api/v1/network/scan` | Start a scan now |
 
 On the hub, `/api/nodes/{node}/…` maps to `/api/v1/…` on that node (`local` is the hub itself),
 plus `/api/auth/{login,logout,me}` and `/api/nodes` to list, add and remove nodes.

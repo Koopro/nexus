@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Network map: every node discovers the devices on its LAN (ARP sweep, TCP probes, mDNS, reverse
+  DNS, NetBIOS, SNMP) and the panel draws them as an interactive tree with pan, zoom and drag.
+  Managed switches reveal which port each device is on (forwarding tables and LLDP). New and
+  offline devices are highlighted, and found Nexus agents can be added as machines in one click.
+  Configure under `[discovery]` in nexus.toml.
+
 ## 2.0.0-alpha.1
 
 Rewrite in Rust and Nuxt. Nexus now controls machines instead of only observing them.

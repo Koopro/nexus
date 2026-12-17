@@ -9,6 +9,14 @@ const error = ref<string | null>(null)
 const removing = ref<string | null>(null)
 const showForm = ref(false)
 
+// The network map links here with ?add=1&url=…&name=… for a Nexus agent it found.
+const route = useRoute()
+if (route.query.add) {
+  form.name = String(route.query.name ?? '')
+  form.url = String(route.query.url ?? '')
+  showForm.value = true
+}
+
 watch(
   () => nodes.value.length,
   (n) => {

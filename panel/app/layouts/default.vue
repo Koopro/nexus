@@ -29,6 +29,7 @@ const top = computed<NavigationMenuItem[]>(() => [
     exact: true,
     badge: issues.value.length ? { label: String(issues.value.length), color: issues.value.some((i) => i.level === 'error') ? 'error' : 'warning', variant: 'subtle' } : undefined,
   },
+  { label: 'Network', icon: 'i-lucide-network', to: '/network' },
 ])
 const machines = computed<NavigationMenuItem[]>(() =>
   nodes.value.map((n) => ({ label: n.name, to: `/nodes/${n.id}`, slot: 'machine' as const, value: n.id })),
@@ -57,7 +58,14 @@ const searchGroups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => [
       })),
     ),
   },
-  { id: 'actions', label: 'Actions', items: [{ label: 'Add a machine', icon: 'i-lucide-plus', to: '/settings' }] },
+  {
+    id: 'actions',
+    label: 'Actions',
+    items: [
+      { label: 'Add a machine', icon: 'i-lucide-plus', to: '/settings' },
+      { label: 'Network map', icon: 'i-lucide-network', to: '/network' },
+    ],
+  },
 ])
 
 async function logout() {
