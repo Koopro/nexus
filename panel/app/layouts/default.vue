@@ -43,6 +43,7 @@ const top = computed<NavigationMenuItem[]>(() => [
     badge: monitorsDown.value ? { label: String(monitorsDown.value), color: 'error', variant: 'subtle' } : undefined,
   },
   { label: t('nav.network'), icon: 'i-lucide-network', to: '/network' },
+  { label: t('wake.nav'), icon: 'i-lucide-sunrise', to: '/wake' },
   { label: t('homeassistant.nav'), icon: 'i-lucide-house', to: '/homeassistant' },
 ])
 const machines = computed<NavigationMenuItem[]>(() =>
@@ -84,6 +85,7 @@ const searchGroups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => [
       { label: t('nav.dashboard'), icon: 'i-lucide-house', to: '/dashboard' },
       { label: t('nav.personalize'), icon: 'i-lucide-palette', to: '/appearance' },
       { label: t('nav.networkMap'), icon: 'i-lucide-network', to: '/network' },
+      { label: t('wake.nav'), icon: 'i-lucide-sunrise', to: '/wake' },
       { label: t('uptime.add'), icon: 'i-lucide-activity', to: '/monitors' },
       { label: t('nav.setupGuide'), icon: 'i-lucide-list-checks', to: '/setup' },
     ],

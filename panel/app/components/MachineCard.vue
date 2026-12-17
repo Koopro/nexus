@@ -11,6 +11,13 @@ const mainDisk = computed(() => {
 const containers = computed(() => props.state.containers ?? [])
 const running = computed(() => containers.value.filter((c) => c.state === 'running').length)
 const failed = computed(() => containers.value.filter((c) => containerHealth(c) === 'failed').length)
+const { wake } = useWake()
+const waking = ref(false)
+async function wakeIt() {
+  waking.value = true
+  await wakeWithToast(props.state.node.name, () => wake({ node: props.state.node.id }))
+  waking.value = false
+}
 const status = computed(() =>
   props.state.loading ? 'loading' : props.state.error ? 'error' : props.issueCount ? 'warning' : 'ok',
 )
@@ -51,6 +58,17 @@ const status = computed(() =>
         {{ state.seenAt ? t('machine.lastSeen', { when: relativeTime(state.seenAt) }) : t('machine.notReached') }}
         {{ t('machine.checkOn') }}
       </p>
+      <UButton
+        v-if="!state.node.local"
+        class="mt-2"
+        icon="i-lucide-sunrise"
+        size="xs"
+        color="neutral"
+        variant="outline"
+        :label="t('wake.wakeMachine')"
+        :loading="waking"
+        @click.prevent.stop="wakeIt"
+      />
     </div>
 
     <div v-if="state.containers" class="mt-4 flex items-center gap-3 border-t border-default pt-3 text-sm">

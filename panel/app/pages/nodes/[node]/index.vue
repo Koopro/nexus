@@ -25,6 +25,15 @@ const hist = usePolling(async (): Promise<HistoryPoint[]> => {
   return fresh.length ? [...have, ...fresh].slice(-300) : have
 }, 4000)
 
+// A machine that does not answer may be asleep or off: offer Wake-on-LAN.
+const waking = ref(false)
+const { wake } = useWake()
+async function wakeNode() {
+  waking.value = true
+  await wakeWithToast(entry.value?.name ?? node.value, () => wake({ node: node.value }))
+  waking.value = false
+}
+
 const s = computed(() => sys.data.value)
 const retrying = ref(false)
 async function retry() {
@@ -102,7 +111,8 @@ const powerItems = computed(() => [
           <p class="mt-1 text-sm text-muted">{{ t('node.noAnswer', { url: entry?.url ?? '' }) }}</p>
           <p class="mt-3 font-mono text-xs text-dimmed">{{ sys.error.value }}</p>
           <div class="mt-6 flex justify-center gap-2">
-            <UButton icon="i-lucide-refresh-cw"   :label="t('common.retry')" :loading="retrying" @click="retry" />
+            <UButton v-if="!entry?.local" icon="i-lucide-sunrise" :label="t('wake.wakeMachine')" :loading="waking" @click="wakeNode" />
+            <UButton icon="i-lucide-refresh-cw" :color="entry?.local ? 'primary' : 'neutral'" :variant="entry?.local ? 'solid' : 'outline'" :label="t('common.retry')" :loading="retrying" @click="retry" />
             <UButton to="/settings" color="neutral" variant="ghost" :label="t('node.checkAddress')" />
           </div>
           <p class="mt-4 text-xs text-dimmed">{{ t('node.keepsTrying') }}</p>

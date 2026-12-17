@@ -135,6 +135,20 @@ function since(secs: number) {
 function firstSeen(secs: number) {
   return new Date(secs * 1000).toLocaleDateString(intlLocale(), { day: 'numeric', month: 'short', year: 'numeric' })
 }
+// Wake-on-LAN, sent from the machine whose map this is (it sits in the device's network).
+const wakeApi = useWake()
+onMounted(() => wakeApi.load().catch(() => {}))
+const canWake = computed(() => !!sel.value?.mac && !sel.value.is_self && !sel.value.randomized_mac)
+const wakeSaved = computed(() => wakeApi.data.value?.targets.find((x) => x.mac === sel.value?.mac) ?? null)
+const waking = ref(false)
+async function wakeSel() {
+  const d = sel.value
+  if (!d?.mac) return
+  waking.value = true
+  await wakeWithToast(deviceName(d), () => wakeApi.wake({ mac: d.mac!, ip: d.ip, via: node.value }))
+  waking.value = false
+}
+
 const copied = ref<string | null>(null)
 async function copy(v: string) {
   if (!(await copyText(v))) return
@@ -277,6 +291,35 @@ async function copy(v: string) {
                   :label="t('network.addAsMachine')"
                   size="sm"
                 />
+                <template v-if="canWake">
+                  <UButton
+                    icon="i-lucide-sunrise"
+                    :label="t('wake.wake')"
+                    size="sm"
+                    :color="sel.online ? 'neutral' : 'primary'"
+                    :variant="sel.online ? 'outline' : 'solid'"
+                    :loading="waking"
+                    @click="wakeSel"
+                  />
+                  <UButton
+                    v-if="wakeSaved"
+                    to="/wake"
+                    icon="i-lucide-calendar-clock"
+                    :label="t('wake.inList')"
+                    size="sm"
+                    color="neutral"
+                    variant="ghost"
+                  />
+                  <UButton
+                    v-else
+                    :to="{ path: '/wake', query: { add: '1', mac: sel.mac, ip: sel.ip, name: deviceName(sel), via: node } }"
+                    icon="i-lucide-calendar-plus"
+                    :label="t('wake.saveFromMap')"
+                    size="sm"
+                    color="neutral"
+                    variant="ghost"
+                  />
+                </template>
               </div>
 
               <dl class="mt-5 space-y-3 text-sm">

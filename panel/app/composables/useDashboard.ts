@@ -3,7 +3,7 @@
  * gray tone, corners). Saved on the hub (PUT /api/dashboard) so every browser sees the same.
  */
 
-export type WidgetType = 'app' | 'bookmarks' | 'clock' | 'health' | 'machine' | 'containers' | 'notes' | 'search'
+export type WidgetType = 'app' | 'bookmarks' | 'clock' | 'health' | 'machine' | 'containers' | 'notes' | 'search' | 'wake'
 
 interface Base {
   id: string
@@ -60,6 +60,12 @@ export interface SearchWidget extends Base {
   type: 'search'
   engine: string
 }
+export interface WakeWidget extends Base {
+  type: 'wake'
+  title?: string
+  /** Saved Wake-on-LAN devices to show; empty for all. */
+  targets?: string[]
+}
 export type Widget =
   | AppWidget
   | BookmarksWidget
@@ -69,6 +75,7 @@ export type Widget =
   | ContainersWidget
   | NotesWidget
   | SearchWidget
+  | WakeWidget
 
 export interface Appearance {
   primary: string
@@ -111,6 +118,7 @@ export const WIDGET_SIZES: Record<WidgetType, [number, number][]> = {
   containers: [[2, 2], [2, 3], [3, 3]],
   notes: [[2, 2], [2, 3], [3, 2], [4, 3]],
   search: [[4, 1], [3, 1], [6, 1], [2, 1]],
+  wake: [[2, 2], [2, 3], [3, 2], [4, 2]],
 }
 
 export function newWidget(type: WidgetType, extra: Partial<Widget> = {}): Widget {
@@ -126,6 +134,7 @@ export function newWidget(type: WidgetType, extra: Partial<Widget> = {}): Widget
     containers: { ...base, type: 'containers' },
     notes: { ...base, type: 'notes', text: '' },
     search: { ...base, type: 'search', engine: 'duckduckgo' },
+    wake: { ...base, type: 'wake' },
   }
   return { ...byType[type], ...extra } as Widget
 }

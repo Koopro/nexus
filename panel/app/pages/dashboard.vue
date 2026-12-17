@@ -164,6 +164,7 @@ const greeting = computed(() => {
               <DashboardWidgetContainers v-else-if="w.type === 'containers'" :widget="w" :editing="editing" />
               <DashboardWidgetNotes v-else-if="w.type === 'notes'" :widget="w" />
               <DashboardWidgetSearch v-else-if="w.type === 'search'" :widget="w" :editing="editing" />
+              <DashboardWidgetWake v-else-if="w.type === 'wake'" :widget="w" :editing="editing" />
 
               <div v-if="editing" data-no-drag class="nx-reveal absolute top-1.5 right-1.5 z-10 flex gap-0.5 rounded-lg bg-default/90 p-0.5 shadow-sm ring ring-default backdrop-blur">
                 <UTooltip :text="t('dashboard.resize')">

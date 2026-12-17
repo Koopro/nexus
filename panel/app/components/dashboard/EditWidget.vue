@@ -30,6 +30,15 @@ const size = computed({
   },
 })
 const nodeItems = computed(() => nodes.value.map((n) => ({ label: n.name, value: n.id })))
+const wakeApi = useWake()
+watch(
+  () => open.value && w.value?.type === 'wake',
+  (need) => {
+    if (need && !wakeApi.data.value) wakeApi.load().catch(() => {})
+  },
+  { immediate: true },
+)
+const wakeItems = computed(() => (wakeApi.data.value?.targets ?? []).map((x) => ({ label: x.name, value: x.id })))
 const engineItems = [
   ...Object.entries(SEARCH_ENGINES).map(([value, e]) => ({ label: e.name, value })),
 ]
@@ -105,6 +114,15 @@ function submit() {
             <USelectMenu v-model="w.timezone" :items="timezones" :placeholder="t('dashboard.edit.localTime')" class="w-full" virtualize />
           </UFormField>
           <USwitch v-model="w.seconds" :label="t('dashboard.edit.seconds')" />
+        </template>
+
+        <template v-else-if="w.type === 'wake'">
+          <UFormField :label="t('dashboard.edit.label')" :hint="t('dashboard.edit.labelHint')">
+            <UInput v-model="w.title" class="w-full" :placeholder="t('wake.widget.title')" />
+          </UFormField>
+          <UFormField :label="t('wake.widget.devices')" :help="t('wake.widget.devicesHelp')">
+            <USelectMenu v-model="w.targets" :items="wakeItems" value-key="value" multiple class="w-full" :placeholder="t('wake.widget.all')" />
+          </UFormField>
         </template>
 
         <template v-else-if="w.type === 'machine'">

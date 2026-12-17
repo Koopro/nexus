@@ -71,6 +71,10 @@
       "notes": {
         "name": "Notiz",
         "desc": "Ein paar Zeilen Text: To-dos, Hinweise, Telefonnummern."
+      },
+      "wake": {
+        "name": "Wake-on-LAN",
+        "desc": "Wecke PCs und Server mit einem Klick auf."
       }
     },
     "add": {
