@@ -1,0 +1,73 @@
+{
+  "updates": {
+    "tab": "Updates",
+    "runNow": "Jetzt prüfen und aktualisieren",
+    "running": "Aktualisiert…",
+    "saved": "Gespeichert",
+    "saveFailed": "Speichern fehlgeschlagen",
+    "released": "{image} wird beim nächsten Lauf erneut versucht",
+    "policy": {
+      "auto": "Automatisch aktualisieren",
+      "notify": "Nur melden",
+      "off": "Aus",
+      "likeStack": "Wie der Stack ({policy})",
+      "likeDefault": "Standard ({policy})"
+    },
+    "schedule": {
+      "title": "Automatische Updates",
+      "intro": "Sucht nach Zeitplan nach neueren Images. Container mit automatischen Updates bekommen das neue Image, werden kurz beobachtet und gehen zurück auf das alte, wenn sie nicht laufen.",
+      "enabled": "Nach Zeitplan ausführen",
+      "days": "Tage",
+      "time": "Uhrzeit",
+      "default": "Container ohne eigene Einstellung",
+      "defaultHint": "Einzelne Stacks und Container stellst du unten ein",
+      "cleanup": "Altes Image nach erfolgreichem Update löschen",
+      "verifyBefore": "Update gilt als erfolgreich nach",
+      "verifyAfter": "Sekunden ohne Absturz",
+      "next": "Nächster Lauf: {time}",
+      "off": "Kein Zeitplan. Du kannst es trotzdem von Hand starten.",
+      "last": "letzter Lauf {time}: {summary}",
+      "result": "{updated} aktualisiert, {failed} fehlgeschlagen, {waiting} wartend"
+    },
+    "containers": {
+      "title": "Container",
+      "summary": "{auto} automatisch · {notify} nur melden · {off} aus",
+      "empty": "Auf diesem Gerät gibt es noch keine Container.",
+      "standalone": "Ohne Stack",
+      "stopped": "gestoppt",
+      "held": "zurückgehalten",
+      "retry": "Erneut versuchen",
+      "byLabel": "Per Label nexus.autoupdate am Container festgelegt",
+      "own": "In diesem Container läuft Nexus selbst, er kann sich nicht ersetzen. Aktualisiere ihn vom Host aus.",
+      "stackPolicy": "Einstellung für Stack {stack}",
+      "policyFor": "Einstellung für {name}",
+      "labelHint": "Gestoppte Container werden nicht aktualisiert. Du kannst die Einstellung auch per Label nexus.autoupdate=auto{'|'}notify{'|'}off setzen; Watchtowers com.centurylinklabs.watchtower.enable=false gilt als Aus."
+    },
+    "history": {
+      "title": "Verlauf",
+      "empty": "Noch nichts passiert. Einträge erscheinen nach dem ersten Lauf.",
+      "kind": {
+        "available": "Update verfügbar",
+        "updated": "Aktualisiert",
+        "rolled_back": "Zurückgerollt",
+        "failed": "Update fehlgeschlagen",
+        "held": "Zurückgehalten"
+      },
+      "fromTo": "von {from} auf {to}",
+      "to": "jetzt auf {to}",
+      "rolledBackNote": "Wieder auf dem vorherigen Image; diese Version wird nicht automatisch installiert.",
+      "heldNote": "Diese Version wurde schon einmal zurückgerollt und wird nicht automatisch installiert."
+    },
+    "alerts": {
+      "title": "Benachrichtigungen",
+      "intro": "Für alle Geräte: wohin Nexus meldet, was es aktualisiert oder gefunden hat. Nutzt die Kanäle aus dem Monitoring.",
+      "none": "Noch keine Benachrichtigungskanäle.",
+      "setUp": "Unter Monitoring einrichten",
+      "channels": "Senden an",
+      "events": "Wann",
+      "available": "Ein neues Image ist verfügbar",
+      "updated": "Container wurden aktualisiert",
+      "problems": "Ein Update ist fehlgeschlagen oder wurde zurückgerollt"
+    }
+  }
+}

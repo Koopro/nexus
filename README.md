@@ -33,6 +33,7 @@ proxied the same way.
 | Node dashboard | Live CPU, memory and network charts (10 min history), per-core load, disks, interfaces, temperatures, uptime, load |
 | Containers | List with filter, start, stop, restart; per-container CPU, memory and network; create, edit (recreate with rollback), duplicate, rename, remove, update to a newer image |
 | Stacks | Docker Compose stacks: write or paste a compose file and `.env`, deploy, pull and redeploy, start, stop, take down; take over stacks started by Portainer or by hand ([docs/docker.md](docs/docker.md)) |
+| Updates | Automatic container updates on a schedule like Watchtower, per container or stack, with rollback when the new version doesn't stay up and notifications ([docs/updates.md](docs/updates.md)) |
 | Images, volumes, networks | Pull, remove and prune images; check registries for newer images and update the containers on them; create and remove volumes and networks (bridge, macvlan, ipvlan), connect containers; disk usage and cleanup; private registry logins |
 | Backups | Scheduled backups of volumes, stacks, folders and the Nexus settings to a folder, SMB/NFS share or SFTP server; retention, restore, alerts when a run fails ([docs/backups.md](docs/backups.md)) |
 | Logs | Live log stream (last 500 lines, then follows) |
@@ -246,6 +247,7 @@ All routes need `Authorization: Bearer <agent_token>` or a panel session.
 | POST | `/api/v1/power/{reboot\|shutdown}` | Power |
 | | `/api/v1/stacks`, `/images`, `/volumes`, `/networks`, `/registries`, `/jobs`, `/docker/usage` | Managing Docker; see [docs/docker.md](docs/docker.md) |
 | POST | `/api/v1/backup/{run\|restore\|archives\|test}` | Backups, driven by the hub; see [docs/backups.md](docs/backups.md) |
+| | `/api/v1/autoupdate`, `/autoupdate/run`, `/autoupdate/history` | Automatic updates; see [docs/updates.md](docs/updates.md) |
 | GET | `/api/v1/network` | Devices and links found on this node's LAN, scan status |
 | POST | `/api/v1/network/scan` | Start a scan now |
 | GET, POST | `/api/v1/homeassistant` | Home Assistant instances with status, and ones found on the network; connect one |

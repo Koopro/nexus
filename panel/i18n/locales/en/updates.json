@@ -1,0 +1,73 @@
+{
+  "updates": {
+    "tab": "Updates",
+    "runNow": "Check and update now",
+    "running": "Updating…",
+    "saved": "Saved",
+    "saveFailed": "Couldn't save",
+    "released": "{image} will be tried again on the next run",
+    "policy": {
+      "auto": "Update automatically",
+      "notify": "Only notify",
+      "off": "Off",
+      "likeStack": "Like the stack ({policy})",
+      "likeDefault": "Default ({policy})"
+    },
+    "schedule": {
+      "title": "Automatic updates",
+      "intro": "Checks for newer images on a schedule. Containers set to update automatically get the new image, are checked for a moment, and go back to the old image if they don't stay up.",
+      "enabled": "Run on a schedule",
+      "days": "Days",
+      "time": "Time",
+      "default": "Containers without a setting",
+      "defaultHint": "Change single stacks and containers below",
+      "cleanup": "Remove the old image after a successful update",
+      "verifyBefore": "Count an update as working after",
+      "verifyAfter": "seconds without a crash",
+      "next": "Next run: {time}",
+      "off": "Not scheduled. You can still run it by hand.",
+      "last": "last run {time}: {summary}",
+      "result": "{updated} updated, {failed} failed, {waiting} waiting"
+    },
+    "containers": {
+      "title": "Containers",
+      "summary": "{auto} automatic · {notify} notify only · {off} off",
+      "empty": "No containers on this machine yet.",
+      "standalone": "Without stack",
+      "stopped": "stopped",
+      "held": "held back",
+      "retry": "Try again",
+      "byLabel": "Set with the nexus.autoupdate label on the container",
+      "own": "Nexus runs in this container and can't replace itself. Update it from the host.",
+      "stackPolicy": "Policy for stack {stack}",
+      "policyFor": "Policy for {name}",
+      "labelHint": "Stopped containers are not updated. You can also set a container's policy with the label nexus.autoupdate=auto{'|'}notify{'|'}off; Watchtower's com.centurylinklabs.watchtower.enable=false counts as off."
+    },
+    "history": {
+      "title": "History",
+      "empty": "Nothing happened yet. Entries show up after the first run.",
+      "kind": {
+        "available": "Update available",
+        "updated": "Updated",
+        "rolled_back": "Rolled back",
+        "failed": "Update failed",
+        "held": "Held back"
+      },
+      "fromTo": "from {from} to {to}",
+      "to": "now on {to}",
+      "rolledBackNote": "Back on the previous image; this version won't be installed automatically.",
+      "heldNote": "This version was rolled back before and is not installed automatically."
+    },
+    "alerts": {
+      "title": "Notifications",
+      "intro": "For every machine: where Nexus says what it updated or found. Uses the channels from monitoring.",
+      "none": "No notification channels yet.",
+      "setUp": "Set one up under Monitoring",
+      "channels": "Send to",
+      "events": "When",
+      "available": "A new image is available",
+      "updated": "Containers were updated",
+      "problems": "An update failed or was rolled back"
+    }
+  }
+}

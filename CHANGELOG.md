@@ -15,6 +15,12 @@
     (`data_dir/audit.jsonl`, last 5,000 entries).
   - The old panel password becomes the account `admin` on the first start, nothing else to do.
     First-run setup asks for a user name too. `nexus reset-password <user>` if you are locked out.
+- Automatic container updates, so Watchtower is no longer needed: per machine a weekly schedule,
+  a policy per container and stack (update automatically, only notify, off; also by the label
+  `nexus.autoupdate`), compose services updated through their stack, a check that updated
+  containers stay up and healthy with automatic rollback (that version is then held back),
+  removal of old images, a history, and notifications through the monitoring channels. See
+  docs/updates.md.
 - Easier install:
   - Adding a machine is one command from the panel: `curl http://HUB:8790/install.sh | sudo ... sh -s agent`.
     The hub hands out the installer and its builds, so the machine needs no internet, no source

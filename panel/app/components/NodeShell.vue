@@ -20,6 +20,7 @@ const tabs = computed(() => [
   { label: t('node.tabs.containers'), icon: 'i-lucide-container', to: `/nodes/${props.node}/containers`, badge: running.value != null ? String(running.value) : undefined },
   { label: t('docker.tabs.stacks'), icon: 'i-lucide-layers', to: `/nodes/${props.node}/stacks` },
   { label: t('docker.tabs.images'), icon: 'i-lucide-disc-3', to: `/nodes/${props.node}/images` },
+  { label: t('updates.tab'), icon: 'i-lucide-refresh-cw', to: `/nodes/${props.node}/updates` },
   { label: t('docker.tabs.volumes'), icon: 'i-lucide-hard-drive', to: `/nodes/${props.node}/volumes` },
   { label: t('docker.tabs.networks'), icon: 'i-lucide-waypoints', to: `/nodes/${props.node}/networks` },
   // The host shell is root on the machine: admins only.
