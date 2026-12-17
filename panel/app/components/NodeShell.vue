@@ -17,6 +17,10 @@ const running = computed(() => state.value?.containers?.filter((c) => c.state ==
 const tabs = computed(() => [
   { label: t('node.tabs.dashboard'), icon: 'i-lucide-gauge', to: `/nodes/${props.node}`, exact: true },
   { label: t('node.tabs.containers'), icon: 'i-lucide-container', to: `/nodes/${props.node}/containers`, badge: running.value != null ? String(running.value) : undefined },
+  { label: t('docker.tabs.stacks'), icon: 'i-lucide-layers', to: `/nodes/${props.node}/stacks` },
+  { label: t('docker.tabs.images'), icon: 'i-lucide-disc-3', to: `/nodes/${props.node}/images` },
+  { label: t('docker.tabs.volumes'), icon: 'i-lucide-hard-drive', to: `/nodes/${props.node}/volumes` },
+  { label: t('docker.tabs.networks'), icon: 'i-lucide-waypoints', to: `/nodes/${props.node}/networks` },
   { label: t('node.tabs.terminal'), icon: 'i-lucide-square-terminal', to: `/nodes/${props.node}/terminal` },
 ])
 </script>
@@ -34,7 +38,7 @@ const tabs = computed(() => [
     <template #right><slot name="right" /></template>
   </UDashboardNavbar>
   <UDashboardToolbar class="py-0">
-    <UNavigationMenu :items="tabs" highlight class="-mx-1 flex-1" :ui="{ link: 'py-3' }" />
+    <UNavigationMenu :items="tabs" highlight class="-mx-1 min-w-0 flex-1 overflow-x-auto" :ui="{ link: 'py-3 whitespace-nowrap' }" />
     <slot name="toolbar" />
   </UDashboardToolbar>
 </template>

@@ -1,0 +1,211 @@
+<script setup lang="ts">
+import type { DropdownMenuItem } from '@nuxt/ui'
+import type { StackDetail } from '~/composables/docker'
+
+const route = useRoute()
+const node = computed(() => String(route.params.node))
+const name = computed(() => String(route.params.name))
+const { t } = useI18n()
+const toast = useToast()
+const canManage = useCanManage(node)
+
+const stack = ref<StackDetail | null>(null)
+const loadError = ref<string | null>(null)
+const compose = ref('')
+const env = ref('')
+const saved = ref({ compose: '', env: '' })
+const dirty = computed(() => compose.value !== saved.value.compose || env.value !== saved.value.env)
+const runner = useJobRunner(node)
+const saving = ref(false)
+const saveError = ref<string | null>(null)
+
+async function load(resetText = false) {
+  try {
+    const s = await api<StackDetail>(nodePath(node.value, `stacks/${name.value}`))
+    stack.value = s
+    loadError.value = null
+    if (resetText || !dirty.value) {
+      compose.value = s.compose ?? ''
+      env.value = s.env ?? ''
+      saved.value = { compose: compose.value, env: env.value }
+    }
+    if (s.job && !runner.open.value) runner.watchJob(s.job, () => load())
+  } catch (e) {
+    loadError.value = apiError(e)
+  }
+}
+let timer: ReturnType<typeof setInterval> | undefined
+onMounted(() => {
+  load(true)
+  timer = setInterval(() => document.visibilityState === 'visible' && load(), 5000)
+})
+onBeforeUnmount(() => clearInterval(timer))
+
+const managed = computed(() => stack.value?.managed ?? false)
+const readable = computed(() => stack.value?.compose != null)
+const running = computed(() => stack.value?.containers.filter((c) => c.state === 'running').length ?? 0)
+
+async function save(deploy: boolean) {
+  if (saving.value) return
+  saving.value = true
+  saveError.value = null
+  try {
+    const res = await api<{ job: string | null }>(nodePath(node.value, `stacks/${name.value}`), {
+      method: 'PUT',
+      body: { compose: compose.value, env: env.value, deploy },
+    })
+    saved.value = { compose: compose.value, env: env.value }
+    if (res.job) runner.watchJob(res.job, () => load())
+    else toast.add({ title: t('docker.stacks.saved'), color: 'success', icon: 'i-lucide-circle-check', duration: 2000 })
+    await load()
+  } catch (e) {
+    saveError.value = apiError(e)
+  } finally {
+    saving.value = false
+  }
+}
+
+function act(action: string, pull = false) {
+  runner.start(`stacks/${name.value}/${action}`, { pull }, () => load())
+}
+
+const adopting = ref(false)
+async function adopt() {
+  adopting.value = true
+  try {
+    const res = await api<{ project_dir: string | null }>(nodePath(node.value, `stacks/${name.value}/adopt`), { method: 'POST', body: {} })
+    toast.add({
+      title: t('docker.stacks.adopted', { name: name.value }),
+      description: res.project_dir ? t('docker.stacks.adoptedRelative', { dir: res.project_dir }) : undefined,
+      color: 'success',
+      icon: 'i-lucide-circle-check',
+    })
+    await load(true)
+  } catch (e) {
+    toast.add({ title: t('docker.job.failed'), description: apiError(e), color: 'error' })
+  } finally {
+    adopting.value = false
+  }
+}
+
+const removeOpen = ref(false)
+const removeVolumes = ref(false)
+function remove() {
+  removeOpen.value = false
+  runner.start(`stacks/${name.value}?volumes=${removeVolumes.value}`, {}, (j) => {
+    if (j.state === 'ok') navigateTo(`/nodes/${node.value}/stacks`)
+  }, 'DELETE')
+}
+
+const menu = computed<DropdownMenuItem[][]>(() => [
+  [
+    { label: t('docker.stacks.update'), icon: 'i-lucide-download', disabled: !managed.value, onSelect: () => act('update') },
+    { label: t('docker.stacks.restart'), icon: 'i-lucide-rotate-cw', disabled: !stack.value?.containers.length, onSelect: () => act('restart') },
+    running.value
+      ? { label: t('docker.stacks.stop'), icon: 'i-lucide-square', onSelect: () => act('stop') }
+      : { label: t('docker.stacks.start'), icon: 'i-lucide-play', disabled: !stack.value?.containers.length, onSelect: () => act('start') },
+    { label: t('docker.stacks.down'), icon: 'i-lucide-arrow-down-to-line', disabled: !stack.value?.containers.length, onSelect: () => act('down') },
+  ],
+  [{ label: t('docker.stacks.remove'), icon: 'i-lucide-trash-2', color: 'error', disabled: !managed.value, onSelect: () => (removeOpen.value = true) }],
+])
+
+function dot(state: string) {
+  return state === 'running' ? 'ok' : state === 'exited' || state === 'dead' ? 'idle' : 'warning'
+}
+</script>
+
+<template>
+  <UDashboardPanel :id="`stack-${node}-${name}`">
+    <template #header>
+      <UDashboardNavbar :ui="{ title: 'gap-2.5' }">
+        <template #leading><UDashboardSidebarCollapse /></template>
+        <template #title>
+          <NuxtLink :to="`/nodes/${node}/stacks`" class="font-normal text-muted hover:text-default">{{ t('docker.stacks.title') }}</NuxtLink>
+          <UIcon name="i-lucide-chevron-right" class="size-4 text-dimmed" />
+          <span class="truncate">{{ name }}</span>
+          <UBadge v-if="stack && !managed" :color="stack.origin === 'portainer' ? 'warning' : 'neutral'" variant="subtle" size="sm" :label="t(`docker.stacks.origin.${stack.origin ?? 'external'}`)" />
+        </template>
+        <template #right>
+          <template v-if="stack && canManage">
+            <UButton v-if="managed" icon="i-lucide-rocket" :label="t('docker.stacks.deploy')" :disabled="dirty" @click="act('deploy')" />
+            <UDropdownMenu :items="menu" :content="{ align: 'end' }">
+              <UButton icon="i-lucide-ellipsis" color="neutral" variant="outline" :aria-label="t('docker.containers.more')" />
+            </UDropdownMenu>
+          </template>
+        </template>
+      </UDashboardNavbar>
+    </template>
+
+    <template #body>
+      <div class="mx-auto w-full max-w-7xl space-y-6">
+        <UAlert v-if="loadError" color="error" variant="subtle" icon="i-lucide-circle-alert" :title="loadError" />
+        <div v-else-if="!stack" class="space-y-3">
+          <USkeleton class="h-10 w-64" />
+          <USkeleton class="h-80 rounded-xl" />
+        </div>
+
+        <template v-else>
+          <UAlert v-if="!canManage" color="neutral" variant="subtle" icon="i-lucide-lock" :title="t('docker.manageOff')" />
+
+          <UAlert
+            v-if="!managed && canManage"
+            :color="stack.origin === 'portainer' ? 'warning' : 'info'"
+            variant="subtle"
+            icon="i-lucide-hand-helping"
+            :title="t('docker.stacks.externalTitle')"
+            :description="readable ? t(stack.origin === 'portainer' ? 'docker.stacks.externalPortainer' : 'docker.stacks.externalOther') : t('docker.stacks.noFile', { file: stack.config_files ?? '?' })"
+            :actions="readable ? [{ label: t('docker.stacks.adopt'), icon: 'i-lucide-download', loading: adopting, onClick: adopt }] : undefined"
+          />
+
+          <section>
+            <h2 class="mb-2 text-sm font-medium text-muted">{{ t('docker.stacks.containers') }}</h2>
+            <p v-if="!stack.containers.length" class="rounded-xl border border-dashed border-default px-4 py-6 text-center text-sm text-muted">{{ t('docker.stacks.noContainers') }}</p>
+            <ul v-else class="divide-y divide-default overflow-hidden rounded-xl border border-default">
+              <li v-for="c in stack.containers" :key="c.id">
+                <NuxtLink :to="`/nodes/${node}/containers/${c.id}`" class="group flex items-center gap-4 px-4 py-2.5 transition hover:bg-elevated/30">
+                  <StatusDot :status="dot(c.state)" :label="c.state" />
+                  <span class="min-w-0 flex-1 truncate">
+                    <span class="font-medium group-hover:text-primary">{{ c.service || c.name }}</span>
+                    <span class="text-sm text-muted"> · {{ c.status }}</span>
+                  </span>
+                  <span class="hidden truncate font-mono text-xs text-dimmed md:inline">{{ c.image }}</span>
+                </NuxtLink>
+              </li>
+            </ul>
+          </section>
+
+          <section class="space-y-3">
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <h2 class="text-sm font-medium text-muted">{{ t('docker.stacks.editor') }}</h2>
+              <UBadge v-if="dirty" color="warning" variant="subtle" size="sm" :label="t('docker.stacks.unsaved')" />
+              <span v-if="stack.deployed" class="text-xs text-dimmed">{{ t('docker.stacks.lastDeploy', { time: relativeTime(stack.deployed * 1000) }) }}</span>
+              <span v-if="stack.project_dir" class="text-xs text-dimmed">{{ t('docker.stacks.projectDir', { dir: stack.project_dir }) }}</span>
+              <span v-if="!managed && readable" class="text-xs text-dimmed">{{ t('docker.stacks.readOnly') }}</span>
+            </div>
+            <StackEditor v-model:compose="compose" v-model:env="env" :readonly="!canManage || (!managed && readable)" />
+            <UAlert v-if="saveError" color="error" variant="subtle" icon="i-lucide-circle-alert" :description="saveError" class="whitespace-pre-wrap" />
+            <div v-if="canManage && (managed || !readable)" class="flex flex-wrap gap-2">
+              <UButton icon="i-lucide-rocket" :label="t('docker.stacks.saveDeploy')" :loading="saving" :disabled="!compose.trim() || (!dirty && managed)" @click="save(true)" />
+              <UButton color="neutral" variant="outline" :label="t('docker.stacks.save')" :disabled="!compose.trim() || (!dirty && managed)" @click="save(false)" />
+            </div>
+          </section>
+        </template>
+      </div>
+
+      <JobModal v-model:open="runner.open.value" :node="node" :job="runner.job.value" @finished="runner.finished" />
+
+      <UModal v-model:open="removeOpen" :title="t('docker.stacks.removeTitle', { name })">
+        <template #body>
+          <p class="text-sm text-muted">{{ t('docker.stacks.removeNote') }}</p>
+          <UCheckbox v-model="removeVolumes" class="mt-4" color="error" :label="t('docker.stacks.removeVolumes')" />
+        </template>
+        <template #footer>
+          <div class="flex w-full justify-end gap-2">
+            <UButton color="neutral" variant="ghost" :label="t('common.cancel')" @click="removeOpen = false" />
+            <UButton color="error" :label="t('docker.stacks.remove')" @click="remove" />
+          </div>
+        </template>
+      </UModal>
+    </template>
+  </UDashboardPanel>
+</template>
