@@ -75,6 +75,10 @@ impl Registry {
     pub async fn get(&self, id: &str) -> Option<Node> {
         self.nodes.read().await.iter().find(|n| n.id == id).cloned()
     }
+
+    pub async fn all(&self) -> Vec<Node> {
+        self.nodes.read().await.clone()
+    }
 }
 
 #[derive(Serialize)]

@@ -27,6 +27,7 @@ use crate::{
 };
 pub use model::{Device, Kind, Link};
 use model::{Observed, Via};
+pub use oui::normalize_mac;
 use scan::Subnet;
 
 /// Forget devices that have not been seen for this long.
@@ -373,6 +374,11 @@ impl Discovery {
     pub async fn devices(&self) -> Vec<model::Device> {
         self.map.read().await.devices.clone()
     }
+}
+
+/// This machine's LANs as (own address, prefix length), for Wake-on-LAN.
+pub fn local_networks() -> Vec<(std::net::Ipv4Addr, u8)> {
+    scan::local_subnets().into_iter().map(|s| (s.addr, s.prefix)).collect()
 }
 
 // ---------------------------------------------------------------------------------------------

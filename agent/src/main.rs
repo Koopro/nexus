@@ -16,6 +16,7 @@ mod security;
 mod setup;
 mod shell;
 mod system;
+mod wake;
 
 use std::{path::PathBuf, sync::Arc};
 
@@ -60,6 +61,7 @@ pub struct AppState {
     pub login_guard: Arc<security::LoginGuard>,
     pub homeassistant: Arc<homeassistant::Store>,
     pub monitoring: Arc<monitor::Monitoring>,
+    pub wake: Arc<wake::Wake>,
     /// Content-Security-Policy for the panel, with hashes of index.html's inline scripts.
     pub panel_csp: Option<Arc<str>>,
 }
@@ -194,6 +196,7 @@ async fn serve(config_path: PathBuf) -> anyhow::Result<()> {
         discovery: discovery::Discovery::start(cfg.discovery.clone(), &cfg.data_dir),
         registry: Arc::new(nodes::Registry::load(&cfg.data_dir)?),
         monitoring: Arc::new(monitor::Monitoring::load(&cfg.data_dir)?),
+        wake: wake::Wake::load(&cfg.data_dir)?,
         setup: Arc::new(setup::Setup::load(
             &cfg.data_dir,
             cfg.panel.enabled,
@@ -227,6 +230,7 @@ async fn serve(config_path: PathBuf) -> anyhow::Result<()> {
     // Uptime checks run on the hub, which also sends the alerts.
     if state.cfg.panel.enabled {
         state.monitoring.start(&state).await;
+        wake::Wake::start(state.clone());
     }
 
     let app = build_app(state.clone());
@@ -300,6 +304,7 @@ fn agent_api(state: AppState) -> Router {
         .route("/api/v1/power/{action}", post(power::power))
         .route("/api/v1/network", get(discovery::get_map))
         .route("/api/v1/network/scan", post(discovery::start_scan))
+        .route("/api/v1/wake", post(wake::wake_here))
         .route(
             "/api/v1/homeassistant",
             get(homeassistant::overview).post(homeassistant::add),
@@ -339,6 +344,7 @@ pub fn build_app(state: AppState) -> Router {
             .route("/api/setup/guide", post(setup::set_guide))
             .route("/api/install", get(install_info))
             .merge(monitor::api::routes())
+            .merge(wake::routes())
             .route("/api/dashboard", get(dashboard::get).put(dashboard::put))
             .route("/api/dashboard/icon", get(dashboard::icon))
             .route("/api/dashboard/icons", get(dashboard::catalog))
