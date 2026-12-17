@@ -1,0 +1,119 @@
+//! Which role a request needs. Checked once per request in `auth::require_auth`, for the hub's
+//! own API and for calls the hub forwards to a machine (`/api/nodes/{id}/...`), which are
+//! judged by the agent path they reach.
+
+use axum::http::Method;
+
+use crate::users::Role;
+
+/// `/api/nodes/{id}/x` and `/api/v1/x` both name agent path `/api/v1/x`.
+pub fn agent_path(path: &str) -> Option<String> {
+    if path.starts_with("/api/v1/") {
+        return Some(path.to_owned());
+    }
+    let rest = path.strip_prefix("/api/nodes/")?;
+    let (_, rest) = rest.split_once('/')?;
+    (!rest.is_empty()).then(|| format!("/api/v1/{rest}"))
+}
+
+fn is_read(m: &Method) -> bool {
+    matches!(*m, Method::GET | Method::HEAD)
+}
+
+/// The least role that may make this request. `None`: any signed-in person
+/// (their own account, signing out).
+pub fn required(method: &Method, path: &str) -> Option<Role> {
+    if path.starts_with("/api/account") || path.starts_with("/api/auth/") {
+        return None;
+    }
+    if path.starts_with("/api/users") || path.starts_with("/api/audit") || path == "/api/setup/guide" {
+        return Some(Role::Admin);
+    }
+    // Adding and removing machines (the routes without a forwarded path).
+    if path == "/api/nodes" || (path.starts_with("/api/nodes/") && agent_path(path).is_none()) {
+        return Some(if is_read(method) { Role::Viewer } else { Role::Admin });
+    }
+    // Notification channels hold webhook URLs, tokens and mail passwords (the list shows
+    // them redacted).
+    if path.starts_with("/api/notifiers") {
+        return Some(if is_read(method) { Role::Viewer } else { Role::Admin });
+    }
+    if path == "/api/dashboard/ping" {
+        return Some(Role::Viewer);
+    }
+
+    if let Some(p) = agent_path(path) {
+        // A root shell on the machine.
+        if p == "/api/v1/shell" {
+            return Some(Role::Admin);
+        }
+        // Registry logins hold passwords.
+        if p.starts_with("/api/v1/registries") {
+            return Some(Role::Admin);
+        }
+        // Connecting Home Assistant stores its token; using it is an operator's job.
+        if let Some(rest) = p.strip_prefix("/api/v1/homeassistant")
+            && !is_read(method)
+            && rest.matches('/').count() <= 1
+        {
+            return Some(Role::Admin);
+        }
+        // A shell inside a container.
+        if p.starts_with("/api/v1/containers/") && p.ends_with("/exec") {
+            return Some(Role::Operator);
+        }
+    }
+
+    Some(if is_read(method) { Role::Viewer } else { Role::Operator })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn r(m: Method, p: &str) -> Option<Role> {
+        required(&m, p)
+    }
+
+    #[test]
+    fn agent_paths() {
+        assert_eq!(
+            agent_path("/api/nodes/pi/containers").as_deref(),
+            Some("/api/v1/containers")
+        );
+        assert_eq!(agent_path("/api/v1/system").as_deref(), Some("/api/v1/system"));
+        assert_eq!(agent_path("/api/nodes/pi"), None);
+        assert_eq!(agent_path("/api/nodes/pi/"), None);
+        assert_eq!(agent_path("/api/dashboard"), None);
+    }
+
+    #[test]
+    fn roles_per_route() {
+        use Role::*;
+        assert_eq!(r(Method::GET, "/api/nodes/pi/system"), Some(Viewer));
+        assert_eq!(r(Method::POST, "/api/nodes/pi/containers/x/restart"), Some(Operator));
+        assert_eq!(r(Method::GET, "/api/nodes/pi/containers/x/exec"), Some(Operator));
+        assert_eq!(r(Method::GET, "/api/nodes/pi/shell"), Some(Admin));
+        assert_eq!(r(Method::GET, "/api/v1/shell"), Some(Admin));
+        assert_eq!(r(Method::POST, "/api/nodes"), Some(Admin));
+        assert_eq!(r(Method::DELETE, "/api/nodes/pi"), Some(Admin));
+        assert_eq!(r(Method::GET, "/api/nodes"), Some(Viewer));
+        assert_eq!(r(Method::GET, "/api/users"), Some(Admin));
+        assert_eq!(r(Method::GET, "/api/audit"), Some(Admin));
+        assert_eq!(r(Method::POST, "/api/account/password"), None);
+        assert_eq!(r(Method::POST, "/api/auth/logout"), None);
+        assert_eq!(r(Method::GET, "/api/nodes/local/registries"), Some(Admin));
+        assert_eq!(r(Method::POST, "/api/nodes/local/homeassistant"), Some(Admin));
+        assert_eq!(r(Method::PUT, "/api/nodes/local/homeassistant/abc"), Some(Admin));
+        assert_eq!(
+            r(Method::POST, "/api/nodes/local/homeassistant/abc/restart"),
+            Some(Operator)
+        );
+        assert_eq!(r(Method::GET, "/api/nodes/local/homeassistant"), Some(Viewer));
+        assert_eq!(r(Method::POST, "/api/dashboard/ping"), Some(Viewer));
+        assert_eq!(r(Method::PUT, "/api/dashboard"), Some(Operator));
+        assert_eq!(r(Method::GET, "/api/notifiers"), Some(Viewer));
+        assert_eq!(r(Method::POST, "/api/notifiers"), Some(Admin));
+        assert_eq!(r(Method::POST, "/api/monitors"), Some(Operator));
+    }
+}

@@ -1,7 +1,9 @@
 //! Nexus: one binary per machine. Every node serves the agent API; a node with the panel
 //! enabled is also the hub that serves the web UI and reaches the other nodes.
 
+mod accounts;
 mod alerts;
+mod audit;
 mod auth;
 mod config;
 mod dashboard;
@@ -13,10 +15,12 @@ mod manage;
 mod monitor;
 mod nodes;
 mod power;
+mod roles;
 mod security;
 mod setup;
 mod shell;
 mod system;
+mod users;
 mod wake;
 
 use std::{path::PathBuf, sync::Arc};
@@ -58,6 +62,8 @@ pub struct AppState {
     pub http: reqwest::Client,
     pub discovery: Arc<discovery::Discovery>,
     pub setup: Arc<setup::Setup>,
+    pub users: Arc<users::Users>,
+    pub audit: Arc<audit::Audit>,
     pub dashboard: Arc<dashboard::Dashboard>,
     pub login_guard: Arc<security::LoginGuard>,
     pub homeassistant: Arc<homeassistant::Store>,
@@ -92,6 +98,12 @@ enum Cmd {
     GenToken,
     /// Read a password from stdin and print its Argon2 hash for panel.password_hash.
     HashPassword,
+    /// Locked out? Sets a new password for a panel account (read from stdin) and turns off its
+    /// two-factor sign-in. Creates it as an admin if there is no such account. Restart after.
+    ResetPassword {
+        #[arg(default_value = "admin")]
+        username: String,
+    },
     /// Write a first nexus.toml with safe defaults, unless one exists.
     Init {
         /// hub serves the web panel; agent is a machine the hub controls.
@@ -117,6 +129,7 @@ async fn main() -> anyhow::Result<()> {
             Ok(())
         }
         Cmd::HashPassword => hash_password(),
+        Cmd::ResetPassword { username } => reset_password(&cli.config, username).await,
         Cmd::Init {
             role,
             token,
@@ -138,6 +151,54 @@ fn hash_password() -> anyhow::Result<()> {
         .hash_password(pw.as_bytes())
         .map_err(|e| anyhow::anyhow!("hashing failed: {e}"))?;
     println!("{hash}");
+    Ok(())
+}
+
+async fn reset_password(config: &std::path::Path, username: String) -> anyhow::Result<()> {
+    let cfg = Config::load(config)?;
+    anyhow::ensure!(users::valid_username(&username), "not a valid user name");
+    eprint!("New password for {username}: ");
+    let mut line = String::new();
+    std::io::stdin().read_line(&mut line)?;
+    let pw = line.trim_end_matches(['\r', '\n']).to_owned();
+    users::check_password_rules(&pw).map_err(anyhow::Error::msg)?;
+    let hash = users::hash_password(pw).await?;
+    let store = users::Users::load(
+        &cfg.data_dir,
+        setup::legacy_password_hash(&cfg.data_dir, cfg.panel.password_hash.clone()),
+    )?;
+    let created = store
+        .update(move |all| {
+            if let Some(u) = all.iter_mut().find(|u| u.username.eq_ignore_ascii_case(&username)) {
+                u.password_hash = hash;
+                u.totp = None;
+                u.recovery.clear();
+                u.disabled = false;
+                return Ok(false);
+            }
+            all.push(users::User {
+                id: users::new_id(),
+                username,
+                role: users::Role::Admin,
+                password_hash: hash,
+                totp: None,
+                recovery: vec![],
+                disabled: false,
+                created: users::now(),
+                last_login: None,
+            });
+            Ok(true)
+        })
+        .await
+        .map_err(|e| anyhow::anyhow!(e.1))?;
+    eprintln!(
+        "{} Restart Nexus to use it: sudo systemctl restart nexus",
+        if created {
+            "Admin account created."
+        } else {
+            "Password set, two-factor sign-in off."
+        }
+    );
     Ok(())
 }
 
@@ -194,6 +255,10 @@ async fn serve(config_path: PathBuf) -> anyhow::Result<()> {
         None
     };
 
+    let users = Arc::new(users::Users::load(
+        &cfg.data_dir,
+        setup::legacy_password_hash(&cfg.data_dir, cfg.panel.password_hash.clone()),
+    )?);
     let mut state = AppState {
         discovery: discovery::Discovery::start(cfg.discovery.clone(), &cfg.data_dir),
         registry: Arc::new(nodes::Registry::load(&cfg.data_dir)?),
@@ -203,8 +268,11 @@ async fn serve(config_path: PathBuf) -> anyhow::Result<()> {
         setup: Arc::new(setup::Setup::load(
             &cfg.data_dir,
             cfg.panel.enabled,
-            cfg.panel.password_hash.clone(),
+            !users.is_empty(),
+            cfg.panel.password_hash.is_some(),
         )?),
+        users,
+        audit: Arc::new(audit::Audit::start(&cfg.data_dir)),
         homeassistant: Arc::new(homeassistant::Store::load(&cfg.data_dir)?),
         manage: manage::Manager::load(&cfg.data_dir)?,
         dashboard: dashboard::Dashboard::load(&cfg.data_dir)?,
@@ -346,6 +414,22 @@ pub fn build_app(state: AppState) -> Router {
             .route("/api/nodes", get(nodes::list).post(nodes::add))
             .route("/api/nodes/{id}", delete(nodes::remove))
             .route("/api/setup/guide", post(setup::set_guide))
+            .route("/api/account", get(accounts::get))
+            .route("/api/account/password", post(accounts::change_password))
+            .route("/api/account/2fa/setup", post(accounts::two_factor_setup))
+            .route("/api/account/2fa/enable", post(accounts::two_factor_enable))
+            .route("/api/account/2fa/disable", post(accounts::two_factor_disable))
+            .route("/api/account/2fa/recovery", post(accounts::new_recovery_codes))
+            .route(
+                "/api/account/sessions/revoke-others",
+                post(accounts::revoke_other_sessions),
+            )
+            .route("/api/account/sessions/{id}", delete(accounts::revoke_session))
+            .route("/api/users", get(accounts::list).post(accounts::create))
+            .route("/api/users/{id}", put(accounts::edit).delete(accounts::remove))
+            .route("/api/users/{id}/reset-2fa", post(accounts::reset_two_factor))
+            .route("/api/users/{id}/sign-out", post(accounts::sign_out))
+            .route("/api/audit", get(audit::list))
             .route("/api/install", get(install_info))
             .merge(monitor::api::routes())
             .merge(wake::routes())
@@ -365,6 +449,7 @@ pub fn build_app(state: AppState) -> Router {
             )
             .route_layer(middleware::from_fn_with_state(state.clone(), auth::require_auth))
             .route("/api/auth/login", post(auth::login))
+            .route("/api/auth/login/2fa", post(auth::login_2fa))
             .route("/api/auth/logout", post(auth::logout))
             .route("/api/auth/me", get(auth::me))
             .route("/api/setup", get(setup::status))
@@ -400,14 +485,16 @@ pub fn build_app(state: AppState) -> Router {
             .fallback_service(spa);
     }
 
-    // Outermost first: drop disallowed addresses, then cross-site requests, then add headers.
-    app.layer(middleware::from_fn_with_state(
-        state.clone(),
-        security::security_headers,
-    ))
-    .layer(middleware::from_fn_with_state(state.clone(), security::same_origin))
-    .layer(middleware::from_fn_with_state(state, security::allow_list))
-    .layer(TraceLayer::new_for_http())
+    // Outermost first: drop disallowed addresses, then cross-site requests, then add headers,
+    // then record changes in the audit log.
+    app.layer(middleware::from_fn_with_state(state.clone(), audit::record_changes))
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            security::security_headers,
+        ))
+        .layer(middleware::from_fn_with_state(state.clone(), security::same_origin))
+        .layer(middleware::from_fn_with_state(state, security::allow_list))
+        .layer(TraceLayer::new_for_http())
 }
 
 /// Compression for JSON. The fastest level keeps nearly all of the size win at a fraction of

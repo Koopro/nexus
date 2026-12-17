@@ -5,7 +5,9 @@
 //! read: it is printed to the service log and written to `data_dir/setup-code` (mode 0600).
 //! Once the password is set the code is deleted and this endpoint refuses further changes.
 //!
-//! A `panel.password_hash` in nexus.toml always wins and skips all of this.
+//! The password becomes the first admin account (see users.rs). A `panel.password_hash` in
+//! nexus.toml, or a password set here before accounts existed, is moved to an account named
+//! `admin` on the first start and skips all of this.
 
 use std::{
     path::PathBuf,
@@ -13,7 +15,6 @@ use std::{
     time::Duration,
 };
 
-use argon2::{Argon2, PasswordHasher};
 use axum::{
     Json,
     extract::State,
@@ -26,17 +27,20 @@ use serde_json::json;
 use tokio::sync::{Mutex, RwLock};
 
 use crate::{
-    AppState, auth,
+    AppState,
+    accounts::ClientIp,
+    auth,
     error::{AppError, AppResult},
+    users,
 };
 
 /// Wrong codes allowed before setup locks until the next restart.
 const MAX_FAILED_CODES: u32 = 10;
-pub const MIN_PASSWORD: usize = 10;
-const MAX_PASSWORD: usize = 1024;
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 struct Stored {
+    /// Only read, to move it to the first account; users.json has passwords now.
+    #[serde(default, skip_serializing)]
     password_hash: Option<String>,
     /// The setup guide was finished or hidden.
     #[serde(default)]
@@ -46,23 +50,29 @@ struct Stored {
 pub struct Setup {
     path: PathBuf,
     code_path: PathBuf,
-    config_hash: Option<String>,
+    password_in_config: bool,
     stored: RwLock<Stored>,
     code: Mutex<Option<String>>,
     failed: AtomicU32,
 }
 
 impl Setup {
-    /// Loads `data_dir/panel.json` and, for a hub without a password, creates a setup code.
-    pub fn load(data_dir: &std::path::Path, panel_enabled: bool, config_hash: Option<String>) -> anyhow::Result<Self> {
+    /// Loads `data_dir/panel.json` and, for a hub without accounts, creates a setup code.
+    pub fn load(
+        data_dir: &std::path::Path,
+        panel_enabled: bool,
+        has_users: bool,
+        password_in_config: bool,
+    ) -> anyhow::Result<Self> {
         let path = data_dir.join("panel.json");
         let code_path = data_dir.join("setup-code");
-        let stored: Stored = match std::fs::read_to_string(&path) {
-            Ok(s) => serde_json::from_str(&s)?,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Stored::default(),
-            Err(e) => return Err(e.into()),
-        };
-        let needs = panel_enabled && config_hash.is_none() && stored.password_hash.is_none();
+        let mut stored = read_stored(&path)?;
+        if has_users && stored.password_hash.is_some() {
+            // Moved to users.json; don't keep a second copy.
+            stored.password_hash = None;
+            write_private(&path, &serde_json::to_vec_pretty(&stored)?)?;
+        }
+        let needs = panel_enabled && !has_users;
         let code = if needs {
             let code = new_code();
             write_private(&code_path, format!("{code}\n").as_bytes())?;
@@ -79,23 +89,11 @@ impl Setup {
         Ok(Self {
             path,
             code_path,
-            config_hash,
+            password_in_config,
             stored: RwLock::new(stored),
             code: Mutex::new(code),
             failed: AtomicU32::new(0),
         })
-    }
-
-    /// The panel password hash: nexus.toml first, then the one set in the browser.
-    pub async fn password_hash(&self) -> Option<String> {
-        match &self.config_hash {
-            Some(h) => Some(h.clone()),
-            None => self.stored.read().await.password_hash.clone(),
-        }
-    }
-
-    pub async fn needs_password(&self) -> bool {
-        self.password_hash().await.is_none()
     }
 
     async fn save(&self, s: &Stored) -> anyhow::Result<()> {
@@ -104,6 +102,20 @@ impl Setup {
         tokio::task::spawn_blocking(move || write_private(&path, &bytes)).await??;
         Ok(())
     }
+}
+
+fn read_stored(path: &std::path::Path) -> anyhow::Result<Stored> {
+    match std::fs::read_to_string(path) {
+        Ok(s) => Ok(serde_json::from_str(&s)?),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Stored::default()),
+        Err(e) => Err(e.into()),
+    }
+}
+
+/// The single panel password from before accounts: nexus.toml first, then the one set in the
+/// browser. Becomes the first admin.
+pub fn legacy_password_hash(data_dir: &std::path::Path, config_hash: Option<String>) -> Option<String> {
+    config_hash.or_else(|| read_stored(&data_dir.join("panel.json")).ok()?.password_hash)
 }
 
 /// 16 characters from an alphabet without look-alikes (0/O, 1/I/L), shown as four groups.
@@ -155,7 +167,7 @@ pub fn write_private(path: &std::path::Path, bytes: &[u8]) -> anyhow::Result<()>
 /// `GET /api/setup`: public, so the panel knows whether to show the setup page.
 /// Says nothing beyond that until signed in.
 pub async fn status(State(state): State<AppState>, headers: HeaderMap, jar: CookieJar) -> Json<serde_json::Value> {
-    let needs_password = state.setup.needs_password().await;
+    let needs_password = state.users.is_empty();
     if !auth::is_authorized(&state, &headers, &jar) {
         return Json(json!({ "needs_password": needs_password }));
     }
@@ -163,7 +175,7 @@ pub async fn status(State(state): State<AppState>, headers: HeaderMap, jar: Cook
     Json(json!({
         "needs_password": needs_password,
         "guide_done": s.guide_done,
-        "password_in_config": state.setup.config_hash.is_some(),
+        "password_in_config": state.setup.password_in_config,
         "secure_cookies": state.cfg.panel.secure_cookies,
         "discovery": state.cfg.discovery.enabled,
         "features": state.cfg.features,
@@ -173,19 +185,23 @@ pub async fn status(State(state): State<AppState>, headers: HeaderMap, jar: Cook
 #[derive(Deserialize)]
 pub struct SetPassword {
     code: String,
+    /// Name of the first admin account; `admin` if not given.
+    #[serde(default)]
+    username: Option<String>,
     password: String,
 }
 
-/// `POST /api/setup/password`: sets the first panel password and signs in.
+/// `POST /api/setup/password`: creates the first admin account and signs in.
 pub async fn set_password(
     State(state): State<AppState>,
+    ClientIp(ip): ClientIp,
     headers: HeaderMap,
     jar: CookieJar,
     Json(body): Json<SetPassword>,
 ) -> Response {
-    match set_password_inner(&state, body).await {
-        Ok(()) => (
-            auth::start_session(&state, jar, auth::forwarded_https(&headers)),
+    match set_password_inner(&state, body, ip).await {
+        Ok(user_id) => (
+            auth::start_session(&state, jar, &headers, ip, &user_id),
             Json(json!({ "ok": true })),
         )
             .into_response(),
@@ -193,12 +209,12 @@ pub async fn set_password(
     }
 }
 
-async fn set_password_inner(state: &AppState, body: SetPassword) -> AppResult<()> {
+async fn set_password_inner(state: &AppState, body: SetPassword, ip: Option<std::net::IpAddr>) -> AppResult<String> {
     let setup = &state.setup;
     // Held for the whole attempt, including the delay after a wrong code, so guesses can't
     // run in parallel.
     let mut code = setup.code.lock().await;
-    if !setup.needs_password().await {
+    if !state.users.is_empty() {
         return Err(AppError::new(
             StatusCode::CONFLICT,
             "The panel password is already set. Sign in instead.",
@@ -222,35 +238,52 @@ async fn set_password_inner(state: &AppState, body: SetPassword) -> AppResult<()
         tokio::time::sleep(Duration::from_millis(1500)).await;
         return Err(AppError::new(StatusCode::UNAUTHORIZED, "That setup code is not right."));
     }
-    let len = body.password.chars().count();
-    if len < MIN_PASSWORD {
-        return Err(AppError::bad_request(format!(
-            "Use at least {MIN_PASSWORD} characters."
-        )));
+    let username = body
+        .username
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("admin")
+        .to_owned();
+    if !users::valid_username(&username) {
+        return Err(AppError::bad_request(
+            "Use 1 to 40 letters, digits, dots, dashes, underscores or @ for the user name.",
+        ));
     }
-    if body.password.len() > MAX_PASSWORD {
-        return Err(AppError::bad_request("That password is too long."));
-    }
-
-    let pw = body.password;
-    let hash = tokio::task::spawn_blocking(move || {
-        Argon2::default()
-            .hash_password(pw.as_bytes())
-            .map(|h| h.to_string())
-            .map_err(|e| anyhow::anyhow!("hashing failed: {e}"))
-    })
-    .await
-    .map_err(anyhow::Error::from)??;
-
-    let mut stored = setup.stored.write().await;
-    let mut next = stored.clone();
-    next.password_hash = Some(hash);
-    setup.save(&next).await?;
-    *stored = next;
+    users::check_password_rules(&body.password).map_err(AppError::bad_request)?;
+    let hash = users::hash_password(body.password).await?;
+    let user = users::User {
+        id: users::new_id(),
+        username: username.clone(),
+        role: users::Role::Admin,
+        password_hash: hash,
+        totp: None,
+        recovery: vec![],
+        disabled: false,
+        created: users::now(),
+        last_login: Some(users::now()),
+    };
+    let id = user.id.clone();
+    state
+        .users
+        .update(move |all| {
+            if !all.is_empty() {
+                return Err(AppError::new(
+                    StatusCode::CONFLICT,
+                    "Nexus is already set up. Sign in instead.",
+                ));
+            }
+            all.push(user);
+            Ok(())
+        })
+        .await?;
     *code = None;
     let _ = tokio::fs::remove_file(&setup.code_path).await;
-    tracing::info!("panel password set through first-run setup");
-    Ok(())
+    state
+        .audit
+        .event(Some(&username), ip, "setup.admin_created", Some(&username), true);
+    tracing::info!(user = %username, "first admin account created through first-run setup");
+    Ok(id)
 }
 
 #[derive(Deserialize)]
@@ -288,10 +321,9 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn fresh_hub_needs_password_and_writes_code() {
+    async fn fresh_hub_writes_code() {
         let d = tmp();
-        let s = Setup::load(&d, true, None).unwrap();
-        assert!(s.needs_password().await);
+        let s = Setup::load(&d, true, false, false).unwrap();
         let on_disk = std::fs::read_to_string(d.join("setup-code")).unwrap();
         assert_eq!(on_disk.trim(), s.code.lock().await.clone().unwrap());
         #[cfg(unix)]
@@ -303,33 +335,32 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn config_hash_wins_and_no_code() {
+    async fn hub_with_accounts_has_no_code() {
         let d = tmp();
-        let s = Setup::load(&d, true, Some("$argon2id$x".into())).unwrap();
-        assert!(!s.needs_password().await);
+        let s = Setup::load(&d, true, true, false).unwrap();
         assert!(s.code.lock().await.is_none());
         assert!(!d.join("setup-code").exists());
     }
 
-    #[tokio::test]
-    async fn stored_password_survives_restart() {
+    #[test]
+    fn old_password_moves_out_of_panel_json() {
         let d = tmp();
-        let s = Setup::load(&d, true, None).unwrap();
-        s.save(&Stored {
-            password_hash: Some("h".into()),
-            guide_done: true,
-        })
-        .await
-        .unwrap();
-        let again = Setup::load(&d, true, None).unwrap();
-        assert_eq!(again.password_hash().await.as_deref(), Some("h"));
-        assert!(!d.join("setup-code").exists());
+        std::fs::write(d.join("panel.json"), r#"{"password_hash":"h","guide_done":true}"#).unwrap();
+        assert_eq!(legacy_password_hash(&d, None).as_deref(), Some("h"));
+        assert_eq!(legacy_password_hash(&d, Some("cfg".into())).as_deref(), Some("cfg"));
+        let users = crate::users::Users::load(&d, legacy_password_hash(&d, None)).unwrap();
+        let s = Setup::load(&d, true, !users.is_empty(), false).unwrap();
+        assert!(s.code.try_lock().unwrap().is_none());
+        let json = std::fs::read_to_string(d.join("panel.json")).unwrap();
+        assert!(!json.contains("password_hash"), "{json}");
+        assert!(json.contains("guide_done"));
+        assert_eq!(users.by_name("admin").unwrap().password_hash, "h");
     }
 
     #[tokio::test]
     async fn agent_only_node_has_no_setup() {
         let d = tmp();
-        let s = Setup::load(&d, false, None).unwrap();
+        let s = Setup::load(&d, false, false, false).unwrap();
         assert!(s.code.lock().await.is_none());
     }
 }
