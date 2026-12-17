@@ -31,6 +31,7 @@ const top = computed<NavigationMenuItem[]>(() => [
     badge: issues.value.length ? { label: String(issues.value.length), color: issues.value.some((i) => i.level === 'error') ? 'error' : 'warning', variant: 'subtle' } : undefined,
   },
   { label: t('nav.network'), icon: 'i-lucide-network', to: '/network' },
+  { label: t('homeassistant.nav'), icon: 'i-lucide-house', to: '/homeassistant' },
 ])
 const machines = computed<NavigationMenuItem[]>(() =>
   nodes.value.map((n) => ({ label: n.name, to: `/nodes/${n.id}`, slot: 'machine' as const, value: n.id })),

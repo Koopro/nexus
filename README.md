@@ -103,6 +103,7 @@ docker = true          # containers: list, start, stop, restart, logs
 container_exec = true  # consoles inside containers
 host_shell = false     # shell on the host
 power = false          # reboot / shutdown
+homeassistant = true   # Home Assistant: status, updates, backups, logs (see docs/homeassistant.md)
 ```
 
 ## Development
@@ -181,6 +182,13 @@ All routes need `Authorization: Bearer <agent_token>` or a panel session.
 | POST | `/api/v1/power/{reboot\|shutdown}` | Power |
 | GET | `/api/v1/network` | Devices and links found on this node's LAN, scan status |
 | POST | `/api/v1/network/scan` | Start a scan now |
+| GET, POST | `/api/v1/homeassistant` | Home Assistant instances with status, and ones found on the network; connect one |
+| PUT, DELETE | `/api/v1/homeassistant/{id}` | Rename, change address or token; forget |
+| POST | `/api/v1/homeassistant/{id}/{restart\|update}` | Restart; install an update entity |
+| GET, POST | `/api/v1/homeassistant/{id}/backups` | List backups; back up now |
+| GET | `/api/v1/homeassistant/{id}/logs?lines=N` | Last log lines |
+| GET | `/api/v1/homeassistant/{id}/entities` | Entities and states |
+| POST | `/api/v1/homeassistant/{id}/entities/{entity_id}/toggle` | Switch a light, switch, fan, input_boolean or automation |
 
 On the hub, `/api/nodes/{node}/…` maps to `/api/v1/…` on that node (`local` is the hub itself),
 plus `/api/auth/{login,logout,me}` and `/api/nodes` to list, add and remove nodes.

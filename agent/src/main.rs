@@ -6,6 +6,7 @@ mod config;
 mod discovery;
 mod docker;
 mod error;
+mod homeassistant;
 mod nodes;
 mod power;
 mod security;
@@ -22,7 +23,7 @@ use axum::{
     http::{HeaderValue, header},
     middleware,
     response::{IntoResponse, Response},
-    routing::{any, delete, get, post},
+    routing::{any, delete, get, post, put},
 };
 use clap::{Parser, Subcommand};
 use serde_json::{Value, json};
@@ -48,6 +49,7 @@ pub struct AppState {
     pub discovery: Arc<discovery::Discovery>,
     pub setup: Arc<setup::Setup>,
     pub login_guard: Arc<security::LoginGuard>,
+    pub homeassistant: Arc<homeassistant::Store>,
     /// Content-Security-Policy for the panel, with hashes of index.html's inline scripts.
     pub panel_csp: Option<Arc<str>>,
 }
@@ -144,6 +146,7 @@ async fn serve(config_path: PathBuf) -> anyhow::Result<()> {
             cfg.panel.enabled,
             cfg.panel.password_hash.clone(),
         )?),
+        homeassistant: Arc::new(homeassistant::Store::load(&cfg.data_dir)?),
         cfg: Arc::new(cfg),
         docker,
         metrics: system::spawn_sampler(),
@@ -220,6 +223,26 @@ fn agent_api(state: AppState) -> Router {
         .route("/api/v1/power/{action}", post(power::power))
         .route("/api/v1/network", get(discovery::get_map))
         .route("/api/v1/network/scan", post(discovery::start_scan))
+        .route(
+            "/api/v1/homeassistant",
+            get(homeassistant::overview).post(homeassistant::add),
+        )
+        .route(
+            "/api/v1/homeassistant/{id}",
+            put(homeassistant::edit).delete(homeassistant::remove),
+        )
+        .route("/api/v1/homeassistant/{id}/restart", post(homeassistant::restart))
+        .route("/api/v1/homeassistant/{id}/update", post(homeassistant::install_update))
+        .route("/api/v1/homeassistant/{id}/logs", get(homeassistant::logs))
+        .route(
+            "/api/v1/homeassistant/{id}/backups",
+            get(homeassistant::backups).post(homeassistant::create_backup),
+        )
+        .route("/api/v1/homeassistant/{id}/entities", get(homeassistant::entities))
+        .route(
+            "/api/v1/homeassistant/{id}/entities/{entity_id}/toggle",
+            post(homeassistant::toggle),
+        )
         .route_layer(middleware::from_fn_with_state(state.clone(), auth::require_auth))
         // JSON shrinks 5-10x; matters for a Pi on Wi-Fi and for the hub proxy.
         .layer(api_compression())

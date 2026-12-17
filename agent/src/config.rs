@@ -93,6 +93,9 @@ pub struct Features {
     /// Allow reboot and shutdown.
     #[serde(default)]
     pub power: bool,
+    /// Find and manage Home Assistant on this machine and the network.
+    #[serde(default = "yes")]
+    pub homeassistant: bool,
 }
 
 impl Default for Features {
@@ -102,6 +105,7 @@ impl Default for Features {
             container_exec: true,
             host_shell: false,
             power: false,
+            homeassistant: true,
         }
     }
 }

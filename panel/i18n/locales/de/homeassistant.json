@@ -1,0 +1,124 @@
+{
+  "homeassistant": {
+    "nav": "Home Assistant",
+    "title": "Home Assistant",
+    "intro": "Status, Updates, Backups und Logs von jedem Home Assistant auf deinen Geräten und im Netzwerk.",
+    "connect": "Home Assistant verbinden",
+    "connectShort": "Verbinden",
+    "empty": {
+      "title": "Noch kein Home Assistant gefunden",
+      "text": "Nexus findet Home-Assistant-Container auf deinen Geräten von selbst, und Home Assistant OS im Netzwerk nach einem Netzwerk-Scan. Du kannst eins auch über seine Adresse hinzufügen."
+    },
+    "found": {
+      "title": "In deinem Netzwerk gefunden",
+      "text": "Verbinde sie, um Updates, Backups und Logs zu sehen."
+    },
+    "on": "auf {machine}",
+    "machineError": "{machine}: {error}",
+    "source": {
+      "container": "Container",
+      "supervised": "Supervised",
+      "remote": "Netzwerk"
+    },
+    "status": {
+      "online": "Online",
+      "offline": "Offline",
+      "starting": "Startet",
+      "stopped": "Gestoppt",
+      "unauthorized": "Token abgelehnt"
+    },
+    "version": "Version",
+    "latest": "Neueste",
+    "installType": "Installationsart",
+    "entities": "Entitäten",
+    "upToDate": "Aktuell",
+    "updateTo": "Update auf {version}",
+    "updatesCount": "Keine Updates | 1 Update | {n} Updates",
+    "open": "Öffnen",
+    "noToken": "Füge einen Zugriffstoken hinzu, um Updates, Backups und Entitäten zu sehen.",
+    "addToken": "Token hinzufügen",
+    "tabs": {
+      "updates": "Updates",
+      "backups": "Backups",
+      "logs": "Logs",
+      "entities": "Entitäten",
+      "settings": "Einstellungen"
+    },
+    "restart": {
+      "label": "Neu starten",
+      "container": "Container neu starten",
+      "containerHint": "Hilft, wenn Home Assistant hängt.",
+      "done": "Home Assistant startet neu",
+      "failed": "Home Assistant konnte nicht neu gestartet werden"
+    },
+    "updates": {
+      "none": "Alles ist aktuell.",
+      "containerHint": "Das ist eine Container-Installation: Aktualisiere sie, indem du das neue Image ziehst und den Container neu erstellst, zum Beispiel mit docker compose pull && docker compose up -d.",
+      "newer": "Home Assistant {latest} ist da, du nutzt {installed}.",
+      "install": "Installieren",
+      "withBackup": "Vorher Backup",
+      "notes": "Versionshinweise",
+      "installing": "Wird installiert…",
+      "started": "{name}: Update gestartet",
+      "failed": "Update konnte nicht gestartet werden"
+    },
+    "backups": {
+      "create": "Jetzt sichern",
+      "creating": "Wird gesichert…",
+      "started": "Backup gestartet. Es erscheint hier, sobald es fertig ist.",
+      "failed": "Backup konnte nicht gestartet werden",
+      "none": "Noch keine Backups.",
+      "lastAuto": "Letztes automatisches Backup {when}",
+      "nextAuto": "nächstes {when}",
+      "noAuto": "Automatische Backups sind aus. Schalte sie in Home Assistant unter Einstellungen, System, Backups ein.",
+      "protected": "Verschlüsselt",
+      "automatic": "Automatisch",
+      "running": "Gerade läuft ein Backup."
+    },
+    "logs": {
+      "lines": "Zeilen",
+      "refresh": "Aktualisieren",
+      "source": {
+        "container": "Aus dem Container",
+        "supervisor": "Vom Supervisor",
+        "error_log": "Aus home-assistant.log"
+      },
+      "empty": "Das Log ist leer."
+    },
+    "entitiesTab": {
+      "filter": "Entitäten filtern",
+      "all": "Alle Domänen",
+      "count": "{shown} von {total}",
+      "none": "Keine Entität passt.",
+      "toggleFailed": "{name} konnte nicht geschaltet werden"
+    },
+    "form": {
+      "machine": "Erreicht über",
+      "machineHint": "Das Gerät, dessen Nexus mit Home Assistant spricht. Nimm eins im selben Netzwerk.",
+      "name": "Name",
+      "url": "Adresse",
+      "urlHint": "Zum Beispiel http://192.168.1.20:8123 oder http://homeassistant.local:8123",
+      "token": "Langlebiger Zugriffstoken",
+      "tokenKeep": "Leer lassen, um den gespeicherten Token zu behalten.",
+      "tokenHelp": "Öffne in Home Assistant dein Profil, dann Sicherheit, und erstelle ganz unten einen langlebigen Zugriffstoken. Nimm ein Administrator-Konto für Backups, Logs und Updates.",
+      "tokenSafe": "Nexus speichert den Token nur auf diesem Gerät, lesbar nur für Nexus, und zeigt ihn nie wieder an. Er wird nur an diese Adresse geschickt.",
+      "removeToken": "Token entfernen",
+      "save": "Speichern",
+      "saved": "Gespeichert",
+      "connected": "{name} verbunden",
+      "notAdmin": "Dieser Token gehört keinem Administrator: Backups, Logs und Updates funktionieren nicht.",
+      "failed": "Verbindung fehlgeschlagen",
+      "remove": "Dieses Home Assistant vergessen",
+      "removeLocal": "Name und Token vergessen",
+      "removeHint": "Entfernt Name und Token aus Nexus. Home Assistant selbst bleibt unverändert.",
+      "removed": "Entfernt",
+      "cancel": "Abbrechen"
+    },
+    "installTypes": {
+      "container": "Container",
+      "supervised": "Supervised",
+      "os_or_supervised": "Home Assistant OS oder Supervised",
+      "container_or_core": "Container oder Core"
+    }
+  }
+}

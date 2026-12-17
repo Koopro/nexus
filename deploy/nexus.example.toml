@@ -39,6 +39,7 @@ docker = true          # list, start, stop, restart containers and read logs
 container_exec = true  # open consoles inside containers
 host_shell = false     # open a shell on this machine, as the user Nexus runs as
 power = false          # reboot and shut down this machine
+homeassistant = true   # find Home Assistant here and on the network; status, updates, backups, logs
 
 [discovery]
 # Scan this machine's LAN for other devices and draw them on the Network page.
