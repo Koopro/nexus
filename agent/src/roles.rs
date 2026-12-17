@@ -38,6 +38,17 @@ pub fn required(method: &Method, path: &str) -> Option<Role> {
     if path.starts_with("/api/notifiers") {
         return Some(if is_read(method) { Role::Viewer } else { Role::Admin });
     }
+    // Backup plans read and write any file as the user Nexus runs as and hold share and SSH
+    // passwords. Running one is an operator's job.
+    if let Some(rest) = path.strip_prefix("/api/backups") {
+        return Some(if is_read(method) {
+            Role::Viewer
+        } else if rest.ends_with("/run") {
+            Role::Operator
+        } else {
+            Role::Admin
+        });
+    }
     if path == "/api/dashboard/ping" {
         return Some(Role::Viewer);
     }
@@ -45,6 +56,10 @@ pub fn required(method: &Method, path: &str) -> Option<Role> {
     if let Some(p) = agent_path(path) {
         // A root shell on the machine.
         if p == "/api/v1/shell" {
+            return Some(Role::Admin);
+        }
+        // Making and restoring archives: the hub's backup plans call these.
+        if p.starts_with("/api/v1/backup/") {
             return Some(Role::Admin);
         }
         // Registry logins hold passwords.
@@ -115,5 +130,10 @@ mod tests {
         assert_eq!(r(Method::GET, "/api/notifiers"), Some(Viewer));
         assert_eq!(r(Method::POST, "/api/notifiers"), Some(Admin));
         assert_eq!(r(Method::POST, "/api/monitors"), Some(Operator));
+        assert_eq!(r(Method::GET, "/api/backups/x/archives"), Some(Viewer));
+        assert_eq!(r(Method::POST, "/api/backups/x/run"), Some(Operator));
+        assert_eq!(r(Method::POST, "/api/backups/x/restore"), Some(Admin));
+        assert_eq!(r(Method::POST, "/api/backups/test"), Some(Admin));
+        assert_eq!(r(Method::POST, "/api/nodes/pi/backup/restore"), Some(Admin));
     }
 }
