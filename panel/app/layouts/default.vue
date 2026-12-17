@@ -4,6 +4,8 @@ import type { NavigationMenuItem, CommandPaletteGroup, CommandPaletteItem } from
 const { nodes, refresh } = useNodes()
 const { list, issues } = useFleet()
 useFleetPoller()
+const { down: monitorsDown, refresh: refreshMonitors } = useMonitors()
+usePolling(refreshMonitors, 30000)
 const toast = useToast()
 const { t } = useI18n()
 
@@ -29,6 +31,12 @@ const top = computed<NavigationMenuItem[]>(() => [
     to: '/',
     exact: true,
     badge: issues.value.length ? { label: String(issues.value.length), color: issues.value.some((i) => i.level === 'error') ? 'error' : 'warning', variant: 'subtle' } : undefined,
+  },
+  {
+    label: t('uptime.title'),
+    icon: 'i-lucide-activity',
+    to: '/monitors',
+    badge: monitorsDown.value ? { label: String(monitorsDown.value), color: 'error', variant: 'subtle' } : undefined,
   },
   { label: t('nav.network'), icon: 'i-lucide-network', to: '/network' },
   { label: t('homeassistant.nav'), icon: 'i-lucide-house', to: '/homeassistant' },
@@ -69,6 +77,7 @@ const searchGroups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => [
     items: [
       { label: t('nav.addMachine'), icon: 'i-lucide-plus', to: '/settings' },
       { label: t('nav.networkMap'), icon: 'i-lucide-network', to: '/network' },
+      { label: t('uptime.add'), icon: 'i-lucide-activity', to: '/monitors' },
       { label: t('nav.setupGuide'), icon: 'i-lucide-list-checks', to: '/setup' },
     ],
   },

@@ -18,6 +18,13 @@
     first start); `NEXUS_ROLE=agent` runs an agent.
   - Nexus no longer refuses to start on systems without CA certificates.
   - The "Add a machine" dialog is in English and German.
+- Uptime monitoring, so Uptime Kuma is no longer needed: HTTP(S) and keyword checks, TCP ports,
+  ping, DNS records (any resolver, optional expected answer) and Docker containers on any machine
+  (running and healthy). Retries before "down", 30 days of history with uptime and response-time
+  charts, TLS certificate expiry warnings, alerts to ntfy, Discord, Telegram, Gotify, email
+  (SMTP) and webhooks (secrets never go back to the browser), one-off and weekly maintenance
+  windows, and public status pages at `/status/<name>` that show only names, states and uptime.
+  Runs on the hub; see docs/monitoring.md.
 - Security hardening:
   - Changes and console/shell WebSockets made with a session cookie must come from the panel's
     own origin. Before, any other web app on the same IP or domain (another port, a container)

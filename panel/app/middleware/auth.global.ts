@@ -1,4 +1,6 @@
 export default defineNuxtRouteMiddleware(async (to) => {
+  // Public status pages need no sign-in and must not reveal whether the hub is set up.
+  if (to.meta.public) return
   // A fresh hub has no password yet: everything leads to first-run setup.
   const { status, load } = useSetup()
   if (status.value === null) {
