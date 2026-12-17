@@ -1,0 +1,111 @@
+{
+  "dashboard": {
+    "customize": "Anpassen",
+    "addWidget": "Widget hinzufügen",
+    "resize": "Größe ändern",
+    "editHint": "Zieh Kacheln, um sie zu verschieben. Mit den Knöpfen auf einer Kachel änderst du Größe und Einstellungen oder entfernst sie.",
+    "empty": "Dein Dashboard ist leer",
+    "emptyHint": "Füge deine Apps, Lesezeichen und Widgets hinzu.",
+    "saveFailed": "Dashboard konnte nicht gespeichert werden",
+    "loadFailed": "Dashboard konnte nicht geladen werden",
+    "greet": {
+      "night": "Gute Nacht",
+      "morning": "Guten Morgen",
+      "day": "Hallo",
+      "evening": "Guten Abend"
+    },
+    "defaults": {
+      "bookmarks": "Lesezeichen"
+    },
+    "app": {
+      "up": "Antwortet in {ms} ms",
+      "down": "Antwortet nicht: {why}",
+      "unnamed": "Unbenannte App"
+    },
+    "bookmarks": {
+      "empty": "Noch keine Links."
+    },
+    "notes": {
+      "empty": "Leere Notiz"
+    },
+    "search": {
+      "placeholder": "Mit {engine} suchen"
+    },
+    "machine": {
+      "gone": "Dieses Gerät ist nicht mehr verbunden"
+    },
+    "containers": {
+      "all": "Alle Geräte",
+      "running": "{running} von {total} laufen",
+      "none": "Keine Container."
+    },
+    "types": {
+      "app": {
+        "name": "App",
+        "desc": "Öffnet eine Web-App, mit Icon und Statusanzeige."
+      },
+      "bookmarks": {
+        "name": "Lesezeichen",
+        "desc": "Eine Liste von Links mit Icons."
+      },
+      "health": {
+        "name": "Zustand",
+        "desc": "Probleme und Status all deiner Geräte auf einen Blick."
+      },
+      "machine": {
+        "name": "Gerät",
+        "desc": "CPU, Arbeitsspeicher und Laufwerk eines Geräts."
+      },
+      "containers": {
+        "name": "Container",
+        "desc": "Container eines oder aller Geräte, Probleme zuerst."
+      },
+      "clock": {
+        "name": "Uhr",
+        "desc": "Uhrzeit und Datum, in jeder Zeitzone."
+      },
+      "search": {
+        "name": "Websuche",
+        "desc": "Direkt vom Dashboard aus im Web suchen."
+      },
+      "notes": {
+        "name": "Notiz",
+        "desc": "Ein paar Zeilen Text: To-dos, Hinweise, Telefonnummern."
+      }
+    },
+    "add": {
+      "title": "Zum Dashboard hinzufügen",
+      "fromContainers": "Apps aus deinen Containern",
+      "fromContainersHint": "Laufende Container mit freigegebenem Port, die noch nicht auf dem Dashboard sind.",
+      "addApps": "App hinzufügen | {n} App hinzufügen | {n} Apps hinzufügen"
+    },
+    "edit": {
+      "title": "Titel",
+      "addTitle": "{type} hinzufügen",
+      "url": "Adresse",
+      "description": "Beschreibung",
+      "descriptionPh": "Auf breiten Kacheln sichtbar",
+      "icon": "Icon",
+      "ping": "Prüfen, ob sie antwortet",
+      "pingHint": "Der Hub fragt die Adresse alle 30 Sekunden ab und zeigt eine Statusanzeige.",
+      "addLink": "Link hinzufügen",
+      "label": "Beschriftung",
+      "labelHint": "Statt des Datums",
+      "timezone": "Zeitzone",
+      "localTime": "Zeit dieses Browsers",
+      "seconds": "Sekunden anzeigen",
+      "machine": "Gerät",
+      "text": "Text",
+      "engine": "Suchmaschine",
+      "engineHint": "Oder eine URL mit %s für den Suchbegriff",
+      "size": "Größe (Spalten × Zeilen)"
+    },
+    "icon": {
+      "auto": "Automatisch: aus dem Namen oder der Website",
+      "clear": "Automatisches Icon verwenden",
+      "search": "Icons suchen, z. B. jellyfin",
+      "noMatch": "Kein Icon mit diesem Namen. Du kannst oben auch eine Bild-URL einfügen.",
+      "offline": "Die Icon-Liste ist vom Hub aus nicht erreichbar. Gib oben einen Icon-Namen oder eine Bild-URL ein."
+    }
+  }
+}

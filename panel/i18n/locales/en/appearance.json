@@ -1,0 +1,51 @@
+{
+  "appearance": {
+    "intro": "Language, colors and start page. Colors and start page apply to everyone who uses this hub; language and light or dark mode are per browser.",
+    "languageHint": "Also in the sidebar, under the language icon.",
+    "modeTitle": "Light or dark",
+    "mode": {
+      "system": "Like the system",
+      "light": "Light",
+      "dark": "Dark"
+    },
+    "accent": "Accent color",
+    "neutral": "Gray tone",
+    "radius": "Corners",
+    "radii": {
+      "0": "Square",
+      "0_25": "Slight",
+      "0_5": "Rounded",
+      "0_75": "Round",
+      "1": "Very round"
+    },
+    "colors": {
+      "emerald": "Emerald",
+      "green": "Green",
+      "teal": "Teal",
+      "cyan": "Cyan",
+      "sky": "Sky",
+      "blue": "Blue",
+      "indigo": "Indigo",
+      "violet": "Violet",
+      "purple": "Purple",
+      "fuchsia": "Fuchsia",
+      "pink": "Pink",
+      "rose": "Rose",
+      "red": "Red",
+      "orange": "Orange",
+      "amber": "Amber",
+      "lime": "Lime",
+      "zinc": "Zinc",
+      "slate": "Slate",
+      "gray": "Gray",
+      "neutral": "Neutral",
+      "stone": "Stone"
+    },
+    "startTitle": "Start page",
+    "startOverview": "Health of your machines and what needs attention.",
+    "startDashboard": "Your apps, bookmarks and widgets.",
+    "boardTitle": "Dashboard name",
+    "boardTitleHint": "Shown in the header",
+    "openBoard": "Open and arrange the dashboard"
+  }
+}

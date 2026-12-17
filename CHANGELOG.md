@@ -25,6 +25,15 @@
   (SMTP) and webhooks (secrets never go back to the browser), one-off and weekly maintenance
   windows, and public status pages at `/status/<name>` that show only names, states and uptime.
   Runs on the hub; see docs/monitoring.md.
+- Start dashboard (`/dashboard`) to replace Homarr: app tiles with icons from the dashboard-icons
+  set (or any image URL, or the site's favicon) and a status light, bookmarks, health, machine
+  and container widgets, clock with time zone, web search and notes. Drag tiles to reorder, pick
+  a size per tile, and add apps in one go from running containers with published ports. Saved on
+  the hub, so every browser sees the same board; icons are cached on the hub.
+- Personalize page: accent color, gray tone, corner radius and start page (overview or
+  dashboard) for the whole hub; language and light/dark per browser.
+- The panel speaks English and German (language menu in the sidebar, on sign-in and in setup;
+  first visit follows the browser). See docs/i18n.md for adding texts.
 - Security hardening:
   - Changes and console/shell WebSockets made with a session cookie must come from the panel's
     own origin. Before, any other web app on the same IP or domain (another port, a container)

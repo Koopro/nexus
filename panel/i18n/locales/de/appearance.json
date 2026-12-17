@@ -1,0 +1,51 @@
+{
+  "appearance": {
+    "intro": "Sprache, Farben und Startseite. Farben und Startseite gelten für alle, die diesen Hub nutzen; Sprache und Hell- oder Dunkelmodus gelten pro Browser.",
+    "languageHint": "Auch in der Seitenleiste, unter dem Sprach-Icon.",
+    "modeTitle": "Hell oder dunkel",
+    "mode": {
+      "system": "Wie das System",
+      "light": "Hell",
+      "dark": "Dunkel"
+    },
+    "accent": "Akzentfarbe",
+    "neutral": "Grauton",
+    "radius": "Ecken",
+    "radii": {
+      "0": "Eckig",
+      "0_25": "Leicht",
+      "0_5": "Abgerundet",
+      "0_75": "Rund",
+      "1": "Sehr rund"
+    },
+    "colors": {
+      "emerald": "Smaragd",
+      "green": "Grün",
+      "teal": "Petrol",
+      "cyan": "Cyan",
+      "sky": "Himmelblau",
+      "blue": "Blau",
+      "indigo": "Indigo",
+      "violet": "Violett",
+      "purple": "Lila",
+      "fuchsia": "Fuchsia",
+      "pink": "Pink",
+      "rose": "Rosé",
+      "red": "Rot",
+      "orange": "Orange",
+      "amber": "Bernstein",
+      "lime": "Limette",
+      "zinc": "Zink",
+      "slate": "Schiefer",
+      "gray": "Grau",
+      "neutral": "Neutral",
+      "stone": "Stein"
+    },
+    "startTitle": "Startseite",
+    "startOverview": "Zustand deiner Geräte und was Aufmerksamkeit braucht.",
+    "startDashboard": "Deine Apps, Lesezeichen und Widgets.",
+    "boardTitle": "Name des Dashboards",
+    "boardTitleHint": "Steht in der Kopfzeile",
+    "openBoard": "Dashboard öffnen und anordnen"
+  }
+}

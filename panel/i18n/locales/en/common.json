@@ -38,7 +38,9 @@
     "networkMap": "Network map",
     "signOut": "Sign out",
     "searchPlaceholder": "Jump to a machine, container or action…",
-    "loadMachinesFailed": "Could not load your machines"
+    "loadMachinesFailed": "Could not load your machines",
+    "dashboard": "Dashboard",
+    "personalize": "Personalize"
   },
   "format": {
     "percent": "{n}%",

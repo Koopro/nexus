@@ -38,7 +38,9 @@
     "networkMap": "Netzwerkkarte",
     "signOut": "Abmelden",
     "searchPlaceholder": "Zu Gerät, Container oder Aktion springen…",
-    "loadMachinesFailed": "Deine Geräte konnten nicht geladen werden"
+    "loadMachinesFailed": "Deine Geräte konnten nicht geladen werden",
+    "dashboard": "Dashboard",
+    "personalize": "Personalisieren"
   },
   "format": {
     "percent": "{n} %",

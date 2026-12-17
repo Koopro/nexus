@@ -1,0 +1,111 @@
+{
+  "dashboard": {
+    "customize": "Customize",
+    "addWidget": "Add widget",
+    "resize": "Change size",
+    "editHint": "Drag tiles to move them. Use the buttons on a tile to resize, edit or remove it.",
+    "empty": "Your dashboard is empty",
+    "emptyHint": "Add your apps, bookmarks and widgets.",
+    "saveFailed": "Could not save the dashboard",
+    "loadFailed": "Could not load the dashboard",
+    "greet": {
+      "night": "Good night",
+      "morning": "Good morning",
+      "day": "Hello",
+      "evening": "Good evening"
+    },
+    "defaults": {
+      "bookmarks": "Bookmarks"
+    },
+    "app": {
+      "up": "Answers in {ms} ms",
+      "down": "Not answering: {why}",
+      "unnamed": "Unnamed app"
+    },
+    "bookmarks": {
+      "empty": "No links yet."
+    },
+    "notes": {
+      "empty": "Empty note"
+    },
+    "search": {
+      "placeholder": "Search with {engine}"
+    },
+    "machine": {
+      "gone": "This machine is no longer connected"
+    },
+    "containers": {
+      "all": "All machines",
+      "running": "{running} of {total} running",
+      "none": "No containers."
+    },
+    "types": {
+      "app": {
+        "name": "App",
+        "desc": "Opens a web app, with an icon and a status light."
+      },
+      "bookmarks": {
+        "name": "Bookmarks",
+        "desc": "A list of links with icons."
+      },
+      "health": {
+        "name": "Health",
+        "desc": "Problems and status of all your machines at a glance."
+      },
+      "machine": {
+        "name": "Machine",
+        "desc": "CPU, memory and disk of one machine."
+      },
+      "containers": {
+        "name": "Containers",
+        "desc": "Containers of one or all machines, problems first."
+      },
+      "clock": {
+        "name": "Clock",
+        "desc": "Time and date, in any time zone."
+      },
+      "search": {
+        "name": "Web search",
+        "desc": "Search the web from your dashboard."
+      },
+      "notes": {
+        "name": "Note",
+        "desc": "A few lines of text: to-dos, reminders, phone numbers."
+      }
+    },
+    "add": {
+      "title": "Add to dashboard",
+      "fromContainers": "Apps from your containers",
+      "fromContainersHint": "Running containers with a published port that are not on the dashboard yet.",
+      "addApps": "Add app | Add {n} app | Add {n} apps"
+    },
+    "edit": {
+      "title": "Title",
+      "addTitle": "Add {type}",
+      "url": "Address",
+      "description": "Description",
+      "descriptionPh": "Shown on wide tiles",
+      "icon": "Icon",
+      "ping": "Check whether it answers",
+      "pingHint": "The hub asks the address every 30 seconds and shows a status light.",
+      "addLink": "Add link",
+      "label": "Label",
+      "labelHint": "Instead of the date",
+      "timezone": "Time zone",
+      "localTime": "This browser’s time",
+      "seconds": "Show seconds",
+      "machine": "Machine",
+      "text": "Text",
+      "engine": "Search engine",
+      "engineHint": "Or a URL with %s for the search term",
+      "size": "Size (columns × rows)"
+    },
+    "icon": {
+      "auto": "Automatic: from the name or the site",
+      "clear": "Use automatic icon",
+      "search": "Search icons, e.g. jellyfin",
+      "noMatch": "No icon with that name. You can also paste an image URL above.",
+      "offline": "The icon list is not reachable from the hub. Type an icon name or an image URL above."
+    }
+  }
+}

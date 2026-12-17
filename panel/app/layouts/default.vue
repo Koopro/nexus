@@ -7,9 +7,12 @@ useFleetPoller()
 const { down: monitorsDown, refresh: refreshMonitors } = useMonitors()
 usePolling(refreshMonitors, 30000)
 const toast = useToast()
+const { load: loadDashboard } = useDashboard()
 const { t } = useI18n()
 
 onMounted(async () => {
+  // Also brings the shared look (accent color, corners) in line with the hub.
+  loadDashboard().catch(() => {})
   try {
     await refresh()
   } catch (e) {
@@ -25,6 +28,7 @@ function nodeStatus(id: string) {
 }
 
 const top = computed<NavigationMenuItem[]>(() => [
+  { label: t('nav.dashboard'), icon: 'i-lucide-house', to: '/dashboard' },
   {
     label: t('nav.overview'),
     icon: 'i-lucide-layout-grid',
@@ -47,6 +51,7 @@ const machines = computed<NavigationMenuItem[]>(() =>
 const bottom = computed<NavigationMenuItem[]>(() => [
   { label: t('nav.setupGuide'), icon: 'i-lucide-list-checks', to: '/setup' },
   { label: t('nav.manageMachines'), icon: 'i-lucide-settings-2', to: '/settings' },
+  { label: t('nav.personalize'), icon: 'i-lucide-palette', to: '/appearance' },
 ])
 
 const searchGroups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => [
@@ -76,6 +81,8 @@ const searchGroups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => [
     label: t('nav.actions'),
     items: [
       { label: t('nav.addMachine'), icon: 'i-lucide-plus', to: '/settings' },
+      { label: t('nav.dashboard'), icon: 'i-lucide-house', to: '/dashboard' },
+      { label: t('nav.personalize'), icon: 'i-lucide-palette', to: '/appearance' },
       { label: t('nav.networkMap'), icon: 'i-lucide-network', to: '/network' },
       { label: t('uptime.add'), icon: 'i-lucide-activity', to: '/monitors' },
       { label: t('nav.setupGuide'), icon: 'i-lucide-list-checks', to: '/setup' },

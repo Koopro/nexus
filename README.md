@@ -40,6 +40,8 @@ proxied the same way.
 | Power | Reboot and shut down, with confirmation (off by default) |
 | Nodes | Add a Pi or NAS by address and token; the hub tests the connection before saving |
 | Network map | Finds every device on the LAN (router, switches, access points, NAS, PCs, phones, TVs, smart home) and draws the network as an interactive map; managed switches show which port each device is on; new and offline devices stand out |
+| Dashboard | A start page you arrange yourself: app tiles with icons and a status light, bookmarks, machine and container widgets, clock, web search and notes; drag to reorder, choose sizes, add apps straight from running containers |
+| Personalize | English or German, light or dark, accent color, gray tone, corners and start page |
 
 ## Install
 
@@ -249,7 +251,12 @@ All routes need `Authorization: Bearer <agent_token>` or a panel session.
 | POST | `/api/v1/homeassistant/{id}/entities/{entity_id}/toggle` | Switch a light, switch, fan, input_boolean or automation |
 
 On the hub, `/api/nodes/{node}/…` maps to `/api/v1/…` on that node (`local` is the hub itself),
-plus `/api/auth/{login,logout,me}` and `/api/nodes` to list, add and remove nodes.
+plus `/api/auth/{login,logout,me}`, `/api/nodes` to list, add and remove nodes, and the dashboard:
+`GET`/`PUT /api/dashboard` (layout and look, stored in `data_dir/dashboard.json`),
+`GET /api/dashboard/icon?src=<icon name or image URL>` (fetched once from
+[dashboard-icons](https://github.com/homarr-labs/dashboard-icons) or the URL, then served from
+`data_dir/icons`), `GET /api/dashboard/icons` (names for the icon picker) and
+`POST /api/dashboard/ping` (`{"urls": [...]}`, is each app answering).
 
 Terminal WebSockets carry keystrokes and output as binary frames, and resizes as text frames:
 `{"type":"resize","cols":120,"rows":32}`.

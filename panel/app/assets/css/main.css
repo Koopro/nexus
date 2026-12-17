@@ -1,6 +1,7 @@
 @import '@fontsource-variable/geist';
 @import '@fontsource-variable/geist-mono';
-@import 'tailwindcss';
+/* theme(static) keeps every color variable, so the accent color can change at runtime. */
+@import 'tailwindcss' theme(static);
 @import '@nuxt/ui';
 @import '@xterm/xterm/css/xterm.css';
 
@@ -44,3 +45,22 @@ body {
   .group:focus-within .nx-reveal,
   .nx-reveal[data-keep] { opacity: 1; }
 }
+
+/* Start dashboard: a responsive grid where each tile spans --w columns and --h rows. */
+.nx-board {
+  --cols: 2;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  grid-auto-rows: 6.5rem;
+  grid-auto-flow: dense;
+  gap: 1rem;
+}
+@media (min-width: 640px) { .nx-board { --cols: 4; } }
+@media (min-width: 1024px) { .nx-board { --cols: 6; } }
+@media (min-width: 1536px) { .nx-board { --cols: 8; } }
+.nx-board > * {
+  grid-column: span min(var(--w, 1), var(--cols));
+  grid-row: span var(--h, 1);
+}
+.nx-board-editing > [data-widget] a,
+.nx-board-editing > [data-widget] input { pointer-events: none; }

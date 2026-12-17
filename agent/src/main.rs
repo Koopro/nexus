@@ -3,6 +3,7 @@
 
 mod auth;
 mod config;
+mod dashboard;
 mod discovery;
 mod docker;
 mod error;
@@ -55,6 +56,7 @@ pub struct AppState {
     pub http: reqwest::Client,
     pub discovery: Arc<discovery::Discovery>,
     pub setup: Arc<setup::Setup>,
+    pub dashboard: Arc<dashboard::Dashboard>,
     pub login_guard: Arc<security::LoginGuard>,
     pub homeassistant: Arc<homeassistant::Store>,
     pub monitoring: Arc<monitor::Monitoring>,
@@ -199,6 +201,7 @@ async fn serve(config_path: PathBuf) -> anyhow::Result<()> {
         )?),
         homeassistant: Arc::new(homeassistant::Store::load(&cfg.data_dir)?),
         manage: manage::Manager::load(&cfg.data_dir)?,
+        dashboard: dashboard::Dashboard::load(&cfg.data_dir)?,
         cfg: Arc::new(cfg),
         docker,
         metrics: system::spawn_sampler(),
@@ -336,6 +339,10 @@ pub fn build_app(state: AppState) -> Router {
             .route("/api/setup/guide", post(setup::set_guide))
             .route("/api/install", get(install_info))
             .merge(monitor::api::routes())
+            .route("/api/dashboard", get(dashboard::get).put(dashboard::put))
+            .route("/api/dashboard/icon", get(dashboard::icon))
+            .route("/api/dashboard/icons", get(dashboard::catalog))
+            .route("/api/dashboard/ping", post(dashboard::ping))
             .route(
                 "/api/nodes/{id}/{*rest}",
                 any(
