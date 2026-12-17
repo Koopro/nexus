@@ -43,7 +43,9 @@ export default defineNuxtConfig({
       // Picked at runtime per device kind (app/utils/netIcons.ts), so the scanner can't see them.
       icons: ['router', 'network', 'wifi', 'hard-drive', 'server', 'monitor', 'smartphone', 'printer', 'tv', 'lightbulb', 'cctv', 'box', 'circle-question-mark', 'globe',
         // Monitor types and notification channels (app/composables/useMonitors.ts, MonitorNotifiers.vue).
-        'text-search', 'plug', 'radar', 'signpost', 'container', 'activity', 'bell-ring', 'message-circle', 'send', 'bell', 'mail', 'webhook'].map((i) => `lucide:${i}`),
+        'text-search', 'plug', 'radar', 'signpost', 'container', 'activity', 'bell-ring', 'message-circle', 'send', 'bell', 'mail', 'webhook',
+        // Device alert kinds (app/composables/useAlerts.ts).
+        'cpu', 'memory-stick', 'thermometer', 'wifi-off'].map((i) => `lucide:${i}`),
     },
   },
   nitro: {

@@ -1,0 +1,84 @@
+{
+  "alerts": {
+    "title": "Alerts",
+    "add": "Add rule",
+    "edit": "Edit rule",
+    "loadFailed": "Could not load alerts",
+    "saveFailed": "Could not save the rule",
+    "confirmDelete": "Delete this rule?",
+    "intro": "Nexus checks every machine every {n} seconds and sends alerts to the same channels as your monitors.",
+    "headline": {
+      "calm": "All machines are fine",
+      "active": "{n} alert is active | {n} alerts are active"
+    },
+    "since": "since {when}",
+    "rules": "Rules",
+    "history": "Recent alerts",
+    "allMachines": "All machines",
+    "immediately": "right away",
+    "forMinutes": "after {n} min",
+    "panelOnly": "only shown here",
+    "noChannelsHint": "Alerts only show up here until you add a notification channel.",
+    "empty": {
+      "title": "No alert rules",
+      "text": "Get a message when a CPU stays busy, a disk fills up, a Pi runs hot, a machine goes offline or a container stops."
+    },
+    "metric": {
+      "cpu": "CPU load",
+      "memory": "Memory",
+      "disk": "Disk space",
+      "temperature": "Temperature",
+      "offline": "Machine offline",
+      "container": "Container stopped or unhealthy"
+    },
+    "rule": {
+      "cpu": "CPU above {n}{unit}",
+      "memory": "Memory above {n}{unit}",
+      "disk": "Disk fuller than {n}{unit}",
+      "temperature": "Hotter than {n}{unit}",
+      "offline": "Machine offline",
+      "container": "Container stopped or unhealthy"
+    },
+    "firing": {
+      "cpu": "High CPU load",
+      "memory": "Memory almost full",
+      "disk": "Disk {subject} almost full",
+      "temperature": "Running hot",
+      "offline": "Offline",
+      "container": "Container {subject} stopped or unhealthy"
+    },
+    "resolved": {
+      "cpu": "CPU load back to normal",
+      "memory": "Memory back to normal",
+      "disk": "Disk {subject} back to normal",
+      "temperature": "Temperature back to normal",
+      "offline": "Back online",
+      "container": "Container {subject} is fine again"
+    },
+    "form": {
+      "metric": "Alert when",
+      "threshold": "Limit",
+      "thresholdHelp": {
+        "cpu": "Average over all cores",
+        "memory": "Used memory without cache",
+        "disk": "How full a disk is",
+        "temperature": "Hottest sensor, e.g. the Raspberry Pi's CPU"
+      },
+      "for": "Wait",
+      "forHelp": "Minutes the problem has to last before an alert goes out",
+      "machines": "Machines",
+      "machinesHelp": "Leave empty for all machines, including ones added later",
+      "filter": {
+        "disk": "Disks",
+        "temperature": "Sensors",
+        "container": "Containers"
+      },
+      "filterHelp": "Comma-separated, * matches anything. Empty means all.",
+      "repeat": "Repeat every",
+      "repeatHelp": "Minutes, while it lasts. 0 sends it once.",
+      "enabled": "Active",
+      "noChannels": "No notification channels yet.",
+      "addChannel": "Add a channel"
+    }
+  }
+}

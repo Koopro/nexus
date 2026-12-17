@@ -218,6 +218,9 @@ pub enum Event {
     Down,
     Up,
     CertExpiring,
+    /// A device alert rule fired (high CPU, full disk, machine offline, ...).
+    DeviceAlert,
+    DeviceResolved,
     Test,
 }
 
@@ -227,8 +230,14 @@ impl Alert {
             Event::Down => format!("🔴 {} is down", self.monitor),
             Event::Up => format!("✅ {} is up", self.monitor),
             Event::CertExpiring => format!("⚠️ {}: certificate expires soon", self.monitor),
+            Event::DeviceAlert => format!("⚠️ {}", self.monitor),
+            Event::DeviceResolved => format!("✅ {}", self.monitor),
             Event::Test => "Nexus test notification".into(),
         }
+    }
+    /// Down and device alerts get the channel's full priority, everything else one less.
+    fn urgent(&self) -> bool {
+        matches!(self.event, Event::Down | Event::DeviceAlert)
     }
     fn body(&self) -> String {
         if self.event == Event::Test {
@@ -241,6 +250,8 @@ impl Alert {
             Event::Down => "down",
             Event::Up => "up",
             Event::CertExpiring => "cert_expiring",
+            Event::DeviceAlert => "device_alert",
+            Event::DeviceResolved => "device_resolved",
             Event::Test => "test",
         }
     }
@@ -254,11 +265,12 @@ pub async fn send(http: &reqwest::Client, channel: &Channel, alert: &Alert) -> R
             token,
             priority,
         } => {
-            let prio = if alert.event == Event::Down { *priority } else { priority.saturating_sub(1).max(1) };
+            let prio = if alert.urgent() { *priority } else { priority.saturating_sub(1).max(1) };
             let tags = match alert.event {
                 Event::Down => "rotating_light",
                 Event::Up => "white_check_mark",
-                Event::CertExpiring => "warning",
+                Event::CertExpiring | Event::DeviceAlert => "warning",
+                Event::DeviceResolved => "white_check_mark",
                 Event::Test => "bell",
             };
             let mut req = http.post(server).json(&json!({
@@ -276,7 +288,7 @@ pub async fn send(http: &reqwest::Client, channel: &Channel, alert: &Alert) -> R
         Channel::Discord { webhook_url } => {
             let color = match alert.event {
                 Event::Down => 0xdc2626,
-                Event::Up => 0x16a34a,
+                Event::Up | Event::DeviceResolved => 0x16a34a,
                 _ => 0xf59e0b,
             };
             http.post(webhook_url)
@@ -308,7 +320,7 @@ pub async fn send(http: &reqwest::Client, channel: &Channel, alert: &Alert) -> R
                 .json(&json!({
                     "title": alert.title(),
                     "message": alert.body(),
-                    "priority": if alert.event == Event::Down { 8 } else { 4 },
+                    "priority": if alert.urgent() { 8 } else { 4 },
                 }))
                 .send()
                 .await

@@ -105,7 +105,7 @@ pub async fn list(State(state): State<AppState>) -> AppResult<Response> {
     Ok(json_bytes(body))
 }
 
-async fn list_rows(d: &Docker) -> AppResult<Vec<ContainerRow>> {
+pub async fn list_rows(d: &Docker) -> AppResult<Vec<ContainerRow>> {
     let opts = ListContainersOptions {
         all: true,
         ..Default::default()

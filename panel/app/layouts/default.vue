@@ -6,6 +6,8 @@ const { list, issues } = useFleet()
 useFleetPoller()
 const { down: monitorsDown, refresh: refreshMonitors } = useMonitors()
 usePolling(refreshMonitors, 30000)
+const { active: alertsActive, refresh: refreshAlerts } = useAlerts()
+usePolling(refreshAlerts, 30000)
 const toast = useToast()
 const { load: loadDashboard } = useDashboard()
 const { t } = useI18n()
@@ -41,6 +43,12 @@ const top = computed<NavigationMenuItem[]>(() => [
     icon: 'i-lucide-activity',
     to: '/monitors',
     badge: monitorsDown.value ? { label: String(monitorsDown.value), color: 'error', variant: 'subtle' } : undefined,
+  },
+  {
+    label: t('alerts.title'),
+    icon: 'i-lucide-bell-ring',
+    to: '/alerts',
+    badge: alertsActive.value ? { label: String(alertsActive.value), color: 'error', variant: 'subtle' } : undefined,
   },
   { label: t('nav.network'), icon: 'i-lucide-network', to: '/network' },
   { label: t('wake.nav'), icon: 'i-lucide-sunrise', to: '/wake' },
@@ -87,6 +95,7 @@ const searchGroups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => [
       { label: t('nav.networkMap'), icon: 'i-lucide-network', to: '/network' },
       { label: t('wake.nav'), icon: 'i-lucide-sunrise', to: '/wake' },
       { label: t('uptime.add'), icon: 'i-lucide-activity', to: '/monitors' },
+      { label: t('alerts.title'), icon: 'i-lucide-bell-ring', to: '/alerts' },
       { label: t('nav.setupGuide'), icon: 'i-lucide-list-checks', to: '/setup' },
     ],
   },

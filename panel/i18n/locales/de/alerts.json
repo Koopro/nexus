@@ -1,0 +1,84 @@
+{
+  "alerts": {
+    "title": "Alerts",
+    "add": "Regel hinzufügen",
+    "edit": "Regel bearbeiten",
+    "loadFailed": "Alerts konnten nicht geladen werden",
+    "saveFailed": "Regel konnte nicht gespeichert werden",
+    "confirmDelete": "Diese Regel löschen?",
+    "intro": "Nexus prüft alle {n} Sekunden jedes Gerät und schickt Alerts über die gleichen Kanäle wie deine Monitore.",
+    "headline": {
+      "calm": "Alle Geräte sind in Ordnung",
+      "active": "{n} Alert ist aktiv | {n} Alerts sind aktiv"
+    },
+    "since": "seit {when}",
+    "rules": "Regeln",
+    "history": "Letzte Alerts",
+    "allMachines": "Alle Geräte",
+    "immediately": "sofort",
+    "forMinutes": "nach {n} Min.",
+    "panelOnly": "nur hier sichtbar",
+    "noChannelsHint": "Ohne Benachrichtigungskanal erscheinen Alerts nur hier.",
+    "empty": {
+      "title": "Keine Alert-Regeln",
+      "text": "Lass dich benachrichtigen, wenn die CPU lange ausgelastet ist, eine Platte vollläuft, ein Pi zu heiß wird, ein Gerät offline geht oder ein Container stoppt."
+    },
+    "metric": {
+      "cpu": "CPU-Last",
+      "memory": "Arbeitsspeicher",
+      "disk": "Speicherplatz",
+      "temperature": "Temperatur",
+      "offline": "Gerät offline",
+      "container": "Container gestoppt oder unhealthy"
+    },
+    "rule": {
+      "cpu": "CPU über {n}{unit}",
+      "memory": "Arbeitsspeicher über {n}{unit}",
+      "disk": "Platte voller als {n}{unit}",
+      "temperature": "Heißer als {n}{unit}",
+      "offline": "Gerät offline",
+      "container": "Container gestoppt oder unhealthy"
+    },
+    "firing": {
+      "cpu": "Hohe CPU-Last",
+      "memory": "Arbeitsspeicher fast voll",
+      "disk": "Platte {subject} fast voll",
+      "temperature": "Zu heiß",
+      "offline": "Offline",
+      "container": "Container {subject} gestoppt oder unhealthy"
+    },
+    "resolved": {
+      "cpu": "CPU-Last wieder normal",
+      "memory": "Arbeitsspeicher wieder normal",
+      "disk": "Platte {subject} wieder normal",
+      "temperature": "Temperatur wieder normal",
+      "offline": "Wieder online",
+      "container": "Container {subject} läuft wieder"
+    },
+    "form": {
+      "metric": "Alert bei",
+      "threshold": "Grenze",
+      "thresholdHelp": {
+        "cpu": "Durchschnitt über alle Kerne",
+        "memory": "Belegter Speicher ohne Cache",
+        "disk": "Wie voll eine Platte ist",
+        "temperature": "Heißester Sensor, z. B. die CPU des Raspberry Pi"
+      },
+      "for": "Warten",
+      "forHelp": "So viele Minuten muss das Problem anhalten, bevor ein Alert rausgeht",
+      "machines": "Geräte",
+      "machinesHelp": "Leer lassen für alle Geräte, auch später hinzugefügte",
+      "filter": {
+        "disk": "Platten",
+        "temperature": "Sensoren",
+        "container": "Container"
+      },
+      "filterHelp": "Mit Komma getrennt, * passt auf alles. Leer heißt alle.",
+      "repeat": "Wiederholen alle",
+      "repeatHelp": "Minuten, solange es anhält. 0 schickt ihn einmal.",
+      "enabled": "Aktiv",
+      "noChannels": "Noch keine Benachrichtigungskanäle.",
+      "addChannel": "Kanal hinzufügen"
+    }
+  }
+}
