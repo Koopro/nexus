@@ -1,0 +1,97 @@
+# Backups
+
+Nexus saves Docker volumes, compose stacks, folders and its own settings on a schedule, to a
+folder, an SMB or NFS share (for example on a NAS) or an SFTP server. It keeps as many archives
+as you choose, restores them with a few clicks, and tells you through your monitoring channels
+(ntfy, Telegram, Discord, Gotify, email, webhook) when a run fails.
+
+Open **Backups** in the sidebar and choose **Add backup**.
+
+## What a plan holds
+
+| | |
+| --- | --- |
+| Machine | Which machine's data is saved. That machine makes the archive and sends it to the destination itself, so the data never passes through the hub. |
+| What | Docker volumes, compose stacks (their folder with `compose.yaml` and `.env`), any files and folders, and the Nexus settings (`nexus.toml` and the data folder). |
+| Where to | A folder, an SMB share, an NFS export or an SFTP server. **Test connection** writes and deletes a small file there. |
+| When | Daily or weekly at a time, every few hours, or only by hand. The time zone is the browser's when the plan is saved. A run missed while the hub was off happens right after it starts again. |
+| Keep | The newest *n* archives, and/or none older than *n* days. The newest archive is never deleted. Old archives are only cleaned up after a successful run. |
+| Stop containers | Stops containers that use a saved volume or stack during the copy and starts them again afterwards, so databases are saved in a consistent state. Nexus never stops itself. |
+| Tell me | Notification channels from **Monitors → Notifications**. They hear about failures, and with "also when a backup worked" about every run. |
+
+Each run writes one file, `<plan>-<id>_<YYYY-MM-DD_HHMMSS>.tar.gz` (UTC), laid out like this:
+
+```text
+manifest.json            plan, machine, Nexus version, time, items
+volumes/<name>/...       a volume's files, with owners and permissions
+stacks/<name>/...        a stack's folder
+paths/<abs path>/...     e.g. paths/etc/nginx/nginx.conf
+nexus/nexus.toml
+nexus/data/...
+```
+
+It is a normal archive: `tar xzf` gets everything back by hand too, even without Nexus.
+
+Volumes are read through Docker's archive API from a helper container that is created but never
+started (`nexus-backup-…`, removed afterwards). No extra image is pulled and Nexus does not need
+access to `/var/lib/docker`.
+
+## Destinations
+
+**Folder.** Any absolute path on the machine, including a share you mounted yourself
+(`/etc/fstab`, autofs). This always works, also when Nexus runs in Docker.
+
+**SMB share** (Synology, QNAP, TrueNAS, Windows, Samba) and **NFS.** Nexus mounts the share
+under `data_dir/backups/tmp` for the run and unmounts it afterwards. The password is passed to
+`mount.cifs` in a credentials file that only Nexus can read and that is deleted right after the
+mount. This needs:
+
+- Nexus running as root (the default service does),
+- `cifs-utils` for SMB or `nfs-common` for NFS (`sudo apt install cifs-utils nfs-common`),
+- in Docker: `cap_add: [SYS_ADMIN]` (the image has both tools). Without that, mount the share on
+  the host, bind it into the container and pick **Folder**.
+
+**SFTP.** Any SSH server, with a password or a private key (OpenSSH format, no passphrase). On
+first contact Nexus remembers the server's key fingerprint and refuses to send backups if it ever
+changes. If you replaced the server on purpose, edit the plan and choose **Forget** next to the
+server key.
+
+Passwords and keys are stored on the hub in `data_dir/backups.json` (mode 0600) and never sent
+back to the browser.
+
+## Restoring
+
+Open a plan, find the archive under **Archives** and choose **Restore**. For each item pick:
+
+- nothing, to put it back where it came from (asks you to type a confirmation word), or
+- another volume name or folder, to restore next to the current data and compare first.
+
+Files in the archive overwrite existing ones; files that are not in the archive stay. You can
+restore on another machine than the plan's, for example when moving to new hardware. After
+restoring a stack, deploy it again; after restoring the Nexus settings, restart Nexus.
+
+## Who may do what
+
+Everyone signed in sees plans, history and archives. Operators may start a plan with
+**Back up now**. Adding, changing and deleting plans, testing destinations and restoring need the
+admin role, because a plan reads and writes files as the user Nexus runs as and holds share and
+SSH passwords.
+
+## Files and settings
+
+| Where | What |
+| --- | --- |
+| `data_dir/backups.json` | Plans, with destination secrets (hub) |
+| `data_dir/backups/history/<id>.jsonl` | The last 200 runs of each plan (hub) |
+| `data_dir/backups/tmp/` | Archives being built or downloaded, mount points (each machine) |
+| `features.backup` | `false` turns backups off on a machine (default `true`) |
+
+## API
+
+Hub (panel session): `GET`/`POST /api/backups`, `GET`/`PUT`/`DELETE /api/backups/{id}`,
+`POST /api/backups/{id}/run`, `GET /api/backups/{id}/archives`,
+`POST /api/backups/{id}/restore` (`{file, items: [{kind, name|path, target}], node, stop_containers}`),
+`POST /api/backups/test` (`{node, destination}`). Runs and restores are jobs on the hub, read with
+`/api/nodes/local/jobs/{job}`.
+
+Every machine (agent token): `POST /api/v1/backup/{run,restore,archives,test}`, used by the hub.
