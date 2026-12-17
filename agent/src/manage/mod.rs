@@ -3,6 +3,7 @@
 //!
 //! Turned off with `features.docker_manage = false`; listing stays available with `docker`.
 
+pub mod autoupdate;
 mod compose;
 mod containers;
 mod images;
@@ -10,6 +11,7 @@ mod jobs;
 mod registries;
 mod resources;
 mod stacks;
+pub mod update_alerts;
 
 use std::{path::Path as FsPath, sync::Arc};
 
@@ -31,6 +33,9 @@ pub struct Manager {
     registries: registries::Registries,
     stacks_dir: std::path::PathBuf,
     updates: images::UpdateCache,
+    pub autoupdate: autoupdate::AutoUpdate,
+    /// Hub only: which update events go to which notification channels.
+    pub update_alerts: update_alerts::UpdateAlerts,
 }
 
 impl Manager {
@@ -42,6 +47,8 @@ impl Manager {
             registries: registries::Registries::load(data_dir)?,
             stacks_dir,
             updates: images::UpdateCache::default(),
+            autoupdate: autoupdate::AutoUpdate::load(data_dir)?,
+            update_alerts: update_alerts::UpdateAlerts::load(data_dir)?,
         }))
     }
 }
@@ -84,6 +91,14 @@ pub async fn write_private(path: &FsPath, body: &[u8]) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Hub routes for update notifications. The caller adds authentication.
+pub fn hub_routes() -> Router<AppState> {
+    Router::new().route(
+        "/api/update-alerts",
+        get(update_alerts::get).put(update_alerts::put),
+    )
+}
+
 /// Routes under `/api/v1`. The caller adds authentication.
 pub fn routes() -> Router<AppState> {
     Router::new()
@@ -106,6 +121,11 @@ pub fn routes() -> Router<AppState> {
             get(images::updates).post(images::check_updates),
         )
         .route("/api/v1/images/update", post(images::update))
+        // Automatic updates
+        .route("/api/v1/autoupdate", get(autoupdate::get).put(autoupdate::put))
+        .route("/api/v1/autoupdate/run", post(autoupdate::run_now))
+        .route("/api/v1/autoupdate/history", get(autoupdate::history))
+        .route("/api/v1/autoupdate/release", post(autoupdate::release))
         .route("/api/v1/images/{id}", axum::routing::delete(images::remove))
         // Volumes and networks
         .route(

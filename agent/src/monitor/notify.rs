@@ -224,6 +224,10 @@ pub enum Event {
     Test,
     BackupFailed,
     BackupOk,
+    /// Something to know about, not a problem (e.g. a container was updated). Title in `monitor`.
+    Notice,
+    /// Something went wrong outside uptime checks (e.g. an update was rolled back). Title in `monitor`.
+    Warning,
 }
 
 impl Alert {
@@ -237,6 +241,7 @@ impl Alert {
             Event::Test => "Nexus test notification".into(),
             Event::BackupFailed => format!("🔴 Backup {} failed", self.monitor),
             Event::BackupOk => format!("✅ Backup {} done", self.monitor),
+            Event::Notice | Event::Warning => self.monitor.clone(),
         }
     }
     /// Down and device alerts get the channel's full priority, everything else one less.
@@ -259,6 +264,8 @@ impl Alert {
             Event::Test => "test",
             Event::BackupFailed => "backup_failed",
             Event::BackupOk => "backup_ok",
+            Event::Notice => "notice",
+            Event::Warning => "warning",
         }
     }
 }
@@ -275,11 +282,12 @@ pub async fn send(http: &reqwest::Client, channel: &Channel, alert: &Alert) -> R
             let tags = match alert.event {
                 Event::Down => "rotating_light",
                 Event::Up => "white_check_mark",
-                Event::CertExpiring | Event::DeviceAlert => "warning",
+                Event::CertExpiring | Event::DeviceAlert | Event::Warning => "warning",
                 Event::DeviceResolved => "white_check_mark",
                 Event::Test => "bell",
                 Event::BackupFailed => "floppy_disk,x",
                 Event::BackupOk => "floppy_disk",
+                Event::Notice => "arrow_up",
             };
             let mut req = http.post(server).json(&json!({
                 "topic": topic,

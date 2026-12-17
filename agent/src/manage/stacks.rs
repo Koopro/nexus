@@ -753,7 +753,16 @@ async fn down_external(d: &Docker, name: &str, log: &JobLog) -> anyhow::Result<(
 
 /// Used by image updates: pull and redeploy a stack Nexus manages, or for one it doesn't,
 /// recreate its containers on the new image through the compose file if it can be found.
-pub async fn redeploy_for_update(state: &AppState, name: &str, log: &JobLog) -> anyhow::Result<()> {
+/// Brings a stack up again after an image was pulled, so containers on it are recreated. With
+/// `services`, only those are touched (and nothing they depend on), for automatic updates.
+pub async fn redeploy_for_update(state: &AppState, name: &str, services: &[String], log: &JobLog) -> anyhow::Result<()> {
+    let mut args: Vec<&str> = vec!["up", "--detach"];
+    if services.is_empty() {
+        args.push("--remove-orphans");
+    } else {
+        args.push("--no-deps");
+        args.extend(services.iter().map(String::as_str));
+    }
     let d = state
         .docker
         .clone()
@@ -763,7 +772,7 @@ pub async fn redeploy_for_update(state: &AppState, name: &str, log: &JobLog) -> 
         let meta = stored.meta().await;
         stored
             .run(name, &meta)
-            .exec(state, &["up", "--detach", "--remove-orphans"], log)
+            .exec(state, &args, log)
             .await?;
         return Ok(());
     }
@@ -779,7 +788,7 @@ pub async fn redeploy_for_update(state: &AppState, name: &str, log: &JobLog) -> 
                 file,
                 project_dir: Some(dir),
             }
-            .exec(state, &["up", "--detach", "--remove-orphans"], log)
+            .exec(state, &args, log)
             .await
         }
         None => anyhow::bail!(

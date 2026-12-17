@@ -221,14 +221,17 @@ const UPDATE_TTL: Duration = Duration::from_secs(3 * 3600);
 
 #[derive(Clone, Serialize)]
 pub struct UpdateStatus {
-    image: String,
+    pub image: String,
     /// `true` when the registry has a different digest than any the local image was pulled as.
-    update: bool,
+    pub update: bool,
     /// The image was built locally or the registry would not say.
-    error: Option<String>,
-    checked: u64,
+    pub error: Option<String>,
+    pub checked: u64,
     /// Containers on this image.
-    containers: Vec<String>,
+    pub containers: Vec<String>,
+    /// What the registry has now, so an update that failed isn't tried again for the same one.
+    #[serde(skip)]
+    pub digest: String,
 }
 
 #[derive(Default)]
@@ -316,36 +319,9 @@ async fn run_check(state: &AppState, d: &Docker, force: bool, log: &JobLog) -> a
     };
 
     let todo: Vec<(String, Vec<String>)> = by_image.into_iter().filter(|(i, _)| !fresh.contains(i)).collect();
-    let results: Vec<UpdateStatus> = futures_util::stream::iter(todo)
-        .map(|(image, containers)| async move {
-            let status = check_one(state, d, &image).await;
-            let checked = SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .map(|d| d.as_secs())
-                .unwrap_or(0);
-            match status {
-                Ok(update) => UpdateStatus {
-                    image,
-                    update,
-                    error: None,
-                    checked,
-                    containers,
-                },
-                Err(e) => UpdateStatus {
-                    image,
-                    update: false,
-                    error: Some(e),
-                    checked,
-                    containers,
-                },
-            }
-        })
-        .buffer_unordered(4)
-        .collect()
-        .await;
+    let results = check_images(state, d, todo).await;
 
     let mut found = 0;
-    let mut map = state.manage.updates.map.lock().await;
     for r in results {
         match (&r.error, r.update) {
             (Some(e), _) => log.line(format!("  {}: couldn't check ({e})", r.image)),
@@ -355,13 +331,51 @@ async fn run_check(state: &AppState, d: &Docker, force: bool, log: &JobLog) -> a
             }
             (None, false) => log.line(format!("  {}: up to date", r.image)),
         }
-        map.insert(r.image.clone(), (Instant::now(), r));
     }
     log.line(format!("{found} update(s) available"));
     Ok(found)
 }
 
-async fn check_one(state: &AppState, d: &Docker, image: &str) -> Result<bool, String> {
+/// Asks the registries about each image (four at a time) and remembers the answers for the
+/// Images page.
+pub async fn check_images(state: &AppState, d: &Docker, todo: Vec<(String, Vec<String>)>) -> Vec<UpdateStatus> {
+    let results: Vec<UpdateStatus> = futures_util::stream::iter(todo)
+        .map(|(image, containers)| async move {
+            let status = check_one(state, d, &image).await;
+            let checked = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map(|d| d.as_secs())
+                .unwrap_or(0);
+            match status {
+                Ok((update, digest)) => UpdateStatus {
+                    image,
+                    update,
+                    error: None,
+                    checked,
+                    containers,
+                    digest,
+                },
+                Err(e) => UpdateStatus {
+                    image,
+                    update: false,
+                    error: Some(e),
+                    checked,
+                    containers,
+                    digest: String::new(),
+                },
+            }
+        })
+        .buffer_unordered(4)
+        .collect()
+        .await;
+    let mut map = state.manage.updates.map.lock().await;
+    for r in &results {
+        map.insert(r.image.clone(), (Instant::now(), r.clone()));
+    }
+    results
+}
+
+async fn check_one(state: &AppState, d: &Docker, image: &str) -> Result<(bool, String), String> {
     let local = d
         .inspect_image(image, None::<bollard::query_parameters::InspectImageOptions>)
         .await
@@ -384,7 +398,7 @@ async fn check_one(state: &AppState, d: &Docker, image: &str) -> Result<bool, St
     if digest.is_empty() {
         return Err("registry sent no digest".into());
     }
-    Ok(!local_digests.contains(&digest))
+    Ok((!local_digests.contains(&digest), digest))
 }
 
 #[derive(Deserialize)]
@@ -429,7 +443,7 @@ pub async fn update(State(state): State<AppState>, Json(input): Json<UpdateInput
             }
             for stack in stacks.keys() {
                 log.line(format!("Redeploying stack {stack}"));
-                super::stacks::redeploy_for_update(&st, stack, &log).await?;
+                super::stacks::redeploy_for_update(&st, stack, &[], &log).await?;
             }
             for id in standalone {
                 super::containers::recreate_with(&st, &d, &id, None, false, &log).await?;

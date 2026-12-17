@@ -307,7 +307,10 @@ async fn serve(config_path: PathBuf) -> anyhow::Result<()> {
         wake::Wake::start(state.clone());
         state.alerts.start(&state).await;
         backup::Backups::start(&state);
+        manage::update_alerts::start(&state);
     }
+    // Every machine runs its own update schedule, so updates happen while the hub is off too.
+    manage::autoupdate::start(&state);
 
     let app = build_app(state.clone());
     let listener = tokio::net::TcpListener::bind(state.cfg.listen)
@@ -440,6 +443,7 @@ pub fn build_app(state: AppState) -> Router {
             .merge(wake::routes())
             .merge(alerts::routes())
             .merge(backup::api::hub_routes())
+            .merge(manage::hub_routes())
             .route("/api/dashboard", get(dashboard::get).put(dashboard::put))
             .route("/api/dashboard/icon", get(dashboard::icon))
             .route("/api/dashboard/icons", get(dashboard::catalog))

@@ -868,7 +868,7 @@ pub async fn recreate_with(
 
 /// Id of the container Nexus runs in, if it runs in one. Docker bind-mounts the container's
 /// hostname and resolv.conf from `/var/lib/docker/containers/<id>/`, which shows in mountinfo.
-fn own_container_id() -> Option<String> {
+pub(super) fn own_container_id() -> Option<String> {
     let info = std::fs::read_to_string("/proc/self/mountinfo").ok()?;
     info.split_whitespace().find_map(|field| {
         let rest = field.split("/containers/").nth(1)?;
