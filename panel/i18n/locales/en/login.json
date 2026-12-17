@@ -1,0 +1,9 @@
+{
+  "login": {
+    "title": "Sign in to Nexus",
+    "tagline": "Your servers, one place.",
+    "password": "Password",
+    "signIn": "Sign in",
+    "signingIn": "Signing in…"
+  }
+}

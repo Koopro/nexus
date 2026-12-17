@@ -1,3 +1,10 @@
+import { intlLocale, tr } from './i18n'
+
+/** A number in the panel language's style: 1,234.5 in English, 1.234,5 in German. */
+export function formatNumber(n: number, digits = 0): string {
+  return n.toLocaleString(intlLocale(), { minimumFractionDigits: digits, maximumFractionDigits: digits })
+}
+
 export function formatBytes(n: number | undefined | null, digits = 1): string {
   if (n == null || !Number.isFinite(n)) return '–'
   const units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB']
@@ -7,7 +14,7 @@ export function formatBytes(n: number | undefined | null, digits = 1): string {
     v /= 1024
     i++
   }
-  return `${v.toFixed(i === 0 ? 0 : digits)} ${units[i]}`
+  return `${formatNumber(v, i === 0 ? 0 : digits)} ${units[i]}`
 }
 
 export function formatRate(n: number | undefined | null): string {
@@ -15,7 +22,7 @@ export function formatRate(n: number | undefined | null): string {
 }
 
 export function formatPercent(n: number | undefined | null, digits = 0): string {
-  return n == null || !Number.isFinite(n) ? '–' : `${n.toFixed(digits)}%`
+  return n == null || !Number.isFinite(n) ? '–' : tr('format.percent', { n: formatNumber(n, digits) })
 }
 
 export function formatUptime(secs: number | undefined | null): string {
@@ -23,9 +30,9 @@ export function formatUptime(secs: number | undefined | null): string {
   const d = Math.floor(secs / 86400)
   const h = Math.floor((secs % 86400) / 3600)
   const m = Math.floor((secs % 3600) / 60)
-  if (d) return `${d}d ${h}h`
-  if (h) return `${h}h ${m}m`
-  return `${m}m`
+  if (d) return tr('format.uptimeDays', { d, h })
+  if (h) return tr('format.uptimeHours', { h, m })
+  return tr('format.uptimeMinutes', { m })
 }
 
 export function percentOf(used: number, total: number): number {
@@ -40,12 +47,12 @@ export function usageColor(pct: number): 'neutral' | 'warning' | 'error' {
 }
 
 export function relativeTime(ms: number | null | undefined, now = Date.now()): string {
-  if (!ms) return 'never'
+  if (!ms) return tr('format.never')
   const s = Math.max(0, Math.round((now - ms) / 1000))
-  if (s < 5) return 'just now'
-  if (s < 60) return `${s}s ago`
+  if (s < 5) return tr('format.justNow')
+  if (s < 60) return tr('format.secondsAgo', { n: s })
   const m = Math.round(s / 60)
-  return m < 60 ? `${m} min ago` : `${Math.round(m / 60)} h ago`
+  return m < 60 ? tr('format.minutesAgo', { n: m }) : tr('format.hoursAgo', { n: Math.round(m / 60) })
 }
 
 export function stateColor(state: string): 'success' | 'warning' | 'error' | 'neutral' | 'info' {
@@ -66,5 +73,5 @@ export function stateColor(state: string): 'success' | 'warning' | 'error' | 'ne
 
 /** Human name for a mount point: "/" reads as a stray slash on its own. */
 export function diskName(mount: string): string {
-  return mount === '/' || mount === '/host' ? 'Root disk' : `Disk ${mount}`
+  return mount === '/' || mount === '/host' ? tr('format.rootDisk') : tr('format.disk', { mount })
 }

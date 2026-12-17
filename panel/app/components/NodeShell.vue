@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /** Header for every page of one machine: name, live status and the Dashboard / Containers / Terminal tabs. */
 const props = defineProps<{ node: string; title?: string }>()
+const { t } = useI18n()
 const { nodes } = useNodes()
 const { list, issues } = useFleet()
 const entry = computed(() => nodes.value.find((n) => n.id === props.node))
@@ -14,9 +15,9 @@ const status = computed(() => {
 const running = computed(() => state.value?.containers?.filter((c) => c.state === 'running').length)
 
 const tabs = computed(() => [
-  { label: 'Dashboard', icon: 'i-lucide-gauge', to: `/nodes/${props.node}`, exact: true },
-  { label: 'Containers', icon: 'i-lucide-container', to: `/nodes/${props.node}/containers`, badge: running.value != null ? String(running.value) : undefined },
-  { label: 'Terminal', icon: 'i-lucide-square-terminal', to: `/nodes/${props.node}/terminal` },
+  { label: t('node.tabs.dashboard'), icon: 'i-lucide-gauge', to: `/nodes/${props.node}`, exact: true },
+  { label: t('node.tabs.containers'), icon: 'i-lucide-container', to: `/nodes/${props.node}/containers`, badge: running.value != null ? String(running.value) : undefined },
+  { label: t('node.tabs.terminal'), icon: 'i-lucide-square-terminal', to: `/nodes/${props.node}/terminal` },
 ])
 </script>
 

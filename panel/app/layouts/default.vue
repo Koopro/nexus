@@ -5,12 +5,13 @@ const { nodes, refresh } = useNodes()
 const { list, issues } = useFleet()
 useFleetPoller()
 const toast = useToast()
+const { t } = useI18n()
 
 onMounted(async () => {
   try {
     await refresh()
   } catch (e) {
-    toast.add({ title: 'Could not load your machines', description: apiError(e), color: 'error' })
+    toast.add({ title: t('nav.loadMachinesFailed'), description: apiError(e), color: 'error' })
   }
 })
 
@@ -23,35 +24,35 @@ function nodeStatus(id: string) {
 
 const top = computed<NavigationMenuItem[]>(() => [
   {
-    label: 'Overview',
+    label: t('nav.overview'),
     icon: 'i-lucide-layout-grid',
     to: '/',
     exact: true,
     badge: issues.value.length ? { label: String(issues.value.length), color: issues.value.some((i) => i.level === 'error') ? 'error' : 'warning', variant: 'subtle' } : undefined,
   },
-  { label: 'Network', icon: 'i-lucide-network', to: '/network' },
+  { label: t('nav.network'), icon: 'i-lucide-network', to: '/network' },
 ])
 const machines = computed<NavigationMenuItem[]>(() =>
   nodes.value.map((n) => ({ label: n.name, to: `/nodes/${n.id}`, slot: 'machine' as const, value: n.id })),
 )
-const bottom: NavigationMenuItem[] = [
-  { label: 'Setup guide', icon: 'i-lucide-list-checks', to: '/setup' },
-  { label: 'Manage machines', icon: 'i-lucide-settings-2', to: '/settings' },
-]
+const bottom = computed<NavigationMenuItem[]>(() => [
+  { label: t('nav.setupGuide'), icon: 'i-lucide-list-checks', to: '/setup' },
+  { label: t('nav.manageMachines'), icon: 'i-lucide-settings-2', to: '/settings' },
+])
 
 const searchGroups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => [
   {
     id: 'machines',
-    label: 'Machines',
+    label: t('nav.machines'),
     items: nodes.value.flatMap((n) => [
-      { label: n.name, suffix: 'Dashboard', icon: 'i-lucide-gauge', to: `/nodes/${n.id}` },
-      { label: n.name, suffix: 'Containers', icon: 'i-lucide-container', to: `/nodes/${n.id}/containers` },
-      { label: n.name, suffix: 'Terminal', icon: 'i-lucide-square-terminal', to: `/nodes/${n.id}/terminal` },
+      { label: n.name, suffix: t('node.tabs.dashboard'), icon: 'i-lucide-gauge', to: `/nodes/${n.id}` },
+      { label: n.name, suffix: t('node.tabs.containers'), icon: 'i-lucide-container', to: `/nodes/${n.id}/containers` },
+      { label: n.name, suffix: t('node.tabs.terminal'), icon: 'i-lucide-square-terminal', to: `/nodes/${n.id}/terminal` },
     ]),
   },
   {
     id: 'containers',
-    label: 'Containers',
+    label: t('nav.containers'),
     items: list.value.flatMap((s) =>
       (s.containers ?? []).map((c) => ({
         label: c.name,
@@ -63,11 +64,11 @@ const searchGroups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => [
   },
   {
     id: 'actions',
-    label: 'Actions',
+    label: t('nav.actions'),
     items: [
-      { label: 'Add a machine', icon: 'i-lucide-plus', to: '/settings' },
-      { label: 'Network map', icon: 'i-lucide-network', to: '/network' },
-      { label: 'Setup guide', icon: 'i-lucide-list-checks', to: '/setup' },
+      { label: t('nav.addMachine'), icon: 'i-lucide-plus', to: '/settings' },
+      { label: t('nav.networkMap'), icon: 'i-lucide-network', to: '/network' },
+      { label: t('nav.setupGuide'), icon: 'i-lucide-list-checks', to: '/setup' },
     ],
   },
 ])
@@ -93,7 +94,7 @@ async function logout() {
         <UDashboardSearchButton :collapsed="collapsed" class="bg-transparent ring-default" />
         <UNavigationMenu :collapsed="collapsed" :items="top" orientation="vertical" tooltip />
 
-        <p v-if="!collapsed" class="mt-3 px-2.5 text-xs font-medium text-dimmed">Machines</p>
+        <p v-if="!collapsed" class="mt-3 px-2.5 text-xs font-medium text-dimmed">{{ t('nav.machines') }}</p>
         <UNavigationMenu :collapsed="collapsed" :items="machines" orientation="vertical" tooltip>
           <template #machine-leading="{ item }">
             <span class="flex size-5 items-center justify-center">
@@ -108,14 +109,15 @@ async function logout() {
       <template #footer="{ collapsed }">
         <div class="flex w-full items-center gap-1" :class="collapsed ? 'flex-col' : ''">
           <UColorModeButton />
-          <UTooltip text="Sign out">
-            <UButton icon="i-lucide-log-out" color="neutral" variant="ghost" aria-label="Sign out" @click="logout" />
+          <LanguageSwitch />
+          <UTooltip :text="t('nav.signOut')">
+            <UButton icon="i-lucide-log-out" color="neutral" variant="ghost" :aria-label="t('nav.signOut')" @click="logout" />
           </UTooltip>
         </div>
       </template>
     </UDashboardSidebar>
 
-    <UDashboardSearch :groups="searchGroups" placeholder="Jump to a machine, container or action…" />
+    <UDashboardSearch :groups="searchGroups" :placeholder="t('nav.searchPlaceholder')" />
 
     <slot />
   </UDashboardGroup>

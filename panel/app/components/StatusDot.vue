@@ -8,7 +8,7 @@ const color = computed(
 </script>
 
 <template>
-  <span class="relative inline-flex size-2 shrink-0" role="img" :aria-label="label ?? status">
+  <span class="relative inline-flex size-2 shrink-0" role="img" :aria-label="label ?? $t(`status.${status}`)">
     <span v-if="live && status === 'ok'" class="nx-ping absolute inset-0 rounded-full" :class="color" />
     <span class="relative inline-flex size-2 rounded-full" :class="color" />
   </span>

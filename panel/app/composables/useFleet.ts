@@ -55,24 +55,24 @@ export function useFleet() {
     for (const s of list.value) {
       const base = { node: s.node.id, nodeName: s.node.name }
       if (s.error && !s.loading) {
-        out.push({ ...base, level: 'error', title: 'Machine is unreachable', to: `/nodes/${s.node.id}`, action: 'Troubleshoot' })
+        out.push({ ...base, level: 'error', title: tr('issues.unreachable'), to: `/nodes/${s.node.id}`, action: tr('issues.troubleshoot') })
         continue
       }
       const sys = s.system
       if (sys) {
         for (const d of sys.disks) {
           const pct = percentOf(d.total - d.available, d.total)
-          if (pct >= 90) out.push({ ...base, level: pct >= 95 ? 'error' : 'warning', title: `${diskName(d.mount)} is ${pct.toFixed(0)}% full`, to: `/nodes/${s.node.id}`, action: 'View storage' })
+          if (pct >= 90) out.push({ ...base, level: pct >= 95 ? 'error' : 'warning', title: tr('issues.diskFull', { disk: diskName(d.mount), pct: formatPercent(pct) }), to: `/nodes/${s.node.id}`, action: tr('issues.viewStorage') })
         }
         const mem = percentOf(sys.memory.used, sys.memory.total)
-        if (mem >= 90) out.push({ ...base, level: 'warning', title: `Memory at ${mem.toFixed(0)}%`, to: `/nodes/${s.node.id}`, action: 'View dashboard' })
+        if (mem >= 90) out.push({ ...base, level: 'warning', title: tr('issues.memory', { pct: formatPercent(mem) }), to: `/nodes/${s.node.id}`, action: tr('issues.viewDashboard') })
         const hot = sys.temperatures.find((t) => t.celsius >= 80)
-        if (hot) out.push({ ...base, level: 'warning', title: `${hot.label} at ${hot.celsius.toFixed(0)}°C`, to: `/nodes/${s.node.id}`, action: 'View dashboard' })
+        if (hot) out.push({ ...base, level: 'warning', title: tr('issues.hot', { label: hot.label, temp: formatNumber(hot.celsius) }), to: `/nodes/${s.node.id}`, action: tr('issues.viewDashboard') })
       }
       for (const c of s.containers ?? []) {
         const h = containerHealth(c)
-        if (h === 'failed') out.push({ ...base, level: 'error', title: `${c.name} crashed (${exitCode(c) != null ? `exit code ${exitCode(c)}` : c.state})`, to: `/nodes/${s.node.id}/containers/${c.id}?tab=logs`, action: 'Read logs' })
-        if (h === 'unhealthy') out.push({ ...base, level: 'warning', title: `${c.name} is unhealthy`, to: `/nodes/${s.node.id}/containers/${c.id}`, action: 'Inspect' })
+        if (h === 'failed') out.push({ ...base, level: 'error', title: tr('issues.crashed', { name: c.name, why: exitCode(c) != null ? tr('issues.exitCode', { code: exitCode(c) }) : c.state }), to: `/nodes/${s.node.id}/containers/${c.id}?tab=logs`, action: tr('issues.readLogs') })
+        if (h === 'unhealthy') out.push({ ...base, level: 'warning', title: tr('issues.unhealthy', { name: c.name }), to: `/nodes/${s.node.id}/containers/${c.id}`, action: tr('issues.inspect') })
       }
     }
     return out.sort((a, b) => (a.level === b.level ? 0 : a.level === 'error' ? -1 : 1))

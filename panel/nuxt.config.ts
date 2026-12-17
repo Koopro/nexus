@@ -1,9 +1,24 @@
+import { readdirSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+
+// Translations live in i18n/locales/<lang>/<area>.json. Every file in a language folder is loaded,
+// so a new feature adds its own file and never edits someone else's. See docs/i18n.md.
+const LANGS = [
+  { code: 'en', language: 'en-US', name: 'English' },
+  { code: 'de', language: 'de-DE', name: 'Deutsch' },
+] as const
+const localeFiles = (code: string) =>
+  readdirSync(fileURLToPath(new URL(`./i18n/locales/${code}`, import.meta.url)))
+    .filter((f) => f.endsWith('.json'))
+    .sort()
+    .map((f) => `${code}/${f}`)
+
 // The panel is a static SPA. In production the Rust hub serves it and the API from one origin.
 // In development, `pnpm dev` proxies /api to a hub running on 127.0.0.1:8790.
 export default defineNuxtConfig({
   compatibilityDate: '2026-12-01',
   ssr: false,
-  modules: ['@nuxt/ui'],
+  modules: ['@nuxt/ui', '@nuxtjs/i18n'],
   css: ['~/assets/css/main.css'],
   devtools: { enabled: false },
   app: {
@@ -14,6 +29,13 @@ export default defineNuxtConfig({
     },
   },
   ui: { fonts: false },
+  i18n: {
+    // One URL per page in every language; the choice is kept in a cookie, first guess from the browser.
+    strategy: 'no_prefix',
+    defaultLocale: 'en',
+    locales: LANGS.map((l) => ({ ...l, files: localeFiles(l.code) })),
+    detectBrowserLanguage: { useCookie: true, cookieKey: 'nexus_lang', fallbackLocale: 'en', redirectOn: 'root' },
+  },
   icon: {
     serverBundle: false,
     clientBundle: {

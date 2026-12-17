@@ -1,0 +1,9 @@
+{
+  "node": {
+    "tabs": {
+      "dashboard": "Dashboard",
+      "containers": "Container",
+      "terminal": "Terminal"
+    }
+  }
+}

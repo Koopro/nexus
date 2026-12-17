@@ -1,0 +1,9 @@
+{
+  "login": {
+    "title": "Bei Nexus anmelden",
+    "tagline": "Deine Server an einem Ort.",
+    "password": "Passwort",
+    "signIn": "Anmelden",
+    "signingIn": "Anmeldung läuft…"
+  }
+}
