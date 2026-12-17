@@ -222,6 +222,8 @@ pub enum Event {
     DeviceAlert,
     DeviceResolved,
     Test,
+    BackupFailed,
+    BackupOk,
 }
 
 impl Alert {
@@ -233,11 +235,13 @@ impl Alert {
             Event::DeviceAlert => format!("⚠️ {}", self.monitor),
             Event::DeviceResolved => format!("✅ {}", self.monitor),
             Event::Test => "Nexus test notification".into(),
+            Event::BackupFailed => format!("🔴 Backup {} failed", self.monitor),
+            Event::BackupOk => format!("✅ Backup {} done", self.monitor),
         }
     }
     /// Down and device alerts get the channel's full priority, everything else one less.
     fn urgent(&self) -> bool {
-        matches!(self.event, Event::Down | Event::DeviceAlert)
+        matches!(self.event, Event::Down | Event::DeviceAlert | Event::BackupFailed)
     }
     fn body(&self) -> String {
         if self.event == Event::Test {
@@ -253,6 +257,8 @@ impl Alert {
             Event::DeviceAlert => "device_alert",
             Event::DeviceResolved => "device_resolved",
             Event::Test => "test",
+            Event::BackupFailed => "backup_failed",
+            Event::BackupOk => "backup_ok",
         }
     }
 }
@@ -272,6 +278,8 @@ pub async fn send(http: &reqwest::Client, channel: &Channel, alert: &Alert) -> R
                 Event::CertExpiring | Event::DeviceAlert => "warning",
                 Event::DeviceResolved => "white_check_mark",
                 Event::Test => "bell",
+                Event::BackupFailed => "floppy_disk,x",
+                Event::BackupOk => "floppy_disk",
             };
             let mut req = http.post(server).json(&json!({
                 "topic": topic,
@@ -287,8 +295,8 @@ pub async fn send(http: &reqwest::Client, channel: &Channel, alert: &Alert) -> R
         }
         Channel::Discord { webhook_url } => {
             let color = match alert.event {
-                Event::Down => 0xdc2626,
-                Event::Up | Event::DeviceResolved => 0x16a34a,
+                Event::Down | Event::BackupFailed => 0xdc2626,
+                Event::Up | Event::DeviceResolved | Event::BackupOk => 0x16a34a,
                 _ => 0xf59e0b,
             };
             http.post(webhook_url)

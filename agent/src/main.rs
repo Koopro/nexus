@@ -5,6 +5,7 @@ mod accounts;
 mod alerts;
 mod audit;
 mod auth;
+mod backup;
 mod config;
 mod dashboard;
 mod discovery;
@@ -70,6 +71,7 @@ pub struct AppState {
     pub monitoring: Arc<monitor::Monitoring>,
     pub wake: Arc<wake::Wake>,
     pub alerts: Arc<alerts::Alerts>,
+    pub backups: Arc<backup::Backups>,
     /// Content-Security-Policy for the panel, with hashes of index.html's inline scripts.
     pub panel_csp: Option<Arc<str>>,
 }
@@ -265,6 +267,7 @@ async fn serve(config_path: PathBuf) -> anyhow::Result<()> {
         monitoring: Arc::new(monitor::Monitoring::load(&cfg.data_dir)?),
         wake: wake::Wake::load(&cfg.data_dir)?,
         alerts: Arc::new(alerts::Alerts::load(&cfg.data_dir)?),
+        backups: Arc::new(backup::Backups::load(&cfg.data_dir, &config_path)?),
         setup: Arc::new(setup::Setup::load(
             &cfg.data_dir,
             cfg.panel.enabled,
@@ -303,6 +306,7 @@ async fn serve(config_path: PathBuf) -> anyhow::Result<()> {
         state.monitoring.start(&state).await;
         wake::Wake::start(state.clone());
         state.alerts.start(&state).await;
+        backup::Backups::start(&state);
     }
 
     let app = build_app(state.clone());
@@ -398,6 +402,7 @@ fn agent_api(state: AppState) -> Router {
             post(homeassistant::toggle),
         )
         .merge(manage::routes())
+        .merge(backup::api::agent_routes())
         .route_layer(middleware::from_fn_with_state(state.clone(), auth::require_auth))
         // JSON shrinks 5-10x; matters for a Pi on Wi-Fi and for the hub proxy.
         .layer(api_compression())
@@ -434,6 +439,7 @@ pub fn build_app(state: AppState) -> Router {
             .merge(monitor::api::routes())
             .merge(wake::routes())
             .merge(alerts::routes())
+            .merge(backup::api::hub_routes())
             .route("/api/dashboard", get(dashboard::get).put(dashboard::put))
             .route("/api/dashboard/icon", get(dashboard::icon))
             .route("/api/dashboard/icons", get(dashboard::catalog))

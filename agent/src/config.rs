@@ -104,6 +104,9 @@ pub struct Features {
     /// Find and manage Home Assistant on this machine and the network.
     #[serde(default = "yes")]
     pub homeassistant: bool,
+    /// Make and restore backups of volumes, stacks, folders and Nexus's settings.
+    #[serde(default = "yes")]
+    pub backup: bool,
 }
 
 impl Default for Features {
@@ -115,6 +118,7 @@ impl Default for Features {
             host_shell: false,
             power: false,
             homeassistant: true,
+            backup: true,
         }
     }
 }

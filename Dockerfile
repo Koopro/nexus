@@ -33,7 +33,7 @@ RUN set -eu; \
     cd /dist && sha256sum nexus-*.tar.gz > SHA256SUMS
 
 FROM debian:bookworm-slim
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates bash iputils-ping && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates bash iputils-ping cifs-utils nfs-common && rm -rf /var/lib/apt/lists/*
 COPY --from=bundle /bundle/nexus/nexus /usr/local/bin/nexus
 COPY --from=bundle /bundle/nexus/panel /usr/share/nexus/panel
 COPY --from=bundle /dist /usr/share/nexus/dist
