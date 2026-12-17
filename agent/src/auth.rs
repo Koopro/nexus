@@ -19,7 +19,7 @@ use serde::Deserialize;
 use serde_json::json;
 use subtle::ConstantTimeEq;
 
-use crate::{AppState, error::AppError};
+use crate::{AppState, error::AppError, security};
 
 pub const COOKIE: &str = "nexus_session";
 
@@ -80,7 +80,7 @@ pub struct Login {
     password: String,
 }
 
-pub async fn login(State(state): State<AppState>, jar: CookieJar, Json(body): Json<Login>) -> Response {
+pub async fn login(State(state): State<AppState>, jar: CookieJar, req: Request) -> Response {
     let Some(hash) = state.setup.password_hash().await else {
         return AppError::new(
             StatusCode::CONFLICT,
@@ -88,25 +88,63 @@ pub async fn login(State(state): State<AppState>, jar: CookieJar, Json(body): Js
         )
         .into_response();
     };
-    let ok =
-        PasswordHash::new(&hash).is_ok_and(|h| Argon2::default().verify_password(body.password.as_bytes(), &h).is_ok());
+    let ip = security::client_ip(&req);
+    if let Some(wait) = state.login_guard.locked(ip) {
+        return security::too_many_attempts(wait);
+    }
+    let forwarded_https = forwarded_https(req.headers());
+    let body = match axum::body::to_bytes(req.into_body(), 64 * 1024).await {
+        Ok(b) => b,
+        Err(_) => return AppError::bad_request("request too large").into_response(),
+    };
+    let Ok(Login { password }) = serde_json::from_slice::<Login>(&body) else {
+        return AppError::bad_request("expected {\"password\": \"...\"}").into_response();
+    };
+
+    let ok = {
+        // Argon2 takes tens of milliseconds of CPU on purpose; keep it off the async threads
+        // and limit how many run at once.
+        let Ok(_slot) = state.login_guard.verify_slots.acquire().await else {
+            return AppError::unavailable("shutting down").into_response();
+        };
+        tokio::task::spawn_blocking(move || {
+            PasswordHash::new(&hash).is_ok_and(|h| Argon2::default().verify_password(password.as_bytes(), &h).is_ok())
+        })
+        .await
+        .unwrap_or(false)
+    };
     if !ok {
+        state.login_guard.failed(ip);
+        tracing::warn!(client = ?ip, "failed panel login");
         // Slow down guessing.
         tokio::time::sleep(Duration::from_millis(1500)).await;
-        tracing::warn!("failed panel login");
+        if let Some(wait) = state.login_guard.locked(ip) {
+            return security::too_many_attempts(wait);
+        }
         return AppError::new(StatusCode::UNAUTHORIZED, "wrong password").into_response();
     }
-    (start_session(&state, jar), Json(json!({ "ok": true }))).into_response()
+    state.login_guard.succeeded(ip);
+    tracing::info!(client = ?ip, "panel login");
+    (start_session(&state, jar, forwarded_https), Json(json!({ "ok": true }))).into_response()
 }
 
-/// Creates a panel session and adds its cookie.
-pub fn start_session(state: &AppState, jar: CookieJar) -> CookieJar {
+/// True when an HTTPS reverse proxy in front of Nexus says the browser connected over HTTPS.
+pub fn forwarded_https(headers: &HeaderMap) -> bool {
+    headers
+        .get("x-forwarded-proto")
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.eq_ignore_ascii_case("https"))
+}
+
+/// Creates a panel session and adds its cookie. `https` marks it Secure even if
+/// `secure_cookies` is off, for a panel behind an HTTPS reverse proxy.
+pub fn start_session(state: &AppState, jar: CookieJar, https: bool) -> CookieJar {
     let ttl = Duration::from_secs(state.cfg.panel.session_hours * 3600);
     let token = state.sessions.create(ttl);
     let cookie = Cookie::build((COOKIE, token))
         .http_only(true)
         .same_site(SameSite::Strict)
-        .secure(state.cfg.panel.secure_cookies)
+        .secure(state.cfg.panel.secure_cookies || https)
         .path("/")
         .max_age(time_dur(ttl))
         .build();

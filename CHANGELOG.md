@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Security hardening:
+  - Changes and console/shell WebSockets made with a session cookie must come from the panel's
+    own origin. Before, any other web app on the same IP or domain (another port, a container)
+    could act with a signed-in user's cookie and open a root console (CSRF / cross-site
+    WebSocket hijacking). Bearer-token callers are unaffected.
+  - Login: five wrong passwords lock that address out for 15 minutes; password checks run off
+    the async threads and at most two at a time.
+  - Strict Content-Security-Policy for the panel (inline scripts allowed only by hash), and API
+    answers, including those proxied from other nodes, are sandboxed so a compromised node
+    cannot run script in the hub's origin. Plus nosniff, frame-deny and no-referrer headers.
+  - New `allow_from` (top of nexus.toml): only these addresses or networks may connect.
+  - The hub proxy only forwards plain path segments (no encoded `../`).
+  - The session cookie is marked Secure automatically behind an HTTPS proxy
+    (`X-Forwarded-Proto: https`). New `panel.allowed_origins` for `pnpm dev`.
 - First-run setup: a new hub no longer needs a password hash in nexus.toml. The panel asks for a
   one-time setup code (printed by the installer, in the log and in `data_dir/setup-code`) and the
   new password, then a setup guide explains hub and agents, adds machines with ready-made install

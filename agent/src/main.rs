@@ -8,6 +8,7 @@ mod docker;
 mod error;
 mod nodes;
 mod power;
+mod security;
 mod setup;
 mod shell;
 mod system;
@@ -46,6 +47,9 @@ pub struct AppState {
     pub http: reqwest::Client,
     pub discovery: Arc<discovery::Discovery>,
     pub setup: Arc<setup::Setup>,
+    pub login_guard: Arc<security::LoginGuard>,
+    /// Content-Security-Policy for the panel, with hashes of index.html's inline scripts.
+    pub panel_csp: Option<Arc<str>>,
 }
 
 #[derive(Parser)]
@@ -132,7 +136,7 @@ async fn serve(config_path: PathBuf) -> anyhow::Result<()> {
         None
     };
 
-    let state = AppState {
+    let mut state = AppState {
         discovery: discovery::Discovery::start(cfg.discovery.clone(), &cfg.data_dir),
         registry: Arc::new(nodes::Registry::load(&cfg.data_dir)?),
         setup: Arc::new(setup::Setup::load(
@@ -145,11 +149,25 @@ async fn serve(config_path: PathBuf) -> anyhow::Result<()> {
         metrics: system::spawn_sampler(),
         docker_cache: Arc::default(),
         sessions: Arc::default(),
+        login_guard: Arc::default(),
+        panel_csp: None,
         http: reqwest::Client::builder()
             .connect_timeout(std::time::Duration::from_secs(5))
             .timeout(std::time::Duration::from_secs(30))
             .build()?,
     };
+
+    if state.cfg.panel.enabled
+        && let Ok(html) = std::fs::read_to_string(state.cfg.panel.dir.join("index.html"))
+    {
+        state.panel_csp = Some(security::panel_csp(&html).into());
+    }
+    if !state.cfg.allow_from.is_empty() {
+        tracing::info!(
+            "accepting connections only from {:?} and loopback",
+            state.cfg.allow_from
+        );
+    }
 
     let app = build_app(state.clone());
     let listener = tokio::net::TcpListener::bind(state.cfg.listen)
@@ -162,7 +180,12 @@ async fn serve(config_path: PathBuf) -> anyhow::Result<()> {
         if state.cfg.panel.enabled { "on" } else { "off" },
         if state.docker.is_some() { "connected" } else { "off" },
     );
-    axum::serve(listener, app).with_graceful_shutdown(shutdown()).await?;
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+    )
+    .with_graceful_shutdown(shutdown())
+    .await?;
     Ok(())
 }
 
@@ -248,7 +271,14 @@ pub fn build_app(state: AppState) -> Router {
         app = app.merge(hub.layer(api_compression())).fallback_service(spa);
     }
 
-    app.layer(TraceLayer::new_for_http())
+    // Outermost first: drop disallowed addresses, then cross-site requests, then add headers.
+    app.layer(middleware::from_fn_with_state(
+        state.clone(),
+        security::security_headers,
+    ))
+    .layer(middleware::from_fn_with_state(state.clone(), security::same_origin))
+    .layer(middleware::from_fn_with_state(state, security::allow_list))
+    .layer(TraceLayer::new_for_http())
 }
 
 /// Compression for JSON. The fastest level keeps nearly all of the size win at a fraction of

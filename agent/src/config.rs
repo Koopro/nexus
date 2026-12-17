@@ -3,6 +3,8 @@ use std::{net::SocketAddr, path::PathBuf};
 use anyhow::{Context, bail};
 use serde::Deserialize;
 
+use crate::security::Cidr;
+
 /// Contents of `nexus.toml`.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -21,6 +23,23 @@ pub struct Config {
     pub features: Features,
     #[serde(default)]
     pub discovery: crate::discovery::DiscoveryConfig,
+    /// Only these networks may connect, e.g. `["192.168.1.0/24"]`. Empty means anyone who can
+    /// reach the port. Loopback is always allowed.
+    #[serde(default, deserialize_with = "cidrs")]
+    pub allow_from: Vec<Cidr>,
+}
+
+fn cidrs<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<Cidr>, D::Error> {
+    Vec::<String>::deserialize(d)?
+        .iter()
+        .map(|s| {
+            Cidr::parse(s).ok_or_else(|| {
+                serde::de::Error::custom(format!(
+                    "allow_from: '{s}' is not an address or network like 192.168.1.0/24"
+                ))
+            })
+        })
+        .collect()
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -40,6 +59,10 @@ pub struct PanelConfig {
     /// Session lifetime in hours.
     #[serde(default = "default_session_hours")]
     pub session_hours: u64,
+    /// Extra origins allowed to make changes with a session cookie, besides the panel's own
+    /// address. Only needed for development (`pnpm dev`), e.g. `["http://localhost:3000"]`.
+    #[serde(default)]
+    pub allowed_origins: Vec<String>,
 }
 
 impl Default for PanelConfig {
@@ -50,6 +73,7 @@ impl Default for PanelConfig {
             dir: default_panel_dir(),
             secure_cookies: false,
             session_hours: default_session_hours(),
+            allowed_origins: Vec::new(),
         }
     }
 }
@@ -149,6 +173,20 @@ mod tests {
     fn panel_without_password_starts_in_setup() {
         let s = format!("agent_token = \"{}\"\n[panel]\nenabled = true", "a".repeat(64));
         assert!(parse(&s).unwrap().panel.password_hash.is_none());
+    }
+
+    #[test]
+    fn parses_allow_from() {
+        let s = format!(
+            "agent_token = \"{}\"\nallow_from = [\"192.168.1.0/24\", \"10.0.0.2\"]",
+            "a".repeat(64)
+        );
+        assert_eq!(parse(&s).unwrap().allow_from.len(), 2);
+        let bad = format!(
+            "agent_token = \"{}\"\nallow_from = [\"192.168.1.0/99\"]",
+            "a".repeat(64)
+        );
+        assert!(parse(&bad).is_err());
     }
 
     #[test]

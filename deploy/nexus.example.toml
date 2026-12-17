@@ -14,6 +14,12 @@ data_dir = "/var/lib/nexus"
 # Secret other hubs use to talk to this node. Generate with: nexus gen-token
 agent_token = "REPLACE_WITH_OUTPUT_OF_nexus_gen-token"
 
+# Only these addresses or networks may connect (loopback always may). Empty = anyone who can
+# reach the port. On a Pi or NAS, put just the hub's address here, e.g. ["192.168.1.10"].
+# On the hub, your LAN or VPN, e.g. ["192.168.1.0/24", "100.64.0.0/10"].
+# Must stay above the first [section].
+# allow_from = ["192.168.1.0/24"]
+
 [panel]
 # Turn on for the one machine that serves the web panel (the hub).
 # Leave off on machines that are only controlled, such as a Raspberry Pi.
@@ -25,6 +31,8 @@ dir = "/usr/share/nexus/panel"
 # Turn on when the panel is served over HTTPS (for example behind Caddy or Traefik).
 secure_cookies = false
 session_hours = 168
+# Other origins allowed to make changes with a session cookie. Only for `pnpm dev`.
+# allowed_origins = ["http://localhost:3000"]
 
 [features]
 docker = true          # list, start, stop, restart containers and read logs

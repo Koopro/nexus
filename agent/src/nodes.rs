@@ -190,6 +190,11 @@ pub async fn proxy(
     rest: String,
     req: Request,
 ) -> Response {
+    // `rest` arrives percent-decoded, so `%2e%2e%2f` would become `../` and climb out of
+    // /api/v1 on the node. Only plain path segments are forwarded.
+    if !safe_rest(&rest) {
+        return AppError::bad_request("bad path").into_response();
+    }
     let query = req.uri().query().map(|q| format!("?{q}")).unwrap_or_default();
     let path = format!("/api/v1/{rest}{query}");
 
@@ -233,6 +238,14 @@ pub async fn proxy(
             .await
             .unwrap_or_else(|e| e.into_response())
     }
+}
+
+fn safe_rest(rest: &str) -> bool {
+    !rest.is_empty()
+        && rest.split('/').all(|seg| !seg.is_empty() && seg != "." && seg != "..")
+        && !rest
+            .chars()
+            .any(|c| matches!(c, '?' | '#' | '\\' | '%') || c.is_control() || c.is_whitespace())
 }
 
 async fn proxy_http(state: &AppState, req: Request, target: String, token: &str) -> AppResult<Response> {
@@ -340,7 +353,19 @@ async fn proxy_ws(ws: WebSocketUpgrade, target: String, token: String) -> Respon
 
 #[cfg(test)]
 mod tests {
-    use super::slug;
+    use super::{safe_rest, slug};
+
+    #[test]
+    fn proxy_paths_stay_inside_the_api() {
+        assert!(safe_rest("system"));
+        assert!(safe_rest("containers/abc123/exec"));
+        assert!(!safe_rest("../panel"));
+        assert!(!safe_rest("containers/../../etc"));
+        assert!(!safe_rest("system?x=1"));
+        assert!(!safe_rest("a//b"));
+        assert!(!safe_rest("a\\b"));
+        assert!(!safe_rest(""));
+    }
 
     #[test]
     fn slugs_are_url_safe() {

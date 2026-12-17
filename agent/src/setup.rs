@@ -177,9 +177,18 @@ pub struct SetPassword {
 }
 
 /// `POST /api/setup/password`: sets the first panel password and signs in.
-pub async fn set_password(State(state): State<AppState>, jar: CookieJar, Json(body): Json<SetPassword>) -> Response {
+pub async fn set_password(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    jar: CookieJar,
+    Json(body): Json<SetPassword>,
+) -> Response {
     match set_password_inner(&state, body).await {
-        Ok(()) => (auth::start_session(&state, jar), Json(json!({ "ok": true }))).into_response(),
+        Ok(()) => (
+            auth::start_session(&state, jar, auth::forwarded_https(&headers)),
+            Json(json!({ "ok": true })),
+        )
+            .into_response(),
         Err(e) => e.into_response(),
     }
 }
