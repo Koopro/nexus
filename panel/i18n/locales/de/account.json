@@ -1,0 +1,61 @@
+{
+  "account": {
+    "title": "Konto",
+    "continue": "Weiter",
+    "forbidden": "Deine Rolle darf das nicht. Bitte einen Admin um die Rolle {need}.",
+    "roles": {
+      "viewer": "Betrachter",
+      "operator": "Operator",
+      "admin": "Admin"
+    },
+    "roleText": {
+      "viewer": "darf alles ansehen",
+      "operator": "darf Dinge starten und ändern",
+      "admin": "darf alles"
+    },
+    "signedInAs": "Angemeldet als {role}",
+    "tfa": {
+      "title": "Zwei-Faktor-Anmeldung",
+      "intro": "Nach dem Passwort fragt Nexus nach einem Code aus einer Authenticator-App auf deinem Handy.",
+      "on": "An",
+      "off": "Aus",
+      "recoveryLeft": "{n} Wiederherstellungscode übrig | {n} Wiederherstellungscodes übrig",
+      "newCodes": "Neue Wiederherstellungscodes",
+      "turnOff": "Ausschalten",
+      "turnOn": "Einschalten",
+      "offText": "Wer dein Passwort kennt, kann sich anmelden. Ein zweiter Schritt verhindert das.",
+      "confirmPassword": "Gib zum Fortfahren dein Passwort ein",
+      "step1": "Öffne eine Authenticator-App (Aegis, 2FAS, Google Authenticator, 1Password, Bitwarden) und scanne den Code.",
+      "step2": "Gib den 6-stelligen Code aus der App ein.",
+      "manual": "Scannen klappt nicht? Gib diesen Schlüssel in der App ein:",
+      "manualHint": "Zeitbasiert (TOTP), 6 Ziffern, 30 Sekunden.",
+      "firstCode": "Code aus der App",
+      "activate": "Einschalten",
+      "codesTitle": "Speichere jetzt deine Wiederherstellungscodes",
+      "codesText": "Jeder Code meldet dich einmal an, falls du dein Handy verlierst. Sie werden nur dieses eine Mal angezeigt. Bewahre sie sicher auf, z. B. im Passwortmanager.",
+      "copy": "Kopieren",
+      "download": "Herunterladen",
+      "saved": "Ich habe sie gespeichert",
+      "disabled": "Zwei-Faktor-Anmeldung ist aus"
+    },
+    "password": {
+      "title": "Passwort",
+      "intro": "Wenn du es änderst, wirst du auf deinen anderen Geräten abgemeldet.",
+      "current": "Aktuelles Passwort",
+      "new": "Neues Passwort",
+      "save": "Passwort ändern",
+      "changed": "Passwort geändert",
+      "failed": "Passwort nicht geändert"
+    },
+    "sessions": {
+      "title": "Wo du angemeldet bist",
+      "intro": "Melde ein Gerät ab, das du nicht kennst, und ändere dann dein Passwort.",
+      "endOthers": "Überall sonst abmelden",
+      "othersEnded": "Auf allen anderen Geräten abgemeldet",
+      "thisDevice": "Dieses Gerät",
+      "signedIn": "angemeldet {when}",
+      "lastSeen": "aktiv {when}",
+      "end": "Abmelden"
+    }
+  }
+}

@@ -8,6 +8,7 @@ const { nodes, refresh: refreshNodes } = useNodes()
 const toast = useToast()
 const { t } = useI18n()
 const route = useRoute()
+const { me } = useMe()
 
 type Step = 'password' | 'intro' | 'machines' | 'network' | 'security'
 // The password step stays in the list once done, so the progress reads true.
@@ -41,7 +42,7 @@ watch(
 )
 
 // Step 1: password
-const pw = reactive({ code: '', password: '', confirm: '' })
+const pw = reactive({ code: '', username: 'admin', password: '', confirm: '' })
 const pwBusy = ref(false)
 const pwError = ref<string | null>(null)
 const MIN = 10
@@ -51,16 +52,17 @@ const pwProblem = computed(() => {
   if (pw.confirm && pw.confirm !== pw.password) return t('setup.pw.differ')
   return null
 })
-const pwReady = computed(() => pw.code.trim() && pw.password.length >= MIN && pw.password === pw.confirm)
+const pwReady = computed(() => pw.code.trim() && pw.username.trim() && pw.password.length >= MIN && pw.password === pw.confirm)
 
 async function setPassword() {
   pwBusy.value = true
   pwError.value = null
   try {
-    await $fetch('/api/setup/password', { method: 'POST', body: { code: pw.code, password: pw.password }, credentials: 'same-origin' })
+    await $fetch('/api/setup/password', { method: 'POST', body: { code: pw.code, username: pw.username.trim(), password: pw.password }, credentials: 'same-origin' })
     useState('authed').value = true
+    useMe().me.value = null
     await load()
-    Object.assign(pw, { code: '', password: '', confirm: '' })
+    Object.assign(pw, { code: '', username: 'admin', password: '', confirm: '' })
     step.value = 'intro'
   } catch (e) {
     pwError.value = apiError(e)
@@ -104,9 +106,12 @@ const checks = computed(() => {
     {
       ok: true,
       title: t('setup.sec.pwTitle'),
-      text: s?.password_in_config
-        ? t('setup.sec.pwConfig')
-        : t('setup.sec.pwHash'),
+      text: t('setup.sec.pwHash'),
+    },
+    {
+      ok: !!me.value?.two_factor,
+      title: me.value?.two_factor ? t('setup.sec.tfaOnTitle') : t('setup.sec.tfaOffTitle'),
+      text: me.value?.two_factor ? t('setup.sec.tfaOnText') : t('setup.sec.tfaOffText'),
     },
     {
       ok: null,
@@ -192,6 +197,9 @@ async function skip() {
                 <template #docker><code class="rounded bg-elevated px-1">docker compose logs nexus</code></template>
               </i18n-t>
             </template>
+          </UFormField>
+          <UFormField :label="t('setup.pw.username')" :hint="t('setup.pw.usernameHint')" :ui="{ hint: 'text-xs' }">
+            <UInput v-model="pw.username" autocomplete="username" autocapitalize="none" spellcheck="false" size="lg" class="w-full" />
           </UFormField>
           <UFormField :label="t('setup.pw.password')" :error="pwProblem && pw.password.length < MIN ? pwProblem : undefined">
             <UInput v-model="pw.password" type="password" autocomplete="new-password" size="lg" class="w-full" />

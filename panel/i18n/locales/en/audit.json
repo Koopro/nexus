@@ -1,0 +1,53 @@
+{
+  "audit": {
+    "title": "Audit log",
+    "intro": "Sign-ins, account changes and every change made in the panel, newest first. Nexus keeps the last 5,000 entries.",
+    "everyone": "Everyone",
+    "filter": "Filter by user",
+    "refresh": "Refresh",
+    "empty": "Nothing recorded yet.",
+    "more": "Show older",
+    "actions": {
+      "login": "Signed in",
+      "login_tfa": "Wrong two-factor code",
+      "login_recovery_code": "Signed in with a recovery code",
+      "logout": "Signed out",
+      "password_change": "Changed own password",
+      "tfa_enable": "Turned on two-factor sign-in",
+      "tfa_disable": "Turned off two-factor sign-in",
+      "tfa_recovery_codes": "Made new recovery codes",
+      "session_revoke": "Signed out a device",
+      "session_revoke_others": "Signed out all other devices",
+      "user_create": "Added user",
+      "user_update": "Changed user",
+      "user_delete": "Deleted user",
+      "user_reset_2fa": "Turned off two-factor for",
+      "user_sign_out": "Signed out everywhere:",
+      "setup_admin_created": "Set up Nexus",
+      "shell": "Opened host shell",
+      "exec": "Opened container console"
+    },
+    "verbs": {
+      "delete": "Delete",
+      "change": "Change",
+      "start": "Start",
+      "stop": "Stop",
+      "restart": "Restart",
+      "pause": "Pause",
+      "unpause": "Resume",
+      "kill": "Kill",
+      "pull": "Pull",
+      "prune": "Clean up",
+      "scan": "Scan",
+      "update": "Update",
+      "recreate": "Recreate",
+      "rename": "Rename",
+      "up": "Start",
+      "down": "Stop",
+      "adopt": "Adopt",
+      "reboot": "Reboot",
+      "shutdown": "Shut down",
+      "pause_toggle": "Pause"
+    }
+  }
+}

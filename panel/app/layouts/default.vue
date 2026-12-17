@@ -11,6 +11,7 @@ usePolling(refreshAlerts, 30000)
 const toast = useToast()
 const { load: loadDashboard } = useDashboard()
 const { t } = useI18n()
+const { me, can } = useMe()
 
 onMounted(async () => {
   // Also brings the shared look (accent color, corners) in line with the hub.
@@ -58,9 +59,16 @@ const machines = computed<NavigationMenuItem[]>(() =>
   nodes.value.map((n) => ({ label: n.name, to: `/nodes/${n.id}`, slot: 'machine' as const, value: n.id })),
 )
 const bottom = computed<NavigationMenuItem[]>(() => [
-  { label: t('nav.setupGuide'), icon: 'i-lucide-list-checks', to: '/setup' },
-  { label: t('nav.manageMachines'), icon: 'i-lucide-settings-2', to: '/settings' },
+  ...(can('admin')
+    ? [
+        { label: t('nav.setupGuide'), icon: 'i-lucide-list-checks', to: '/setup' },
+        { label: t('nav.manageMachines'), icon: 'i-lucide-settings-2', to: '/settings' },
+        { label: t('users.title'), icon: 'i-lucide-users', to: '/users' },
+        { label: t('audit.title'), icon: 'i-lucide-scroll-text', to: '/audit' },
+      ]
+    : []),
   { label: t('nav.personalize'), icon: 'i-lucide-palette', to: '/appearance' },
+  { label: me.value?.username ?? t('account.title'), icon: 'i-lucide-circle-user', to: '/account' },
 ])
 
 const searchGroups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => [
@@ -70,7 +78,7 @@ const searchGroups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => [
     items: nodes.value.flatMap((n) => [
       { label: n.name, suffix: t('node.tabs.dashboard'), icon: 'i-lucide-gauge', to: `/nodes/${n.id}` },
       { label: n.name, suffix: t('node.tabs.containers'), icon: 'i-lucide-container', to: `/nodes/${n.id}/containers` },
-      { label: n.name, suffix: t('node.tabs.terminal'), icon: 'i-lucide-square-terminal', to: `/nodes/${n.id}/terminal` },
+      ...(can('admin') ? [{ label: n.name, suffix: t('node.tabs.terminal'), icon: 'i-lucide-square-terminal', to: `/nodes/${n.id}/terminal` }] : []),
     ]),
   },
   {
@@ -96,7 +104,14 @@ const searchGroups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => [
       { label: t('wake.nav'), icon: 'i-lucide-sunrise', to: '/wake' },
       { label: t('uptime.add'), icon: 'i-lucide-activity', to: '/monitors' },
       { label: t('alerts.title'), icon: 'i-lucide-bell-ring', to: '/alerts' },
-      { label: t('nav.setupGuide'), icon: 'i-lucide-list-checks', to: '/setup' },
+      { label: t('account.title'), icon: 'i-lucide-circle-user', to: '/account' },
+      ...(can('admin')
+        ? [
+            { label: t('nav.setupGuide'), icon: 'i-lucide-list-checks', to: '/setup' },
+            { label: t('users.title'), icon: 'i-lucide-users', to: '/users' },
+            { label: t('audit.title'), icon: 'i-lucide-scroll-text', to: '/audit' },
+          ]
+        : []),
     ],
   },
 ])
@@ -104,6 +119,7 @@ const searchGroups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => [
 async function logout() {
   await api('/api/auth/logout', { method: 'POST' }).catch(() => {})
   useState('authed').value = false
+  me.value = null
   await navigateTo('/login')
 }
 </script>

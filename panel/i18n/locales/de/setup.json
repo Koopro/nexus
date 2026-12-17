@@ -22,12 +22,14 @@
       "tooShort": "Mindestens {min} Zeichen ({n} bisher)",
       "differ": "Die beiden Passwörter sind unterschiedlich",
       "welcome": "Willkommen bei Nexus",
-      "intro": "Wähle das Passwort für dieses Panel. Das kann nur, wer Zugriff auf diesen Server hat.",
+      "intro": "Lege das erste Admin-Konto für dieses Panel an. Das kann nur, wer Zugriff auf diesen Server hat.",
       "code": "Einrichtungscode",
       "password": "Passwort",
       "repeat": "Passwort wiederholen",
-      "submit": "Passwort setzen und weiter",
-      "codeHelp": "Wird am Ende der Installation angezeigt. Auf dem Server zeigst du ihn erneut mit {cat} oder {journal} an (Docker: {docker})."
+      "submit": "Konto anlegen und weiter",
+      "codeHelp": "Wird am Ende der Installation angezeigt. Auf dem Server zeigst du ihn erneut mit {cat} oder {journal} an (Docker: {docker}).",
+      "username": "Dein Benutzername",
+      "usernameHint": "Weitere Personen fügst du später hinzu"
     },
     "net": {
       "scanFailed": "Scan konnte nicht gestartet werden",
@@ -49,7 +51,7 @@
     "sec": {
       "pwTitle": "Das Panel hat ein Passwort",
       "pwConfig": "In nexus.toml gesetzt. Falsche Versuche werden ausgebremst.",
-      "pwHash": "Als Argon2-Hash auf dem Hub gespeichert. Falsche Versuche werden ausgebremst.",
+      "pwHash": "Passwörter liegen als Argon2-Hash auf dem Hub. Falsche Versuche werden gebremst und gesperrt.",
       "lanTitle": "Nexus im eigenen Netzwerk halten",
       "lanText": "Leite Port 8790 nicht im Router weiter. Für den Zugriff von außen nutze ein VPN wie WireGuard oder Tailscale.",
       "httpsTitle": "Cookies nur über HTTPS",
@@ -63,7 +65,11 @@
       "tokenTitle": "Jedes Gerät hat ein eigenes Token",
       "tokenText": "Der Hub speichert sie in /var/lib/nexus/nodes.json, nur für root lesbar. Trennst du ein Gerät im Panel, wird sein Token dort entfernt.",
       "title": "So ist deine Einrichtung geschützt",
-      "text": "Nexus kann deine Geräte steuern, deshalb ist es standardmäßig abgesichert. Hier siehst du, wo du stehst."
+      "text": "Nexus kann deine Geräte steuern, deshalb ist es standardmäßig abgesichert. Hier siehst du, wo du stehst.",
+      "tfaOnTitle": "Zwei-Faktor-Anmeldung ist an",
+      "tfaOffTitle": "Zwei-Faktor-Anmeldung einschalten",
+      "tfaOnText": "Dein Konto fragt nach dem Passwort einen Code von deinem Handy ab.",
+      "tfaOffText": "Unter Konto in der Seitenleiste. Ein Code vom Handy nach dem Passwort stoppt jemanden, der es kennt."
     },
     "saveFailed": "Speichern fehlgeschlagen",
     "title": "Nexus-Einrichtung",

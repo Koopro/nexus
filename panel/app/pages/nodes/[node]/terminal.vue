@@ -1,4 +1,5 @@
 <script setup lang="ts">
+definePageMeta({ role: 'admin' })
 const route = useRoute()
 const node = computed(() => String(route.params.node))
 const { info } = useNodeInfo(node)

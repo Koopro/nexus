@@ -1,0 +1,39 @@
+{
+  "users": {
+    "title": "Users",
+    "add": "Add user",
+    "create": "Create user",
+    "intro": "Everyone who uses this panel gets their own account. What they do shows up in the audit log.",
+    "you": "You",
+    "disabled": "Disabled",
+    "no2fa": "No two-factor",
+    "lastLogin": "last sign-in {when}",
+    "sessions": "{n} session | {n} sessions",
+    "role": "Role",
+    "more": "More",
+    "roleChanged": "{name} is now {role}",
+    "roleDetail": {
+      "viewer": "Sees machines, containers, logs, monitors and the network map. Changes nothing.",
+      "operator": "Also starts, stops and updates containers and stacks, opens container consoles, edits monitors and the dashboard, reboots machines.",
+      "admin": "Also manages users, machines, notification channels, registry logins and Home Assistant connections, opens the host shell and sees the audit log."
+    },
+    "created": "{name} can sign in now",
+    "tellThem": "Give them the password in person or through your password manager.",
+    "setPassword": "Set new password",
+    "setPasswordFor": "New password for {name}",
+    "passwordSet": "New password set for {name}",
+    "passwordHint": "At least {min} characters",
+    "generate": "Make a random password",
+    "passwordSignsOut": "This signs them out everywhere.",
+    "reset2fa": "Turn off two-factor",
+    "reset2faDone": "Two-factor sign-in is off for {name}. They can turn it on again.",
+    "signOut": "Sign out everywhere",
+    "signedOut": "{name} is signed out everywhere",
+    "enable": "Enable",
+    "disable": "Disable",
+    "disabledDone": "{name} can no longer sign in",
+    "deleted": "{name} deleted",
+    "deleteTitle": "Delete {name}?",
+    "deleteText": "The account and its sessions end right away. Their entries in the audit log stay."
+  }
+}

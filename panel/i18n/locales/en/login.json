@@ -4,6 +4,15 @@
     "tagline": "Your servers, one place.",
     "password": "Password",
     "signIn": "Sign in",
-    "signingIn": "Signing in…"
+    "signingIn": "Signing in…",
+    "username": "User name",
+    "twoFactorTitle": "Two-factor sign-in",
+    "twoFactorText": "Enter the 6-digit code from your authenticator app.",
+    "recoveryText": "Enter one of the recovery codes you saved. Each works once.",
+    "code": "Code",
+    "recoveryCode": "Recovery code",
+    "verify": "Verify",
+    "useApp": "Use the app instead",
+    "useRecovery": "Use a recovery code"
   }
 }

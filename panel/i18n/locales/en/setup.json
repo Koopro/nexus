@@ -22,12 +22,14 @@
       "tooShort": "At least {min} characters ({n} so far)",
       "differ": "The two passwords differ",
       "welcome": "Welcome to Nexus",
-      "intro": "Choose the password for this panel. Only someone with access to this server can do this.",
+      "intro": "Create the first admin account for this panel. Only someone with access to this server can do this.",
       "code": "Setup code",
       "password": "Password",
       "repeat": "Repeat password",
-      "submit": "Set password and continue",
-      "codeHelp": "Printed at the end of the install. On the server, show it again with {cat} or {journal} (Docker: {docker})."
+      "submit": "Create account and continue",
+      "codeHelp": "Printed at the end of the install. On the server, show it again with {cat} or {journal} (Docker: {docker}).",
+      "username": "Your user name",
+      "usernameHint": "You can add more people later"
     },
     "net": {
       "scanFailed": "Could not start a scan",
@@ -49,7 +51,7 @@
     "sec": {
       "pwTitle": "The panel has a password",
       "pwConfig": "Set in nexus.toml. Wrong guesses are slowed down.",
-      "pwHash": "Stored as an Argon2 hash on the hub. Wrong guesses are slowed down.",
+      "pwHash": "Passwords are stored as Argon2 hashes on the hub. Wrong guesses are slowed down and locked out.",
       "lanTitle": "Keep Nexus inside your network",
       "lanText": "Don't forward port 8790 on your router. To reach Nexus from outside, use a VPN such as WireGuard or Tailscale.",
       "httpsTitle": "Cookies are HTTPS-only",
@@ -63,7 +65,11 @@
       "tokenTitle": "Each machine has its own token",
       "tokenText": "The hub keeps them in /var/lib/nexus/nodes.json, readable by root only. Disconnecting a machine in the panel removes its token there.",
       "title": "How your setup is protected",
-      "text": "Nexus can control your machines, so it is locked down by default. Here is where you stand."
+      "text": "Nexus can control your machines, so it is locked down by default. Here is where you stand.",
+      "tfaOnTitle": "Two-factor sign-in is on",
+      "tfaOffTitle": "Turn on two-factor sign-in",
+      "tfaOnText": "Your account asks for a code from your phone after the password.",
+      "tfaOffText": "Under Account in the sidebar. A code from your phone after the password stops someone who learned it."
     },
     "saveFailed": "Could not save",
     "title": "Nexus setup",

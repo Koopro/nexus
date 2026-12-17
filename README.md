@@ -62,10 +62,11 @@ curl -fsSL https://github.com/Koopro/nexus/releases/latest/download/install.sh |
 Or from a source checkout, after [building](#build): `sudo ./scripts/install.sh hub`.
 
 It prints the panel address and a one-time **setup code**. Open the address, enter the code and
-choose the panel password. The setup guide then walks you through adding machines, the network
+create the first admin account. Add more people with their own role under Users (see
+[docs/users.md](docs/users.md)). The setup guide then walks you through adding machines, the network
 map and a security check. (Show the code again with `sudo nexusctl setup-code`; it is also in the
 log. Ten wrong codes lock setup until Nexus restarts. A `panel.password_hash` in nexus.toml skips
-browser setup.)
+browser setup and becomes the account `admin`.)
 
 ### Other machines
 
@@ -151,6 +152,7 @@ See [`deploy/nexus.example.toml`](deploy/nexus.example.toml). Useful commands:
 ```sh
 nexus gen-token            # new agent token
 nexus hash-password        # reads a password on stdin, prints the hash for panel.password_hash
+nexus reset-password anna  # locked out: new password from stdin, 2FA off (restart after)
 nexus --config ./nexus.toml serve
 ```
 
@@ -206,8 +208,10 @@ Nexus can run commands on your machines, so treat it like SSH:
   original `Host` header through (Caddy does by default; nginx needs `proxy_set_header Host $host`).
 - On agents, set `allow_from` to the hub's address so only the hub can talk to them, for example
   `allow_from = ["192.168.1.10"]`. On the hub, set it to your LAN or VPN range. Loopback always works.
-- Each node has its own token. The panel password is stored as an Argon2 hash. Sessions are
-  HttpOnly, SameSite=Strict cookies.
+- Each node has its own token. Every person has their own account with a role (viewer, operator,
+  admin) and can turn on two-factor sign-in (TOTP) with one-time recovery codes. Passwords are
+  stored as Argon2 hashes. Sessions are HttpOnly, SameSite=Strict cookies, and each person can see
+  and end theirs. Sign-ins and every change are kept in an audit log.
 - Changes and consoles made with a session cookie must come from the panel's own origin, so other
   web apps on the same machine or domain cannot use your session (no CSRF, no cross-site
   WebSocket hijacking). Scripts and other hubs use the bearer token instead.

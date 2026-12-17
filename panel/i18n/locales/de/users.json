@@ -1,0 +1,39 @@
+{
+  "users": {
+    "title": "Benutzer",
+    "add": "Benutzer hinzufügen",
+    "create": "Benutzer anlegen",
+    "intro": "Jeder, der dieses Panel nutzt, bekommt ein eigenes Konto. Was er tut, steht im Audit-Log.",
+    "you": "Du",
+    "disabled": "Gesperrt",
+    "no2fa": "Ohne Zwei-Faktor",
+    "lastLogin": "zuletzt angemeldet {when}",
+    "sessions": "{n} Sitzung | {n} Sitzungen",
+    "role": "Rolle",
+    "more": "Mehr",
+    "roleChanged": "{name} ist jetzt {role}",
+    "roleDetail": {
+      "viewer": "Sieht Geräte, Container, Logs, Monitore und die Netzwerkkarte. Ändert nichts.",
+      "operator": "Startet, stoppt und aktualisiert außerdem Container und Stacks, öffnet Container-Konsolen, bearbeitet Monitore und das Dashboard, startet Geräte neu.",
+      "admin": "Verwaltet außerdem Benutzer, Geräte, Benachrichtigungskanäle, Registry-Logins und Home-Assistant-Verbindungen, öffnet die Host-Shell und sieht das Audit-Log."
+    },
+    "created": "{name} kann sich jetzt anmelden",
+    "tellThem": "Gib das Passwort persönlich oder über deinen Passwortmanager weiter.",
+    "setPassword": "Neues Passwort setzen",
+    "setPasswordFor": "Neues Passwort für {name}",
+    "passwordSet": "Neues Passwort für {name} gesetzt",
+    "passwordHint": "Mindestens {min} Zeichen",
+    "generate": "Zufälliges Passwort erzeugen",
+    "passwordSignsOut": "Damit wird die Person überall abgemeldet.",
+    "reset2fa": "Zwei-Faktor ausschalten",
+    "reset2faDone": "Zwei-Faktor-Anmeldung für {name} ist aus. Sie kann sie wieder einschalten.",
+    "signOut": "Überall abmelden",
+    "signedOut": "{name} ist überall abgemeldet",
+    "enable": "Entsperren",
+    "disable": "Sperren",
+    "disabledDone": "{name} kann sich nicht mehr anmelden",
+    "deleted": "{name} gelöscht",
+    "deleteTitle": "{name} löschen?",
+    "deleteText": "Das Konto und seine Sitzungen enden sofort. Die Einträge im Audit-Log bleiben."
+  }
+}

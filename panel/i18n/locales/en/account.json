@@ -1,0 +1,61 @@
+{
+  "account": {
+    "title": "Account",
+    "continue": "Continue",
+    "forbidden": "Your role can't do this. Ask an admin for the {need} role.",
+    "roles": {
+      "viewer": "Viewer",
+      "operator": "Operator",
+      "admin": "Admin"
+    },
+    "roleText": {
+      "viewer": "can look at everything",
+      "operator": "can run and change things",
+      "admin": "can do everything"
+    },
+    "signedInAs": "Signed in as {role}",
+    "tfa": {
+      "title": "Two-factor sign-in",
+      "intro": "After your password, Nexus asks for a code from an authenticator app on your phone.",
+      "on": "On",
+      "off": "Off",
+      "recoveryLeft": "{n} recovery code left | {n} recovery codes left",
+      "newCodes": "New recovery codes",
+      "turnOff": "Turn off",
+      "turnOn": "Turn on",
+      "offText": "Someone who learns your password could sign in. A second step stops that.",
+      "confirmPassword": "Enter your password to continue",
+      "step1": "Open an authenticator app (Aegis, 2FAS, Google Authenticator, 1Password, Bitwarden) and scan the code.",
+      "step2": "Enter the 6-digit code the app shows.",
+      "manual": "Can't scan? Enter this key in the app:",
+      "manualHint": "Time-based (TOTP), 6 digits, 30 seconds.",
+      "firstCode": "Code from the app",
+      "activate": "Turn on",
+      "codesTitle": "Save your recovery codes now",
+      "codesText": "Each code signs you in once if you lose your phone. They are shown only this once. Keep them somewhere safe, like your password manager.",
+      "copy": "Copy",
+      "download": "Download",
+      "saved": "I've saved them",
+      "disabled": "Two-factor sign-in is off"
+    },
+    "password": {
+      "title": "Password",
+      "intro": "Changing it signs you out on your other devices.",
+      "current": "Current password",
+      "new": "New password",
+      "save": "Change password",
+      "changed": "Password changed",
+      "failed": "Password not changed"
+    },
+    "sessions": {
+      "title": "Where you're signed in",
+      "intro": "Sign out a device you don't recognize, then change your password.",
+      "endOthers": "Sign out everywhere else",
+      "othersEnded": "Signed out on all other devices",
+      "thisDevice": "This device",
+      "signedIn": "signed in {when}",
+      "lastSeen": "active {when}",
+      "end": "Sign out"
+    }
+  }
+}

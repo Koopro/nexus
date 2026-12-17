@@ -1,0 +1,53 @@
+{
+  "audit": {
+    "title": "Audit-Log",
+    "intro": "Anmeldungen, Kontoänderungen und jede Änderung im Panel, neueste zuerst. Nexus behält die letzten 5.000 Einträge.",
+    "everyone": "Alle",
+    "filter": "Nach Benutzer filtern",
+    "refresh": "Aktualisieren",
+    "empty": "Noch nichts aufgezeichnet.",
+    "more": "Ältere anzeigen",
+    "actions": {
+      "login": "Angemeldet",
+      "login_tfa": "Falscher Zwei-Faktor-Code",
+      "login_recovery_code": "Mit Wiederherstellungscode angemeldet",
+      "logout": "Abgemeldet",
+      "password_change": "Eigenes Passwort geändert",
+      "tfa_enable": "Zwei-Faktor-Anmeldung eingeschaltet",
+      "tfa_disable": "Zwei-Faktor-Anmeldung ausgeschaltet",
+      "tfa_recovery_codes": "Neue Wiederherstellungscodes erzeugt",
+      "session_revoke": "Ein Gerät abgemeldet",
+      "session_revoke_others": "Alle anderen Geräte abgemeldet",
+      "user_create": "Benutzer angelegt",
+      "user_update": "Benutzer geändert",
+      "user_delete": "Benutzer gelöscht",
+      "user_reset_2fa": "Zwei-Faktor ausgeschaltet für",
+      "user_sign_out": "Überall abgemeldet:",
+      "setup_admin_created": "Nexus eingerichtet",
+      "shell": "Host-Shell geöffnet",
+      "exec": "Container-Konsole geöffnet"
+    },
+    "verbs": {
+      "delete": "Löschen",
+      "change": "Ändern",
+      "start": "Starten",
+      "stop": "Stoppen",
+      "restart": "Neustarten",
+      "pause": "Pausieren",
+      "unpause": "Fortsetzen",
+      "kill": "Beenden",
+      "pull": "Pullen",
+      "prune": "Aufräumen",
+      "scan": "Scannen",
+      "update": "Aktualisieren",
+      "recreate": "Neu erstellen",
+      "rename": "Umbenennen",
+      "up": "Starten",
+      "down": "Stoppen",
+      "adopt": "Übernehmen",
+      "reboot": "Neustarten",
+      "shutdown": "Herunterfahren",
+      "pause_toggle": "Pausieren"
+    }
+  }
+}

@@ -1,7 +1,10 @@
 
 /** Error text from a failed API call, as the hub or node phrased it. */
 export function apiError(e: unknown): string {
-  const err = e as { data?: { error?: string }; message?: string }
+  const err = e as { data?: { error?: string }; message?: string; statusCode?: number }
+  // The hub refuses by role in English; say it in the panel's language.
+  const role = err?.statusCode === 403 ? err.data?.error?.match(/^Your role \((\w+)\).*the (\w+) role/) : null
+  if (role) return tr('account.forbidden', { need: tr(`account.roles.${role[2]}`) })
   return err?.data?.error ?? err?.message ?? tr('common.requestFailed')
 }
 

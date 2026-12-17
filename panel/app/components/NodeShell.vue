@@ -14,6 +14,7 @@ const status = computed(() => {
 })
 const running = computed(() => state.value?.containers?.filter((c) => c.state === 'running').length)
 
+const { can } = useMe()
 const tabs = computed(() => [
   { label: t('node.tabs.dashboard'), icon: 'i-lucide-gauge', to: `/nodes/${props.node}`, exact: true },
   { label: t('node.tabs.containers'), icon: 'i-lucide-container', to: `/nodes/${props.node}/containers`, badge: running.value != null ? String(running.value) : undefined },
@@ -21,7 +22,8 @@ const tabs = computed(() => [
   { label: t('docker.tabs.images'), icon: 'i-lucide-disc-3', to: `/nodes/${props.node}/images` },
   { label: t('docker.tabs.volumes'), icon: 'i-lucide-hard-drive', to: `/nodes/${props.node}/volumes` },
   { label: t('docker.tabs.networks'), icon: 'i-lucide-waypoints', to: `/nodes/${props.node}/networks` },
-  { label: t('node.tabs.terminal'), icon: 'i-lucide-square-terminal', to: `/nodes/${props.node}/terminal` },
+  // The host shell is root on the machine: admins only.
+  ...(can('admin') ? [{ label: t('node.tabs.terminal'), icon: 'i-lucide-square-terminal', to: `/nodes/${props.node}/terminal` }] : []),
 ])
 </script>
 

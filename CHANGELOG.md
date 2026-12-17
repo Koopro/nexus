@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Several users and two-factor sign-in:
+  - Accounts with roles: viewer (looks), operator (runs containers, stacks, monitors, consoles,
+    reboots) and admin (also users, machines, credentials, host shell, audit log). The hub checks
+    the role on every request, also for requests it forwards to other machines.
+  - Two-factor sign-in with any authenticator app (TOTP, QR code), ten one-time recovery codes,
+    codes work only once.
+  - Account page: change password, turn 2FA on or off, new recovery codes, see and end sessions.
+  - Users page for admins: add, change role, disable, set a new password, turn off someone's 2FA,
+    sign someone out everywhere, delete. Nexus always keeps one admin who can sign in.
+  - Audit log of sign-ins, account changes, terminals opened and every change made in the panel
+    (`data_dir/audit.jsonl`, last 5,000 entries).
+  - The old panel password becomes the account `admin` on the first start, nothing else to do.
+    First-run setup asks for a user name too. `nexus reset-password <user>` if you are locked out.
 - Easier install:
   - Adding a machine is one command from the panel: `curl http://HUB:8790/install.sh | sudo ... sh -s agent`.
     The hub hands out the installer and its builds, so the machine needs no internet, no source

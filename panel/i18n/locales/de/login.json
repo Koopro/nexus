@@ -4,6 +4,15 @@
     "tagline": "Deine Server an einem Ort.",
     "password": "Passwort",
     "signIn": "Anmelden",
-    "signingIn": "Anmeldung läuft…"
+    "signingIn": "Anmeldung läuft…",
+    "username": "Benutzername",
+    "twoFactorTitle": "Zwei-Faktor-Anmeldung",
+    "twoFactorText": "Gib den 6-stelligen Code aus deiner Authenticator-App ein.",
+    "recoveryText": "Gib einen deiner gespeicherten Wiederherstellungscodes ein. Jeder funktioniert einmal.",
+    "code": "Code",
+    "recoveryCode": "Wiederherstellungscode",
+    "verify": "Bestätigen",
+    "useApp": "Stattdessen die App nutzen",
+    "useRecovery": "Wiederherstellungscode nutzen"
   }
 }
