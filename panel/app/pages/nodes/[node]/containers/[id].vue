@@ -58,7 +58,7 @@ const tab = computed({
 
 const copied = ref(false)
 async function copy(text: string) {
-  await navigator.clipboard?.writeText(text)
+  if (!(await copyText(text))) return
   copied.value = true
   setTimeout(() => (copied.value = false), 1500)
 }

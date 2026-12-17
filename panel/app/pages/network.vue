@@ -136,7 +136,7 @@ function firstSeen(secs: number) {
 }
 const copied = ref<string | null>(null)
 async function copy(v: string) {
-  await navigator.clipboard?.writeText(v).catch(() => {})
+  if (!(await copyText(v))) return
   copied.value = v
   setTimeout(() => (copied.value = null), 1200)
 }

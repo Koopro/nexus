@@ -54,19 +54,30 @@ cross-compile from another machine with [cross](https://github.com/cross-rs/cros
 
 ## Install
 
-On the machine that should serve the panel (the hub):
+Nexus runs on every machine you want to see. One of them, the **hub**, also serves the web
+panel; put it on something that is always on (home server, NAS, Pi). Every other machine runs it
+as an **agent** without the panel. Your desktop needs nothing: you just open the panel.
+
+On the hub:
 
 ```sh
 sudo ./scripts/install.sh hub
 ```
 
-On each other machine (Pi, NAS), with just the binary built:
+It prints the panel address and a one-time **setup code**. Open the address, enter the code and
+choose the panel password. The setup guide then walks you through adding machines, the network
+map and a security check. (Show the code again with `sudo cat /var/lib/nexus/setup-code`; it is
+also in the log. Ten wrong codes lock setup until Nexus restarts. A `panel.password_hash` in
+nexus.toml skips browser setup.)
+
+For each other machine (Pi, NAS), the panel's **Add a machine** guide gives you the exact
+commands, with a token it created, so nothing has to be copied back. By hand it is:
 
 ```sh
-sudo ./scripts/install.sh agent
+sudo ./scripts/install.sh agent   # or: sudo NEXUS_AGENT_TOKEN=<hex> ./scripts/install.sh agent
 ```
 
-The agent install prints its address and token. Open the panel, go to **Nodes**, and add it.
+Without a preset token the agent install prints its address and token; add it under **Manage machines**.
 
 The script installs `/usr/local/bin/nexus`, writes `/etc/nexus/nexus.toml` (mode 600) with a fresh
 token, and starts the `nexus` systemd service. Port 8790 by default.

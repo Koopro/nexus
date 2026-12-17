@@ -34,7 +34,10 @@ const top = computed<NavigationMenuItem[]>(() => [
 const machines = computed<NavigationMenuItem[]>(() =>
   nodes.value.map((n) => ({ label: n.name, to: `/nodes/${n.id}`, slot: 'machine' as const, value: n.id })),
 )
-const bottom: NavigationMenuItem[] = [{ label: 'Manage machines', icon: 'i-lucide-settings-2', to: '/settings' }]
+const bottom: NavigationMenuItem[] = [
+  { label: 'Setup guide', icon: 'i-lucide-list-checks', to: '/setup' },
+  { label: 'Manage machines', icon: 'i-lucide-settings-2', to: '/settings' },
+]
 
 const searchGroups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => [
   {
@@ -64,6 +67,7 @@ const searchGroups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => [
     items: [
       { label: 'Add a machine', icon: 'i-lucide-plus', to: '/settings' },
       { label: 'Network map', icon: 'i-lucide-network', to: '/network' },
+      { label: 'Setup guide', icon: 'i-lucide-list-checks', to: '/setup' },
     ],
   },
 ])

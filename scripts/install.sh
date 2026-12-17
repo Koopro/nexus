@@ -4,6 +4,10 @@
 #   sudo ./scripts/install.sh agent   # a node the hub controls (Raspberry Pi, NAS)
 #   sudo ./scripts/install.sh hub     # the machine that also serves the web panel
 #
+# For an agent, the panel's "Add a machine" guide hands you a command with a token it made,
+# passed as NEXUS_AGENT_TOKEN, so you don't have to copy a token back. A hub asks for no
+# password here: you choose it in the browser with the setup code printed at the end.
+#
 # Expects the binary at agent/target/release/nexus and, for a hub, the panel build
 # at panel/.output/public. See README.md for how to build them.
 set -eu
@@ -34,17 +38,19 @@ CONF=/etc/nexus/nexus.toml
 if [ -f "$CONF" ]; then
   echo "Keeping existing $CONF"
 else
-  TOKEN="$(/usr/local/bin/nexus gen-token)"
+  TOKEN="${NEXUS_AGENT_TOKEN:-}"
+  if [ -n "$TOKEN" ]; then
+    case "$TOKEN" in
+      *[!0-9a-fA-F]*) echo "NEXUS_AGENT_TOKEN must be hexadecimal" >&2; exit 1 ;;
+    esac
+    [ "${#TOKEN}" -ge 32 ] || { echo "NEXUS_AGENT_TOKEN must be at least 32 characters" >&2; exit 1; }
+  else
+    TOKEN="$(/usr/local/bin/nexus gen-token)"
+  fi
   PANEL_BLOCK="enabled = false"
   if [ "$MODE" = hub ]; then
-    printf 'Choose a panel password: '
-    stty -echo 2>/dev/null || true
-    read -r PW
-    stty echo 2>/dev/null || true
-    echo
-    HASH="$(printf '%s\n' "$PW" | /usr/local/bin/nexus hash-password 2>/dev/null)"
-    PANEL_BLOCK="enabled = true
-password_hash = \"$HASH\""
+    # No password_hash: the hub starts in first-run setup and the password is set in the browser.
+    PANEL_BLOCK="enabled = true"
   fi
   umask 077
   cat > "$CONF" <<CONF
@@ -67,6 +73,8 @@ CONF
 fi
 
 install -m 0644 "$ROOT/deploy/nexus.service" /etc/systemd/system/nexus.service
+# A setup code from an earlier start is replaced on restart; don't print a stale one.
+rm -f /var/lib/nexus/setup-code
 systemctl daemon-reload
 systemctl enable --now nexus
 systemctl restart nexus
@@ -75,8 +83,23 @@ IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
 echo
 echo "Nexus is running on http://${IP:-this-machine}:8790"
 if [ "$MODE" = agent ]; then
-  echo "Add it in your hub's panel under Nodes with this address and token:"
-  grep '^agent_token' "$CONF" | cut -d'"' -f2
+  if [ -n "${NEXUS_AGENT_TOKEN:-}" ]; then
+    echo "Go back to the panel and press Connect."
+  else
+    echo "Add it in your hub's panel under Machines with this address and token:"
+    grep '^agent_token' "$CONF" | cut -d'"' -f2
+  fi
 else
-  echo "Open the address above in your browser and sign in."
+  CODE_FILE=/var/lib/nexus/setup-code
+  i=0
+  while [ ! -f "$CODE_FILE" ] && [ "$i" -lt 20 ]; do sleep 0.5; i=$((i + 1)); done
+  if [ -f "$CODE_FILE" ]; then
+    echo "Open the address above in your browser and enter this setup code:"
+    echo
+    echo "    $(cat "$CODE_FILE")"
+    echo
+    echo "It works once. Show it again with: sudo cat $CODE_FILE"
+  else
+    echo "Open the address above in your browser and sign in."
+  fi
 fi

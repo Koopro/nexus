@@ -29,7 +29,8 @@ pub struct PanelConfig {
     /// Serve the web panel and act as a hub for other nodes.
     #[serde(default)]
     pub enabled: bool,
-    /// Argon2 hash from `nexus hash-password`.
+    /// Argon2 hash from `nexus hash-password`. Without one the hub starts in first-run setup
+    /// and the password is chosen in the browser (see setup.rs).
     pub password_hash: Option<String>,
     #[serde(default = "default_panel_dir")]
     pub dir: PathBuf,
@@ -109,9 +110,6 @@ impl Config {
         if self.agent_token.len() < 32 {
             bail!("agent_token must be at least 32 characters. Generate one with `nexus gen-token`.");
         }
-        if self.panel.enabled && self.panel.password_hash.is_none() {
-            bail!("panel.enabled needs panel.password_hash. Create one with `nexus hash-password`.");
-        }
         self.discovery.validate()?;
         Ok(())
     }
@@ -143,10 +141,14 @@ mod tests {
     }
 
     #[test]
-    fn rejects_short_token_and_panel_without_password() {
+    fn rejects_short_token() {
         assert!(parse("agent_token = \"short\"").is_err());
+    }
+
+    #[test]
+    fn panel_without_password_starts_in_setup() {
         let s = format!("agent_token = \"{}\"\n[panel]\nenabled = true", "a".repeat(64));
-        assert!(parse(&s).is_err());
+        assert!(parse(&s).unwrap().panel.password_hash.is_none());
     }
 
     #[test]

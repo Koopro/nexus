@@ -81,19 +81,26 @@ pub struct Login {
 }
 
 pub async fn login(State(state): State<AppState>, jar: CookieJar, Json(body): Json<Login>) -> Response {
-    let ok = state
-        .cfg
-        .panel
-        .password_hash
-        .as_deref()
-        .and_then(|h| PasswordHash::new(h).ok())
-        .is_some_and(|h| Argon2::default().verify_password(body.password.as_bytes(), &h).is_ok());
+    let Some(hash) = state.setup.password_hash().await else {
+        return AppError::new(
+            StatusCode::CONFLICT,
+            "Nexus is not set up yet. Choose a password first.",
+        )
+        .into_response();
+    };
+    let ok =
+        PasswordHash::new(&hash).is_ok_and(|h| Argon2::default().verify_password(body.password.as_bytes(), &h).is_ok());
     if !ok {
         // Slow down guessing.
         tokio::time::sleep(Duration::from_millis(1500)).await;
         tracing::warn!("failed panel login");
         return AppError::new(StatusCode::UNAUTHORIZED, "wrong password").into_response();
     }
+    (start_session(&state, jar), Json(json!({ "ok": true }))).into_response()
+}
+
+/// Creates a panel session and adds its cookie.
+pub fn start_session(state: &AppState, jar: CookieJar) -> CookieJar {
     let ttl = Duration::from_secs(state.cfg.panel.session_hours * 3600);
     let token = state.sessions.create(ttl);
     let cookie = Cookie::build((COOKIE, token))
@@ -103,7 +110,7 @@ pub async fn login(State(state): State<AppState>, jar: CookieJar, Json(body): Js
         .path("/")
         .max_age(time_dur(ttl))
         .build();
-    (jar.add(cookie), Json(json!({ "ok": true }))).into_response()
+    jar.add(cookie)
 }
 
 fn time_dur(d: Duration) -> time::Duration {

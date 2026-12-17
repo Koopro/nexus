@@ -30,6 +30,7 @@ const issueCount = (id: string) => issues.value.filter((i) => i.node === id).len
 
     <template #body>
       <div class="mx-auto w-full max-w-6xl space-y-8 py-2">
+        <SetupChecklist />
         <section>
           <div class="flex items-center gap-2.5">
             <StatusDot :status="tone" :live="true" />

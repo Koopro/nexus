@@ -8,6 +8,7 @@ mod docker;
 mod error;
 mod nodes;
 mod power;
+mod setup;
 mod shell;
 mod system;
 
@@ -44,6 +45,7 @@ pub struct AppState {
     pub registry: Arc<nodes::Registry>,
     pub http: reqwest::Client,
     pub discovery: Arc<discovery::Discovery>,
+    pub setup: Arc<setup::Setup>,
 }
 
 #[derive(Parser)]
@@ -133,6 +135,11 @@ async fn serve(config_path: PathBuf) -> anyhow::Result<()> {
     let state = AppState {
         discovery: discovery::Discovery::start(cfg.discovery.clone(), &cfg.data_dir),
         registry: Arc::new(nodes::Registry::load(&cfg.data_dir)?),
+        setup: Arc::new(setup::Setup::load(
+            &cfg.data_dir,
+            cfg.panel.enabled,
+            cfg.panel.password_hash.clone(),
+        )?),
         cfg: Arc::new(cfg),
         docker,
         metrics: system::spawn_sampler(),
@@ -205,6 +212,7 @@ pub fn build_app(state: AppState) -> Router {
         let hub = Router::new()
             .route("/api/nodes", get(nodes::list).post(nodes::add))
             .route("/api/nodes/{id}", delete(nodes::remove))
+            .route("/api/setup/guide", post(setup::set_guide))
             .route(
                 "/api/nodes/{id}/{*rest}",
                 any(
@@ -218,6 +226,8 @@ pub fn build_app(state: AppState) -> Router {
             .route("/api/auth/login", post(auth::login))
             .route("/api/auth/logout", post(auth::logout))
             .route("/api/auth/me", get(auth::me))
+            .route("/api/setup", get(setup::status))
+            .route("/api/setup/password", post(setup::set_password))
             .with_state(state.clone());
 
         let dir = &state.cfg.panel.dir;

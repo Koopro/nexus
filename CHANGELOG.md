@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- First-run setup: a new hub no longer needs a password hash in nexus.toml. The panel asks for a
+  one-time setup code (printed by the installer, in the log and in `data_dir/setup-code`) and the
+  new password, then a setup guide explains hub and agents, adds machines with ready-made install
+  commands that already carry a token the panel generated (`NEXUS_AGENT_TOKEN`), starts a network
+  scan and shows a security check. An overview checklist stays until the guide is finished.
+- Copy buttons now also work when the panel is opened over plain http.
 - Network map: every node discovers the devices on its LAN (ARP sweep, TCP probes, mDNS, reverse
   DNS, NetBIOS, SNMP) and the panel draws them as an interactive tree with pan, zoom and drag.
   Managed switches reveal which port each device is on (forwarding tables and LLDP). New and
