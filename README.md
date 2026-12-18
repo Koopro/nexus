@@ -43,6 +43,7 @@ proxied the same way.
 | Nodes | Add a Pi or NAS by address and token; the hub tests the connection before saving |
 | Network map | Finds every device on the LAN (router, switches, access points, NAS, PCs, phones, TVs, smart home) and draws the network as an interactive map; managed switches show which port each device is on; new and offline devices stand out |
 | Dashboard | A start page you arrange yourself: app tiles with icons and a status light, bookmarks, machine and container widgets, clock, web search and notes; drag to reorder, choose sizes, add apps straight from running containers |
+| Nexus updates | The hub spots a new Nexus release; one button updates every linked machine and then the hub, each checking the release's signature first, with automatic rollback ([docs/updating.md](docs/updating.md)) |
 | Personalize | English or German, light or dark, accent color, gray tone, corners and start page |
 
 ## Lightweight
@@ -120,7 +121,9 @@ sudo nexusctl uninstall          # remove Nexus, keep /etc/nexus and /var/lib/ne
 sudo nexusctl uninstall --purge  # remove everything
 ```
 
-Update the hub first, then `nexusctl update` on each agent fetches the hub's new build.
+Easier: **Nexus updates** in the panel updates the hub and every linked machine with one button
+([docs/updating.md](docs/updating.md)). By hand: update the hub first, then `nexusctl update` on
+each agent fetches the hub's new build.
 
 The installer puts the binary in `/usr/local/bin/nexus`, the panel in `/usr/share/nexus`, writes
 `/etc/nexus/nexus.toml` (mode 600, via `nexus init`) only if there is none, and runs the `nexus`
@@ -163,9 +166,10 @@ Targets: `x86_64-unknown-linux-musl` (amd64), `aarch64-unknown-linux-musl` (arm6
 
 ### Releases
 
-Pushing a tag such as `v2.0.0-alpha.2` to GitHub runs `.github/workflows/release.yml`: static
+Pushing a tag such as `v2.0.0-alpha.3` to GitHub runs `.github/workflows/release.yml`: static
 builds for all three CPU types, the source archive, `SHA256SUMS`, `install.sh` and a multi-arch
-image on ghcr.io. The one-line hub install needs those release files to be downloadable without a
+image on ghcr.io. `SHA256SUMS` is signed with minisign so machines can update themselves safely;
+set up the signing key once as described in [docs/updating.md](docs/updating.md). The one-line hub install needs those release files to be downloadable without a
 login, so the repository (or at least its releases) must be public.
 
 ## Configuration
