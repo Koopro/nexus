@@ -10,6 +10,11 @@
   once it is done.
 - Account, Personalize, language and sign-out moved into a menu behind your name at the bottom
   of the sidebar. Overview and Dashboard got icons you can tell apart.
+## 1.0.0-alpha.2 (2026-12-18)
+
+- Fixed: the dashboard and adding widgets failed with "crypto.randomUUID is not a function"
+  when the panel was opened over plain http on the LAN (that function only exists on HTTPS and
+  localhost).
 
 ## 1.0.0-alpha.1 (2026-12-18)
 
