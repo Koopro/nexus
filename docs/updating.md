@@ -58,7 +58,7 @@ minisign -G -W -p nexus-update.pub -s nexus-update.key   # -W: no password, the 
 The workflow signs `SHA256SUMS` with the trusted comment `nexus <version>`. To sign by hand:
 
 ```sh
-minisign -S -s nexus-update.key -m SHA256SUMS -t "nexus 2.0.0-alpha.3"
+minisign -S -s nexus-update.key -m SHA256SUMS -t "nexus 1.0.0-alpha.1"
 ```
 
 Changing the key later means every machine needs one manual `nexusctl update` (or the new

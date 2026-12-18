@@ -1,4 +1,4 @@
-# Push a tag like v2.0.0 to publish static Linux builds (amd64, arm64, armv7), the source
+# Push a tag like v1.0.0 to publish static Linux builds (amd64, arm64, armv7), the source
 # archive, checksums and a multi-arch Docker image. The installer downloads from here:
 #   curl -fsSL https://github.com/Koopro/nexus/releases/latest/download/install.sh | sudo sh -s hub
 # Downloads without a login only work if the repository is public. Every tag, alpha ones

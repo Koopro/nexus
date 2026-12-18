@@ -2,9 +2,9 @@
 # Gives Nexus a new version everywhere it is written down, and turns the "## Unreleased" notes
 # in CHANGELOG.md into that version's section. Every feature ends with this:
 #
-#   scripts/bump-version.sh            # 2.0.0-alpha.2 -> 2.0.0-alpha.3, 2.1.0 -> 2.2.0
-#   scripts/bump-version.sh patch      # 2.1.0 -> 2.1.1 (fixes only)
-#   scripts/bump-version.sh 2.1.0      # exactly this
+#   scripts/bump-version.sh            # 1.0.0-alpha.1 -> 1.0.0-alpha.2, 1.1.0 -> 1.2.0
+#   scripts/bump-version.sh patch      # 1.1.0 -> 1.1.1 (fixes only)
+#   scripts/bump-version.sh 1.1.0      # exactly this
 set -eu
 cd "$(dirname "$0")/.."
 old=$(sed -n 's/^version = "\(.*\)"/\1/p' agent/Cargo.toml | head -1)
