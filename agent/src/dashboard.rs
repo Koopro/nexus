@@ -85,7 +85,8 @@ pub async fn put(State(state): State<AppState>, body: Bytes) -> AppResult<Json<V
     if body.len() > MAX_LAYOUT {
         return Err(AppError::bad_request("dashboard is too large"));
     }
-    let value: Value = serde_json::from_slice(&body).map_err(|e| AppError::bad_request(format!("invalid JSON: {e}")))?;
+    let value: Value =
+        serde_json::from_slice(&body).map_err(|e| AppError::bad_request(format!("invalid JSON: {e}")))?;
     if !value.is_object() {
         return Err(AppError::bad_request("dashboard must be a JSON object"));
     }
@@ -131,11 +132,15 @@ pub async fn icon(State(state): State<AppState>, Query(q): Query<IconQuery>) -> 
         return Err(AppError::not_found("icon not found"));
     }
     for url in candidates {
-        let Ok(res) = d.http.get(&url).send().await else { continue };
+        let Ok(res) = d.http.get(&url).send().await else {
+            continue;
+        };
         if !res.status().is_success() {
             continue;
         }
-        let Ok(bytes) = read_limited(res, MAX_ICON).await else { continue };
+        let Ok(bytes) = read_limited(res, MAX_ICON).await else {
+            continue;
+        };
         // Trust the bytes, not the server's Content-Type: only real images are cached and served.
         let Some(ct) = sniff_image(&bytes) else { continue };
         let (path, data) = (file.clone(), bytes.clone());
@@ -224,7 +229,10 @@ pub async fn ping(State(state): State<AppState>, Json(req): Json<PingRequest>) -
     let checks = req.urls.into_iter().map(|url| {
         let http = http.clone();
         async move {
-            if reqwest::Url::parse(&url).map(|u| !matches!(u.scheme(), "http" | "https")).unwrap_or(true) {
+            if reqwest::Url::parse(&url)
+                .map(|u| !matches!(u.scheme(), "http" | "https"))
+                .unwrap_or(true)
+            {
                 return json!({ "url": url, "up": false, "error": "not an http(s) URL" });
             }
             let start = Instant::now();
@@ -254,7 +262,10 @@ fn short_error(e: &reqwest::Error) -> &'static str {
 
 /// Icon-set names: lowercase letters, digits and dashes, like `home-assistant`.
 fn is_icon_name(s: &str) -> bool {
-    !s.is_empty() && s.len() <= 80 && s.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+    !s.is_empty()
+        && s.len() <= 80
+        && s.bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
 
 async fn read_limited(mut res: reqwest::Response, max: usize) -> anyhow::Result<Vec<u8>> {
@@ -289,7 +300,10 @@ fn image_response(ct: &'static str, bytes: Vec<u8>) -> Response {
     let mut res = (StatusCode::OK, bytes).into_response();
     let h = res.headers_mut();
     h.insert(header::CONTENT_TYPE, HeaderValue::from_static(ct));
-    h.insert(header::CACHE_CONTROL, HeaderValue::from_static("private, max-age=604800"));
+    h.insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("private, max-age=604800"),
+    );
     res
 }
 
@@ -307,7 +321,10 @@ mod tests {
         assert!(!is_icon_name("../etc/passwd"));
         assert!(!is_icon_name("Jellyfin"));
         assert_eq!(sniff_image(b"\x89PNG\r\n\x1a\nxxxx"), Some("image/png"));
-        assert_eq!(sniff_image(b"  <svg xmlns='http://www.w3.org/2000/svg'/>"), Some("image/svg+xml"));
+        assert_eq!(
+            sniff_image(b"  <svg xmlns='http://www.w3.org/2000/svg'/>"),
+            Some("image/svg+xml")
+        );
         assert_eq!(sniff_image(b"<?xml version='1.0'?><svg/>"), Some("image/svg+xml"));
         assert_eq!(sniff_image(b"<html><script>alert(1)</script>"), None);
     }

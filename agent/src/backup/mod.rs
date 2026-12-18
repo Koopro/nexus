@@ -179,16 +179,24 @@ pub fn start_run(state: &AppState, plan: &Plan, trigger: &str) -> String {
     let started = now();
     st.backups.last_start.lock().unwrap().insert(plan.id.clone(), started);
     let target = format!("backup:{}", plan.id);
-    let id = state.manage.jobs.spawn("backup", format!("Backup {}", plan.name), target, {
-        let st = st.clone();
-        let plan = plan.clone();
-        move |log| async move {
-            let res = on_node(&st, &plan.node, "run", serde_json::to_value(plan.spec())?, &log).await;
-            finish(&st, &plan, &trigger, started, &res).await;
-            res.map(Some)
-        }
-    });
-    state.backups.running.lock().unwrap().insert(plan.id.clone(), id.clone());
+    let id = state
+        .manage
+        .jobs
+        .spawn("backup", format!("Backup {}", plan.name), target, {
+            let st = st.clone();
+            let plan = plan.clone();
+            move |log| async move {
+                let res = on_node(&st, &plan.node, "run", serde_json::to_value(plan.spec())?, &log).await;
+                finish(&st, &plan, &trigger, started, &res).await;
+                res.map(Some)
+            }
+        });
+    state
+        .backups
+        .running
+        .lock()
+        .unwrap()
+        .insert(plan.id.clone(), id.clone());
     id
 }
 
@@ -265,7 +273,9 @@ async fn finish(st: &AppState, plan: &Plan, trigger: &str, started: i64, res: &a
 /// Remembers the SFTP host key seen on first contact.
 pub async fn pin_host_key(st: &AppState, id: &str, fp: &str) {
     let mut plans = st.backups.plans.write().await;
-    let Some(pos) = plans.iter().position(|p| p.id == id) else { return };
+    let Some(pos) = plans.iter().position(|p| p.id == id) else {
+        return;
+    };
     let mut next = plans.clone();
     if let model::Destination::Sftp { host_key, .. } = &mut next[pos].destination
         && host_key.is_empty()
@@ -292,7 +302,12 @@ pub fn start_restore(state: &AppState, plan: &Plan, node: &str, spec: RestoreSpe
             res.map(Some)
         },
     );
-    state.backups.running.lock().unwrap().insert(plan.id.clone(), id.clone());
+    state
+        .backups
+        .running
+        .lock()
+        .unwrap()
+        .insert(plan.id.clone(), id.clone());
     id
 }
 
@@ -313,14 +328,32 @@ async fn on_node(st: &AppState, node: &str, what: &str, body: Value, log: &JobLo
         .get(node)
         .await
         .ok_or_else(|| anyhow!("machine {node} was removed"))?;
-    let started: Value = node_call(st, &n, reqwest::Method::POST, &format!("/api/v1/backup/{what}"), Some(&body)).await?;
-    let job = started["job"].as_str().ok_or_else(|| anyhow!("{} did not start a job", n.name))?.to_string();
+    let started: Value = node_call(
+        st,
+        &n,
+        reqwest::Method::POST,
+        &format!("/api/v1/backup/{what}"),
+        Some(&body),
+    )
+    .await?;
+    let job = started["job"]
+        .as_str()
+        .ok_or_else(|| anyhow!("{} did not start a job", n.name))?
+        .to_string();
     log.line(format!("Running on {}", n.name));
     let mut from = 0u64;
     let mut misses = 0;
     loop {
         tokio::time::sleep(Duration::from_secs(2)).await;
-        let j: Value = match node_call(st, &n, reqwest::Method::GET, &format!("/api/v1/jobs/{job}?from={from}"), None).await {
+        let j: Value = match node_call(
+            st,
+            &n,
+            reqwest::Method::GET,
+            &format!("/api/v1/jobs/{job}?from={from}"),
+            None,
+        )
+        .await
+        {
             Ok(j) => {
                 misses = 0;
                 j
@@ -353,11 +386,17 @@ pub async fn node_call(
     path: &str,
     body: Option<&Value>,
 ) -> anyhow::Result<Value> {
-    let mut req = st.http.request(method, format!("{}{path}", n.url)).bearer_auth(&n.token);
+    let mut req = st
+        .http
+        .request(method, format!("{}{path}", n.url))
+        .bearer_auth(&n.token);
     if let Some(b) = body {
         req = req.json(b);
     }
-    let res = req.send().await.map_err(|_| anyhow!("machine {} is unreachable", n.name))?;
+    let res = req
+        .send()
+        .await
+        .map_err(|_| anyhow!("machine {} is unreachable", n.name))?;
     let status = res.status();
     let v: Value = res.json().await.unwrap_or(json!({}));
     if status == reqwest::StatusCode::NOT_FOUND && v.get("error").is_none() {

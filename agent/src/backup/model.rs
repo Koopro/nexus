@@ -162,7 +162,13 @@ impl Destination {
                 format!("//{host}/{share}{}", sub(path))
             }
             Destination::Nfs { host, export, path, .. } => format!("{host}:{export}{}", sub(path)),
-            Destination::Sftp { host, port, username, path, .. } => {
+            Destination::Sftp {
+                host,
+                port,
+                username,
+                path,
+                ..
+            } => {
                 let port = if *port == 22 { String::new() } else { format!(":{port}") };
                 format!("sftp://{username}@{host}{port}{}", sub(path))
             }
@@ -299,7 +305,9 @@ impl Destination {
         // A pinned host key only stays while the server is the same. (The browser sends it
         // back as it is, or empty after "Forget".)
         if let (
-            Destination::Sftp { host, port, host_key, .. },
+            Destination::Sftp {
+                host, port, host_key, ..
+            },
             Some(Destination::Sftp { host: oh, port: op, .. }),
         ) = (&mut *self, old.as_ref())
             && (host != oh || port != op)
@@ -310,7 +318,11 @@ impl Destination {
 }
 
 fn sub(path: &str) -> String {
-    if path.is_empty() { String::new() } else { format!("/{path}") }
+    if path.is_empty() {
+        String::new()
+    } else {
+        format!("/{path}")
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -406,7 +418,12 @@ impl Schedule {
                 for _ in 0..9 {
                     let wd = date.weekday().to_monday_one_offset() as u8;
                     if self.mode == "daily" || self.days.contains(&wd) {
-                        let at = date.at(h, m, 0, 0).to_zoned_datetime(tz.clone()).ok()?.timestamp().as_second();
+                        let at = date
+                            .at(h, m, 0, 0)
+                            .to_zoned_datetime(tz.clone())
+                            .ok()?
+                            .timestamp()
+                            .as_second();
                         if at > after {
                             return Some(at);
                         }
@@ -534,7 +551,12 @@ pub fn archive_name(prefix: &str, t: i64) -> String {
 pub fn archive_time(prefix: &str, name: &str) -> Option<i64> {
     let stamp = name.strip_prefix(prefix)?.strip_prefix('_')?.strip_suffix(".tar.gz")?;
     let dt = jiff::civil::DateTime::strptime("%Y-%m-%d_%H%M%S", stamp).ok()?;
-    Some(dt.to_zoned_datetime(jiff::tz::TimeZone::UTC).ok()?.timestamp().as_second())
+    Some(
+        dt.to_zoned_datetime(jiff::tz::TimeZone::UTC)
+            .ok()?
+            .timestamp()
+            .as_second(),
+    )
 }
 
 pub fn valid_archive_name(name: &str) -> bool {
@@ -566,10 +588,16 @@ mod tests {
     fn daily_runs_at_local_time() {
         let s = sched("daily", "03:00", vec![]);
         let after = at("2026-12-17T14:00:00+01:00[Europe/Berlin]");
-        assert_eq!(s.next_after(after), Some(at("2026-12-18T03:00:00+01:00[Europe/Berlin]")));
+        assert_eq!(
+            s.next_after(after),
+            Some(at("2026-12-18T03:00:00+01:00[Europe/Berlin]"))
+        );
         // Summer time: still 03:00 on the wall clock.
         let after = at("2026-07-01T04:00:00+02:00[Europe/Berlin]");
-        assert_eq!(s.next_after(after), Some(at("2026-07-02T03:00:00+02:00[Europe/Berlin]")));
+        assert_eq!(
+            s.next_after(after),
+            Some(at("2026-07-02T03:00:00+02:00[Europe/Berlin]"))
+        );
     }
 
     #[test]
@@ -577,10 +605,16 @@ mod tests {
         // 2026-12-17 is a Thursday. Mondays and Saturdays:
         let s = sched("weekly", "22:30", vec![1, 6]);
         let after = at("2026-12-17T23:00:00+01:00[Europe/Berlin]");
-        assert_eq!(s.next_after(after), Some(at("2026-12-19T22:30:00+01:00[Europe/Berlin]")));
+        assert_eq!(
+            s.next_after(after),
+            Some(at("2026-12-19T22:30:00+01:00[Europe/Berlin]"))
+        );
         let s = sched("weekly", "22:30", vec![4]);
         let after = at("2026-12-17T22:00:00+01:00[Europe/Berlin]");
-        assert_eq!(s.next_after(after), Some(at("2026-12-17T22:30:00+01:00[Europe/Berlin]")));
+        assert_eq!(
+            s.next_after(after),
+            Some(at("2026-12-17T22:30:00+01:00[Europe/Berlin]"))
+        );
     }
 
     #[test]
@@ -611,11 +645,15 @@ mod tests {
             host_key: "SHA256:x".into(),
         };
         let shown = d.redacted();
-        let Destination::Sftp { password, .. } = &shown else { panic!() };
+        let Destination::Sftp { password, .. } = &shown else {
+            panic!()
+        };
         assert_eq!(password, MASK);
         let mut back = shown.clone();
         back.keep_secrets(Some(&d));
-        let Destination::Sftp { password, host_key, .. } = &back else { panic!() };
+        let Destination::Sftp { password, host_key, .. } = &back else {
+            panic!()
+        };
         assert_eq!((password.as_str(), host_key.as_str()), ("pw", "SHA256:x"));
         // Another server forgets the pinned key.
         if let Destination::Sftp { host, .. } = &mut d {
@@ -623,17 +661,32 @@ mod tests {
         }
         let mut moved = d.clone();
         moved.keep_secrets(Some(&back));
-        let Destination::Sftp { host_key, .. } = &moved else { panic!() };
+        let Destination::Sftp { host_key, .. } = &moved else {
+            panic!()
+        };
         assert!(host_key.is_empty());
     }
 
     #[test]
     fn items_are_checked() {
         assert!(Item::Path { path: "etc".into() }.validate().is_err());
-        assert!(Item::Path { path: "/etc/../root".into() }.validate().is_err());
+        assert!(
+            Item::Path {
+                path: "/etc/../root".into()
+            }
+            .validate()
+            .is_err()
+        );
         assert!(Item::Volume { name: "../x".into() }.validate().is_err());
-        let mut p = Item::Path { path: " /etc/nginx/ ".into() };
+        let mut p = Item::Path {
+            path: " /etc/nginx/ ".into(),
+        };
         p.validate().unwrap();
-        assert_eq!(p, Item::Path { path: "/etc/nginx".into() });
+        assert_eq!(
+            p,
+            Item::Path {
+                path: "/etc/nginx".into()
+            }
+        );
     }
 }

@@ -95,7 +95,10 @@ impl UpdateConfig {
     }
 
     fn key(&self) -> Option<PublicKey> {
-        let text = self.public_key.as_deref().or(BUILT_IN_KEY.filter(|k| !k.trim().is_empty()))?;
+        let text = self
+            .public_key
+            .as_deref()
+            .or(BUILT_IN_KEY.filter(|k| !k.trim().is_empty()))?;
         match PublicKey::parse(text) {
             Ok(k) => Some(k),
             Err(e) => {
@@ -337,8 +340,10 @@ async fn check_now(state: &AppState) {
     c.checked = Some(now());
     match result {
         Ok(r) => {
-            if verify::is_newer(&semver::Version::parse(&r.version).unwrap_or(semver::Version::new(0, 0, 0)), VERSION)
-                && c.latest.as_ref().is_none_or(|l| l.version != r.version)
+            if verify::is_newer(
+                &semver::Version::parse(&r.version).unwrap_or(semver::Version::new(0, 0, 0)),
+                VERSION,
+            ) && c.latest.as_ref().is_none_or(|l| l.version != r.version)
             {
                 tracing::info!("Nexus {} is available (this is {VERSION})", r.version);
             }
@@ -431,7 +436,10 @@ async fn receive(State(state): State<AppState>, headers: HeaderMap, body: Body) 
         .ok_or_else(|| AppError::bad_request(format!("the release has no build for {arch}")))?;
 
     let Ok(_busy) = state.selfupdate.busy.clone().try_lock_owned() else {
-        return Err(AppError::new(StatusCode::CONFLICT, "an update is already being installed"));
+        return Err(AppError::new(
+            StatusCode::CONFLICT,
+            "an update is already being installed",
+        ));
     };
     let dir = install::work_dir(&state.cfg.data_dir);
     tokio::fs::create_dir_all(&dir).await.map_err(anyhow::Error::from)?;
@@ -451,7 +459,11 @@ async fn receive(State(state): State<AppState>, headers: HeaderMap, body: Body) 
             &install::Target {
                 config: &target_state.selfupdate.config_path,
                 data_dir: &target_state.cfg.data_dir,
-                panel_dir: target_state.cfg.panel.enabled.then_some(target_state.cfg.panel.dir.as_path()),
+                panel_dir: target_state
+                    .cfg
+                    .panel
+                    .enabled
+                    .then_some(target_state.cfg.panel.dir.as_path()),
             },
         )
     })
@@ -589,9 +601,10 @@ async fn machines(state: &AppState) -> Vec<MachineView> {
 
 async fn status_json(state: &AppState) -> Value {
     let check = state.selfupdate.check.read().await.clone();
-    let available = check.latest.as_ref().is_some_and(|l| {
-        semver::Version::parse(&l.version).is_ok_and(|v| verify::is_newer(&v, VERSION))
-    });
+    let available = check
+        .latest
+        .as_ref()
+        .is_some_and(|l| semver::Version::parse(&l.version).is_ok_and(|v| verify::is_newer(&v, VERSION)));
     json!({
         "current": VERSION,
         "latest": check.latest,
@@ -638,8 +651,7 @@ async fn apply(State(state): State<AppState>, Json(body): Json<ApplyBody>) -> Ap
         .latest
         .clone()
         .ok_or_else(|| AppError::bad_request("look for an update first"))?;
-    let version =
-        semver::Version::parse(&release.version).map_err(|_| AppError::bad_request("bad release version"))?;
+    let version = semver::Version::parse(&release.version).map_err(|_| AppError::bad_request("bad release version"))?;
     let Ok(guard) = state.selfupdate.busy.clone().try_lock_owned() else {
         return Err(AppError::new(StatusCode::CONFLICT, "an update is already running"));
     };
@@ -649,12 +661,7 @@ async fn apply(State(state): State<AppState>, Json(body): Json<ApplyBody>) -> Ap
     let targets: Vec<MachineView> = views
         .into_iter()
         .filter(|m| body.nodes.as_ref().is_none_or(|ids| ids.contains(&m.id)))
-        .filter(|m| {
-            m.can_install
-                && m.version
-                    .as_deref()
-                    .is_some_and(|v| verify::is_newer(&version, v))
-        })
+        .filter(|m| m.can_install && m.version.as_deref().is_some_and(|v| verify::is_newer(&version, v)))
         .collect();
     if targets.is_empty() {
         return Err(AppError::bad_request("no machine needs or can take this update"));
@@ -734,15 +741,12 @@ async fn download_small(state: &AppState, release: &Release, name: &str, max: us
 }
 
 /// Downloads `file` from the release into the cache, unless a checked copy is there.
-async fn fetch_archive(
-    state: &AppState,
-    release: &Release,
-    signed: &Signed,
-    file: &str,
-) -> Result<PathBuf, String> {
+async fn fetch_archive(state: &AppState, release: &Release, signed: &Signed, file: &str) -> Result<PathBuf, String> {
     let expected = verify::sum_for(&String::from_utf8_lossy(&signed.sums), file)
         .ok_or_else(|| format!("the release has no {file}"))?;
-    let dir = install::work_dir(&state.cfg.data_dir).join("cache").join(&release.version);
+    let dir = install::work_dir(&state.cfg.data_dir)
+        .join("cache")
+        .join(&release.version);
     tokio::fs::create_dir_all(&dir).await.map_err(|e| e.to_string())?;
     let path = dir.join(file);
     if let Ok(bytes) = tokio::fs::read(&path).await
@@ -750,7 +754,9 @@ async fn fetch_archive(
     {
         return Ok(path);
     }
-    let asset = release.asset(file).ok_or_else(|| format!("the release has no {file}"))?;
+    let asset = release
+        .asset(file)
+        .ok_or_else(|| format!("the release has no {file}"))?;
     if asset.size > install::MAX_ARCHIVE {
         return Err(format!("{file} is larger than expected"));
     }
@@ -977,7 +983,9 @@ async fn refresh_dist(state: &AppState, release: &Release, signed: &Signed) -> R
             .map_err(|e| format!("{e:#}"))?;
     }
     if !sums.is_empty() {
-        tokio::fs::write(dist.join("SHA256SUMS"), sums).await.map_err(|e| e.to_string())?;
+        tokio::fs::write(dist.join("SHA256SUMS"), sums)
+            .await
+            .map_err(|e| e.to_string())?;
     }
     Ok(())
 }
@@ -1017,9 +1025,24 @@ mod tests {
             started: 1,
             finished: None,
             nodes: vec![
-                NodeProgress { id: "pi".into(), name: "Pi".into(), step: Step::Done, message: String::new() },
-                NodeProgress { id: "nas".into(), name: "NAS".into(), step: Step::Installing, message: String::new() },
-                NodeProgress { id: LOCAL.into(), name: "Hub".into(), step: Step::Restarting, message: String::new() },
+                NodeProgress {
+                    id: "pi".into(),
+                    name: "Pi".into(),
+                    step: Step::Done,
+                    message: String::new(),
+                },
+                NodeProgress {
+                    id: "nas".into(),
+                    name: "NAS".into(),
+                    step: Step::Installing,
+                    message: String::new(),
+                },
+                NodeProgress {
+                    id: LOCAL.into(),
+                    name: "Hub".into(),
+                    step: Step::Restarting,
+                    message: String::new(),
+                },
             ],
         };
         let r = finish_after_restart(r);
@@ -1032,7 +1055,12 @@ mod tests {
             version: "99.0.0".into(),
             started: 1,
             finished: None,
-            nodes: vec![NodeProgress { id: LOCAL.into(), name: "Hub".into(), step: Step::Restarting, message: String::new() }],
+            nodes: vec![NodeProgress {
+                id: LOCAL.into(),
+                name: "Hub".into(),
+                step: Step::Restarting,
+                message: String::new(),
+            }],
         };
         assert_eq!(finish_after_restart(r).nodes[0].step, Step::Failed);
     }
@@ -1040,7 +1068,10 @@ mod tests {
     #[test]
     fn default_config_is_valid() {
         UpdateConfig::default().validate().unwrap();
-        let bad = UpdateConfig { public_key: Some("nope".into()), ..Default::default() };
+        let bad = UpdateConfig {
+            public_key: Some("nope".into()),
+            ..Default::default()
+        };
         assert!(bad.validate().is_err());
     }
 }

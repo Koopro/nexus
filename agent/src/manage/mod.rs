@@ -93,10 +93,7 @@ pub async fn write_private(path: &FsPath, body: &[u8]) -> anyhow::Result<()> {
 
 /// Hub routes for update notifications. The caller adds authentication.
 pub fn hub_routes() -> Router<AppState> {
-    Router::new().route(
-        "/api/update-alerts",
-        get(update_alerts::get).put(update_alerts::put),
-    )
+    Router::new().route("/api/update-alerts", get(update_alerts::get).put(update_alerts::put))
 }
 
 /// Routes under `/api/v1`. The caller adds authentication.

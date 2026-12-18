@@ -59,7 +59,9 @@ pub fn verify(key: &PublicKey, data: &[u8], signature: &str) -> Result<String, S
         .ok_or("the signature has no trusted comment")?;
     let global = lines.next().ok_or("the signature is cut off")?;
 
-    let raw = B64.decode(sig_line.trim()).map_err(|_| "the signature is not valid base64")?;
+    let raw = B64
+        .decode(sig_line.trim())
+        .map_err(|_| "the signature is not valid base64")?;
     if raw.len() != 74 {
         return Err("the signature has the wrong length".into());
     }
@@ -82,7 +84,9 @@ pub fn verify(key: &PublicKey, data: &[u8], signature: &str) -> Result<String, S
     }
 
     // The trusted comment is signed together with the signature, so it can't be swapped.
-    let global = B64.decode(global.trim()).map_err(|_| "the signature is not valid base64")?;
+    let global = B64
+        .decode(global.trim())
+        .map_err(|_| "the signature is not valid base64")?;
     let global = Signature::from_bytes(
         &global
             .as_slice()
@@ -140,7 +144,10 @@ mod tests {
     // Keys and signatures in minisign's format, made with ed25519-dalek so no key file is kept.
 
     fn keypair() -> (ed25519_dalek::SigningKey, [u8; 8]) {
-        (ed25519_dalek::SigningKey::from_bytes(&[7u8; 32]), *b"\x01\x02\x03\x04\x05\x06\x07\x08")
+        (
+            ed25519_dalek::SigningKey::from_bytes(&[7u8; 32]),
+            *b"\x01\x02\x03\x04\x05\x06\x07\x08",
+        )
     }
 
     fn pubkey_text(sk: &ed25519_dalek::SigningKey, id: [u8; 8]) -> String {
@@ -207,7 +214,11 @@ mod tests {
         let forged = sign(&stranger, id, SUMS, "nexus 2.0.0-alpha.3", true);
         assert!(verify_sums(&key, SUMS, &forged, &v).is_err());
         let other_id = sign(&stranger, [0; 8], SUMS, "nexus 2.0.0-alpha.3", true);
-        assert!(verify_sums(&key, SUMS, &other_id, &v).unwrap_err().contains("different key"));
+        assert!(
+            verify_sums(&key, SUMS, &other_id, &v)
+                .unwrap_err()
+                .contains("different key")
+        );
         // Garbage.
         assert!(verify(&key, SUMS, "").is_err());
         assert!(verify(&key, SUMS, "a\nb\nc\nd").is_err());
