@@ -1,0 +1,49 @@
+{
+  "selfupdate": {
+    "title": "Nexus-Updates",
+    "nav": "Nexus-Updates",
+    "new": "Neu",
+    "intro": "Neue Versionen von Nexus selbst. Ein Klick aktualisiert alle Geräte nacheinander, den Hub zuletzt.",
+    "available": "Nexus {version} ist verfügbar",
+    "youHave": "Du hast {version}",
+    "released": "veröffentlicht am {date}",
+    "whatsNew": "Was ist neu",
+    "releaseNotes": "Versionshinweise",
+    "update": "Aktualisieren",
+    "updateAll": "Alle {n} Geräte aktualisieren",
+    "updateNow": "Jetzt aktualisieren",
+    "confirm": "{n} Gerät jetzt aktualisieren? | {n} Geräte jetzt aktualisieren?",
+    "how": "Jedes Gerät prüft vor der Installation, dass die Version von den Nexus-Entwicklern signiert ist, und kehrt von selbst zur alten Version zurück, wenn die neue nicht läuft. Das Panel lädt neu, sobald der Hub fertig ist.",
+    "current": "Nexus {version} ist aktuell",
+    "unknown": "Konnte nicht nach Updates suchen",
+    "checked": "Zuletzt geprüft {time}",
+    "notChecked": "Noch nicht geprüft",
+    "checkError": "Konnte nicht nach Updates suchen: {error}",
+    "checkNow": "Jetzt prüfen",
+    "checkFailed": "Konnte nicht nach Updates suchen",
+    "startFailed": "Update konnte nicht gestartet werden",
+    "updatedTo": "Auf Nexus {version} aktualisiert",
+    "autoOff": "Die automatische Suche ist in nexus.toml aus ([update] check = false).",
+    "hub": "Hub",
+    "upToDate": "Aktuell",
+    "willUpdate": "Wird auf {version} aktualisiert",
+    "stuckHint": "Geräte, die sich nicht selbst aktualisieren können, laufen weiter; aktualisiere sie von Hand mit: sudo nexusctl update",
+    "noKeyTitle": "Dieser Hub kann nicht prüfen, ob Updates echt sind",
+    "noKey": "Er wurde ohne den Signaturschlüssel der Releases gebaut und installiert deshalb keine Updates. Installiere einmal eine Release-Version mit sudo nexusctl update oder setze [update] public_key in nexus.toml.",
+    "blocker": {
+      "off": "Updates sind in seiner nexus.toml aus",
+      "os": "Nur Linux-Geräte aktualisieren sich selbst",
+      "container": "Läuft in Docker: neues Image ziehen",
+      "arch": "Keine Release-Version für diesen Prozessor",
+      "nokey": "Ohne Signaturschlüssel gebaut: dort einmal sudo nexusctl update ausführen",
+      "old": "Zu alt für Selbst-Updates: dort einmal sudo nexusctl update ausführen"
+    },
+    "step": {
+      "waiting": "Wartet",
+      "installing": "Wird installiert",
+      "restarting": "Startet neu",
+      "done": "Aktualisiert",
+      "failed": "Fehlgeschlagen"
+    }
+  }
+}

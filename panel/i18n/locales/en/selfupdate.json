@@ -1,0 +1,49 @@
+{
+  "selfupdate": {
+    "title": "Nexus updates",
+    "nav": "Nexus updates",
+    "new": "New",
+    "intro": "New versions of Nexus itself. One button updates every machine, one after another, with the hub last.",
+    "available": "Nexus {version} is available",
+    "youHave": "You have {version}",
+    "released": "released {date}",
+    "whatsNew": "What's new",
+    "releaseNotes": "Release notes",
+    "update": "Update",
+    "updateAll": "Update all {n} machines",
+    "updateNow": "Update now",
+    "confirm": "Update {n} machine now? | Update {n} machines now?",
+    "how": "Each machine checks that the release is signed by the Nexus maintainers before installing it, and goes back to the old version by itself if the new one doesn't stay up. The panel reloads when the hub is done.",
+    "current": "Nexus {version} is up to date",
+    "unknown": "Couldn't look for updates",
+    "checked": "Last checked {time}",
+    "notChecked": "Not checked yet",
+    "checkError": "Couldn't look for updates: {error}",
+    "checkNow": "Check now",
+    "checkFailed": "Couldn't look for updates",
+    "startFailed": "Couldn't start the update",
+    "updatedTo": "Updated to Nexus {version}",
+    "autoOff": "Automatic checks are off in nexus.toml ([update] check = false).",
+    "hub": "hub",
+    "upToDate": "Up to date",
+    "willUpdate": "Will update to {version}",
+    "stuckHint": "Machines that can't update themselves keep working; update them by hand with: sudo nexusctl update",
+    "noKeyTitle": "This hub can't check updates are genuine",
+    "noKey": "It was built without the release signing key, so it won't install updates. Install a release build once with sudo nexusctl update, or set [update] public_key in nexus.toml.",
+    "blocker": {
+      "off": "Updates are off in its nexus.toml",
+      "os": "Only Linux machines update themselves",
+      "container": "Runs in Docker: pull the new image",
+      "arch": "No release build for its CPU type",
+      "nokey": "Built without the signing key: run sudo nexusctl update there once",
+      "old": "Too old to update itself: run sudo nexusctl update there once"
+    },
+    "step": {
+      "waiting": "Waiting",
+      "installing": "Installing",
+      "restarting": "Restarting",
+      "done": "Updated",
+      "failed": "Failed"
+    }
+  }
+}

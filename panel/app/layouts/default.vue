@@ -14,6 +14,10 @@ const toast = useToast()
 const { load: loadDashboard } = useDashboard()
 const { t } = useI18n()
 const { me, can } = useMe()
+// Admins see when a new Nexus is out. The hub looks for releases itself; this only reads its answer.
+const { state: nexusUpdate, refresh: refreshNexusUpdate } = useNexusUpdate()
+usePolling(() => (can('admin') ? refreshNexusUpdate() : Promise.resolve(null)), 15 * 60 * 1000)
+watch(() => can('admin'), (admin) => admin && refreshNexusUpdate().catch(() => {}))
 
 onMounted(async () => {
   // Also brings the shared look (accent color, corners) in line with the hub.
@@ -71,6 +75,12 @@ const bottom = computed<NavigationMenuItem[]>(() => [
     ? [
         { label: t('nav.setupGuide'), icon: 'i-lucide-list-checks', to: '/setup' },
         { label: t('nav.manageMachines'), icon: 'i-lucide-settings-2', to: '/settings' },
+        {
+          label: t('selfupdate.nav'),
+          icon: 'i-lucide-circle-arrow-up',
+          to: '/update',
+          badge: nexusUpdate.value?.available ? { label: t('selfupdate.new'), color: 'primary' as const, variant: 'subtle' as const } : undefined,
+        },
         { label: t('users.title'), icon: 'i-lucide-users', to: '/users' },
         { label: t('audit.title'), icon: 'i-lucide-scroll-text', to: '/audit' },
       ]
@@ -117,6 +127,7 @@ const searchGroups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => [
       ...(can('admin')
         ? [
             { label: t('nav.setupGuide'), icon: 'i-lucide-list-checks', to: '/setup' },
+            { label: t('selfupdate.nav'), icon: 'i-lucide-circle-arrow-up', to: '/update' },
             { label: t('users.title'), icon: 'i-lucide-users', to: '/users' },
             { label: t('audit.title'), icon: 'i-lucide-scroll-text', to: '/audit' },
           ]
