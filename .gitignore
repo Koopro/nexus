@@ -9,12 +9,24 @@ node_modules
 .nitro
 .cache
 
+# Release archives from scripts/package.sh, and the panel build link
+/dist/
+panel/dist
+
 # Local config with secrets
 nexus.toml
-*.log
+nexus.*.toml
+!deploy/nexus.example.toml
 .env
 .env.*
-dist
 
-# Release archives from scripts/package.sh
-/dist/
+# Local notes for coding assistants
+CLAUDE.md
+
+# Logs and editors
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp

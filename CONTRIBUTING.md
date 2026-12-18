@@ -1,4 +1,4 @@
-# Working on Nexus
+# Contributing to Nexus
 
 Nexus replaces Portainer, Uptime Kuma and Homarr with one small Rust binary (`agent/`) and a
 static Nuxt panel (`panel/`). These rules hold for every change.
