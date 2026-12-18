@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0-alpha.2 (2026-12-18)
+
+- Fixed: the dashboard and adding widgets failed with "crypto.randomUUID is not a function"
+  when the panel was opened over plain http on the LAN (that function only exists on HTTPS and
+  localhost).
+
 ## 1.0.0-alpha.1 (2026-12-18)
 
 First public release. A small Rust program on every machine and a Nuxt web panel on one of them:

@@ -123,7 +123,9 @@ export const WIDGET_SIZES: Record<WidgetType, [number, number][]> = {
 
 export function newWidget(type: WidgetType, extra: Partial<Widget> = {}): Widget {
   const [w, h] = WIDGET_SIZES[type][0]!
-  const id = crypto.randomUUID().slice(0, 8)
+  // Not crypto.randomUUID(): it only exists on HTTPS or localhost, and the panel is usually
+  // opened over plain http on the LAN. getRandomValues works everywhere.
+  const id = Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => b.toString(16).padStart(2, '0')).join('')
   const base = { id, w, h }
   const byType: Record<WidgetType, Widget> = {
     app: { ...base, type: 'app', name: '', url: '', ping: true },
