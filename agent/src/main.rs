@@ -298,7 +298,11 @@ async fn serve(config_path: PathBuf) -> anyhow::Result<()> {
         docker_cache: Arc::default(),
         login_guard: Arc::default(),
         panel_csp: None,
-        http: http_client()?,
+        http: http_client(|| {
+            reqwest::Client::builder()
+                .connect_timeout(std::time::Duration::from_secs(5))
+                .timeout(std::time::Duration::from_secs(30))
+        })?,
     };
 
     if state.cfg.panel.enabled
@@ -352,22 +356,21 @@ async fn serve(config_path: PathBuf) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Client for reaching other machines. A minimal system without CA certificates (no
-/// ca-certificates package) must still start: then plain http works and https fails per request.
-fn http_client() -> anyhow::Result<reqwest::Client> {
-    let builder = || {
-        reqwest::Client::builder()
-            .connect_timeout(std::time::Duration::from_secs(5))
-            .timeout(std::time::Duration::from_secs(30))
-    };
-    match builder().build() {
+/// Builds an HTTP client that also works on a minimal system without CA certificates (no
+/// ca-certificates package): Nexus must still start there. Plain http then works and https
+/// fails per request. `make` is called again for the fallback, since a builder can't be cloned.
+pub fn http_client(make: impl Fn() -> reqwest::ClientBuilder) -> reqwest::Result<reqwest::Client> {
+    match make().build() {
         Ok(c) => Ok(c),
         Err(e) => {
-            tracing::warn!(
-                "no CA certificates on this system ({e}); https:// machines cannot be reached \
-                 until the ca-certificates package is installed"
-            );
-            Ok(builder().tls_certs_only([]).build()?)
+            static WARNED: std::sync::Once = std::sync::Once::new();
+            WARNED.call_once(|| {
+                tracing::warn!(
+                    "no CA certificates on this system ({e}); https:// addresses cannot be \
+                     reached until the ca-certificates package is installed"
+                )
+            });
+            make().tls_certs_only([]).build()
         }
     }
 }

@@ -58,13 +58,14 @@ impl Dashboard {
             }),
             Err(_) => Value::Null,
         };
-        let http = reqwest::Client::builder()
-            .danger_accept_invalid_certs(true)
-            .connect_timeout(Duration::from_secs(3))
-            .timeout(Duration::from_secs(6))
-            .redirect(reqwest::redirect::Policy::limited(3))
-            .user_agent(concat!("Nexus/", env!("CARGO_PKG_VERSION")))
-            .build()?;
+        let http = crate::http_client(|| {
+            reqwest::Client::builder()
+                .danger_accept_invalid_certs(true)
+                .connect_timeout(Duration::from_secs(3))
+                .timeout(Duration::from_secs(6))
+                .redirect(reqwest::redirect::Policy::limited(3))
+                .user_agent(concat!("Nexus/", env!("CARGO_PKG_VERSION")))
+        })?;
         Ok(Arc::new(Self {
             icons: data_dir.join("icons"),
             path,
