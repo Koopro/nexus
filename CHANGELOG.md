@@ -1,7 +1,18 @@
 # Changelog
 
-## Unreleased
+## 2.0.0-alpha.3 (2026-12-17)
 
+- Smaller and lighter: the binary went from 24.1 MB to 14.8 MB (size-optimized build with full
+  LTO, same request throughput in tests; API responses are gzip-compressed at runtime, the panel
+  stays pre-compressed with brotli). The Docker image is based on plain Alpine and carries only
+  Docker Compose instead of the whole Docker CLI. The release image now includes Compose and the
+  SMB/NFS helpers too, so stacks and share backups work there. The static builds idle at about
+  12 MB instead of 25 MB (mimalloc commits memory lazily, set in the systemd unit and images).
+- Size budgets: `scripts/size-check.sh` and a CI job fail when the binary, the panel's first
+  load, the whole panel or the hub's idle memory grows past `scripts/size-budget.env`. The README
+  compares Nexus with Portainer, Uptime Kuma and Homarr.
+- Every feature now bumps the version and updates CHANGELOG and README: `scripts/bump-version.sh`
+  does the version, `scripts/check-release.sh` (in CI) checks it. Working rules in CLAUDE.md.
 - Several users and two-factor sign-in:
   - Accounts with roles: viewer (looks), operator (runs containers, stacks, monitors, consoles,
     reboots) and admin (also users, machines, credentials, host shell, audit log). The hub checks

@@ -41,3 +41,28 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm build
+
+  # Nexus must stay far smaller than what it replaces: fails when the binary, the panel or the
+  # hub's idle memory goes over scripts/size-budget.env.
+  size:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: agent }
+      - uses: pnpm/action-setup@v4
+        with: { version: 10 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm, cache-dependency-path: panel/pnpm-lock.yaml }
+      - run: cd panel && pnpm install --frozen-lockfile && pnpm build
+      - run: cd agent && cargo build --release --locked
+      - run: scripts/size-check.sh --rss
+
+  # Every feature comes with a new version, a CHANGELOG entry and an updated README.
+  release-notes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - run: scripts/check-release.sh "${{ github.event.pull_request.base.sha || github.event.before }}"

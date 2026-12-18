@@ -1,9 +1,12 @@
 # Image from the release archives in dist/ (made by the release workflow), so publishing a
 # multi-arch image takes seconds instead of compiling under emulation.
-FROM debian:bookworm-slim
+# Small final image: the binary is static, and plain Alpine already has CA certificates, a shell
+# for the entrypoint and busybox ping (for ping monitors). Only the helpers for backups to SMB
+# and NFS shares are added.
+FROM alpine:3
 ARG TARGETARCH
 ARG TARGETVARIANT
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates bash && rm -rf /var/lib/apt/lists/*
+RUN apk add --no-cache cifs-utils nfs-utils
 COPY dist/ /usr/share/nexus/dist/
 RUN set -eu; \
     case "$TARGETARCH$TARGETVARIANT" in arm64*) a=arm64 ;; armv7) a=armv7 ;; *) a="$TARGETARCH" ;; esac; \
@@ -13,6 +16,10 @@ RUN set -eu; \
     cp /tmp/nexus/install.sh /usr/share/nexus/dist/install.sh; \
     rm -rf /tmp/nexus
 COPY deploy/docker-entrypoint.sh /usr/local/bin/nexus-entrypoint
+# Stacks need Docker Compose (run standalone); containers themselves go through the Docker API.
+COPY --from=docker:cli /usr/local/libexec/docker/cli-plugins/docker-compose /usr/local/bin/docker-compose
+# mimalloc (static build) commits memory lazily: ~14 MB idle instead of ~25 MB.
+ENV MIMALLOC_ARENA_EAGER_COMMIT=0
 EXPOSE 8790
 VOLUME ["/var/lib/nexus"]
 ENTRYPOINT ["/usr/local/bin/nexus-entrypoint"]
