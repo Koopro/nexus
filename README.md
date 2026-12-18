@@ -1,312 +1,254 @@
-# Nexus
+<p align="center">
+  <img src="docs/assets/logo.svg" width="72" height="72" alt="">
+</p>
 
-A fast, self-hosted control panel for your home servers. See live stats, control Docker containers,
-read their logs, open consoles inside them, and open a shell on the machine, all from the browser.
-One installation controls several machines on your network: your server, a Raspberry Pi, and later
-your NAS or media server.
+<h1 align="center">Nexus</h1>
 
-- **Agent** (`agent/`): one small Rust binary per machine. Collects stats, talks to Docker, runs
-  consoles. Built with axum, tokio, bollard and sysinfo.
-- **Panel** (`panel/`): a Nuxt 4 + Nuxt UI single-page app, served by the hub.
+<p align="center">
+  A self-hosted control panel for the servers in your home.<br>
+  Stats, Docker, uptime checks, backups and a start page for every machine on your network, in one place.
+</p>
 
-![Node dashboard](docs/screenshots/node.png)
+<p align="center">
+  <a href="https://github.com/Koopro/nexus/releases"><img src="https://img.shields.io/github/v/release/Koopro/nexus?include_prereleases&label=release&color=10b981" alt="Latest release"></a>
+  <a href="https://github.com/Koopro/nexus/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Koopro/nexus/ci.yml?branch=main&label=CI" alt="CI"></a>
+  <img src="https://img.shields.io/badge/platform-amd64%20%7C%20arm64%20%7C%20armv7-555" alt="amd64, arm64, armv7">
+  <img src="https://img.shields.io/badge/idle%20memory-~13%20MB-10b981" alt="About 13 MB of memory when idle">
+  <img src="https://img.shields.io/badge/Rust-agent-b7410e?logo=rust&logoColor=white" alt="Rust">
+  <img src="https://img.shields.io/badge/Nuxt-panel-00dc82?logo=nuxt&logoColor=white" alt="Nuxt">
+</p>
 
-## How it fits together
+<p align="center">
+  <img src="docs/screenshots/overview.png" alt="The Nexus overview with three machines" width="860">
+</p>
 
-```
-Browser ──► Hub (nexus, panel enabled) ──► local agent API
-                        │
-                        ├──► Raspberry Pi (nexus, agent only)
-                        └──► NAS          (nexus, agent only)
-```
+Nexus covers what you would otherwise run Portainer, Uptime Kuma and Homarr for, plus backups and
+automatic updates, with one login for all your machines. It is a small Rust program on every
+machine and a web panel on one of them, and it needs less memory than any one of those tools.
 
-Every machine runs the same `nexus` binary. On the hub, `panel.enabled = true` serves the web UI,
-handles sign-in, and forwards requests to the other nodes with each node's token. Node tokens stay
-on the hub and never reach the browser. Live data (logs, consoles, shells) flows over WebSockets,
-proxied the same way.
+> **Alpha.** Nexus 1.0 is usable and tested, but still young. Back up what matters and expect
+> rough edges.
 
-## Features
+## What it does
 
-| | |
-| --- | --- |
-| Overview | All nodes at a glance: online state, CPU, memory, disk, running containers |
-| Node dashboard | Live CPU, memory and network charts (10 min history), per-core load, disks, interfaces, temperatures, uptime, load |
-| Containers | List with filter, start, stop, restart; per-container CPU, memory and network; create, edit (recreate with rollback), duplicate, rename, remove, update to a newer image |
-| Stacks | Docker Compose stacks: write or paste a compose file and `.env`, deploy, pull and redeploy, start, stop, take down; take over stacks started by Portainer or by hand ([docs/docker.md](docs/docker.md)) |
-| Updates | Automatic container updates on a schedule like Watchtower, per container or stack, with rollback when the new version doesn't stay up and notifications ([docs/updates.md](docs/updates.md)) |
-| Images, volumes, networks | Pull, remove and prune images; check registries for newer images and update the containers on them; create and remove volumes and networks (bridge, macvlan, ipvlan), connect containers; disk usage and cleanup; private registry logins |
-| Backups | Scheduled backups of volumes, stacks, folders and the Nexus settings to a folder, SMB/NFS share or SFTP server; retention, restore, alerts when a run fails ([docs/backups.md](docs/backups.md)) |
-| Logs | Live log stream (last 500 lines, then follows) |
-| Console | Interactive terminal inside a container (bash, or sh), with custom command and user |
-| Host terminal | Shell on the machine itself (off by default) |
-| Power | Reboot and shut down, with confirmation (off by default) |
-| Nodes | Add a Pi or NAS by address and token; the hub tests the connection before saving |
-| Network map | Finds every device on the LAN (router, switches, access points, NAS, PCs, phones, TVs, smart home) and draws the network as an interactive map; managed switches show which port each device is on; new and offline devices stand out |
-| Dashboard | A start page you arrange yourself: app tiles with icons and a status light, bookmarks, machine and container widgets, clock, web search and notes; drag to reorder, choose sizes, add apps straight from running containers |
-| Nexus updates | The hub spots a new Nexus release; one button updates every linked machine and then the hub, each checking the release's signature first, with automatic rollback ([docs/updating.md](docs/updating.md)) |
-| Personalize | English or German, light or dark, accent color, gray tone, corners and start page |
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/assets/icons/gauge.svg" width="22" align="left">&nbsp;<b>Live stats</b><br>
+      CPU, memory, network, disks and temperatures per machine, with ten minutes of history.
+      Problems such as a full disk or a crashed container show up first on the overview.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/assets/icons/container.svg" width="22" align="left">&nbsp;<b>Docker</b><br>
+      Start, stop, edit and update containers, read logs, open a console. Compose stacks, images,
+      volumes and networks. Takes over stacks you started with Portainer.
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <img src="docs/assets/icons/activity.svg" width="22" align="left">&nbsp;<b>Uptime monitors</b><br>
+      HTTP, TCP, ping, DNS and container checks, maintenance windows and public status pages.
+    </td>
+    <td valign="top">
+      <img src="docs/assets/icons/bell.svg" width="22" align="left">&nbsp;<b>Alerts</b><br>
+      High CPU, full disks, hot Pis, machines that go offline, containers that stop. Sent via
+      ntfy, Discord, Telegram, Gotify, email or webhook.
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <img src="docs/assets/icons/archive.svg" width="22" align="left">&nbsp;<b>Backups</b><br>
+      Volumes, stacks, folders and the Nexus settings on a schedule, to a folder, an SMB or NFS
+      share or an SFTP server. Restore with a few clicks.
+    </td>
+    <td valign="top">
+      <img src="docs/assets/icons/refresh-cw.svg" width="22" align="left">&nbsp;<b>Updates</b><br>
+      Keeps containers on the newest image and rolls back when the new one fails. Nexus updates
+      itself too: one button, signed releases, every machine.
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <img src="docs/assets/icons/layout-grid.svg" width="22" align="left">&nbsp;<b>Start page</b><br>
+      Your apps as tiles with icons and a status light, bookmarks, widgets, search and notes.
+      Drag to arrange, and add apps straight from running containers.
+    </td>
+    <td valign="top">
+      <img src="docs/assets/icons/network.svg" width="22" align="left">&nbsp;<b>Network map</b><br>
+      Finds the devices on your LAN and draws them as a map. Managed switches show which port each
+      device is on. No root, no nmap.
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <img src="docs/assets/icons/house.svg" width="22" align="left">&nbsp;<b>Home Assistant</b><br>
+      Status, updates, backups, logs and entities of every Home Assistant on your network, with
+      restart and "back up now".
+    </td>
+    <td valign="top">
+      <img src="docs/assets/icons/power.svg" width="22" align="left">&nbsp;<b>Wake-on-LAN</b><br>
+      Switch on sleeping PCs, servers and NAS boxes with one click or on a weekly schedule, from
+      any network a Nexus machine is in.
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <img src="docs/assets/icons/users.svg" width="22" align="left">&nbsp;<b>Users and 2FA</b><br>
+      Accounts for everyone in the house, with viewer, operator and admin roles, two-factor
+      sign-in and an audit log of who changed what.
+    </td>
+    <td valign="top">
+      <img src="docs/assets/icons/languages.svg" width="22" align="left">&nbsp;<b>Yours to adjust</b><br>
+      English or German, light or dark, accent color and start page. Host shell and power
+      control only if you turn them on.
+    </td>
+  </tr>
+</table>
 
-## Lightweight
-
-Nexus does the jobs of Portainer, Uptime Kuma and Homarr (plus backups and automatic updates) in
-one process and needs less memory than any one of them. Measured on x86_64 Linux on 2026-12-17 (fresh installs, nothing configured):
-
-| | Download | On disk | Memory, idle |
-| --- | --- | --- | --- |
-| **Nexus 2.0.0-alpha.3**, native | **8.7 MB** | **19 MB** (14.6 MB binary + panel) | **12–14 MB** |
-| **Nexus 2.0.0-alpha.3**, Docker image | **33 MB** | **105 MB** (34 MB of it is Docker Compose) | **12 MB** |
-| Portainer CE (latest) | 46 MB | 202 MB | 17 MB (before first sign-in) |
-| Uptime Kuma 2 | 619 MB | 2.5 GB | 108 MB (no monitors) |
-| Homarr 1.x | 219 MB | not measured | not measured |
-| The three together | 884 MB | 2.7 GB + Homarr | 125 MB + Homarr |
-
-The panel's first load is 240 KB (brotli), every other page loads on demand. The hub uses no
-database server, no Node and no Python at runtime.
-
-To keep it that way, CI fails when the binary, the panel or the hub's idle memory grows past
-[scripts/size-budget.env](scripts/size-budget.env). Check locally after a build with
-`scripts/size-check.sh --rss`.
+<p align="center">
+  <img src="docs/screenshots/node.png" alt="A machine's dashboard" width="49%">
+  <img src="docs/screenshots/containers.png" alt="Containers on a machine" width="49%">
+</p>
+<p align="center">
+  <img src="docs/screenshots/dashboard.png" alt="The start page" width="49%">
+  <img src="docs/screenshots/monitors.png" alt="Uptime monitors" width="49%">
+</p>
 
 ## Install
 
-Nexus runs on every machine you want to see. One of them, the **hub**, also serves the web
-panel; put it on something that is always on (home server, NAS, Pi). Every other machine runs it
-as an **agent** without the panel. Your desktop needs nothing: you just open the panel.
-Linux with systemd on amd64, arm64 (Pi 3/4/5 with 64-bit OS) or armv7 (32-bit Pi OS). Release
-builds are static, so they run on any distribution.
+Nexus runs on Linux with systemd, on amd64, arm64 (Raspberry Pi 3, 4 and 5 with a 64-bit OS) and
+armv7 (32-bit Raspberry Pi OS). The builds are static, so the distribution doesn't matter.
 
-### The hub
-
-From a release:
+**1. The hub.** Pick the machine that is always on. It runs Nexus and serves the panel:
 
 ```sh
 curl -fsSL https://github.com/Koopro/nexus/releases/latest/download/install.sh | sudo sh -s hub
 ```
 
-Or from a source checkout, after [building](#build): `sudo ./scripts/install.sh hub`.
+It ends with the panel address and a one-time setup code. Open the address, enter the code and
+create your admin account. A short guide takes you through the rest.
 
-It prints the panel address and a one-time **setup code**. Open the address, enter the code and
-create the first admin account. Add more people with their own role under Users (see
-[docs/users.md](docs/users.md)). The setup guide then walks you through adding machines, the network
-map and a security check. (Show the code again with `sudo nexusctl setup-code`; it is also in the
-log. Ten wrong codes lock setup until Nexus restarts. A `panel.password_hash` in nexus.toml skips
-browser setup and becomes the account `admin`.)
+**2. Every other machine.** In the panel, go to **Add a machine**. It gives you one command with
+a token already in it. Run it on the Pi or NAS and press **Connect**. The machine downloads Nexus
+from your hub, so it doesn't need internet access.
 
-### Other machines
-
-The panel's **Add a machine** gives you one command with a token it made, so nothing has to be
-copied back:
+<details>
+<summary><b>With Docker instead</b></summary>
 
 ```sh
-curl -fsSL http://HUB:8790/install.sh | sudo NEXUS_FROM=http://HUB:8790 NEXUS_AGENT_TOKEN=... sh -s agent
-```
-
-The machine downloads Nexus **from your hub**, so it needs no internet and no GitHub. The hub
-hands out the installer (`/install.sh`) and its builds (`/dist/`) without a login (`allow_from`
-still applies). A hub installed from a release has builds for every CPU type. A hub installed from
-a checkout has its own type, plus anything you packed into `dist/` with `scripts/package.sh`; for
-other types it hands out the source and the machine builds Nexus itself (10 to 30 minutes on a Pi,
-Rust is installed to `/var/cache/nexus`).
-
-### Managing an installation
-
-The installer stays on the machine as `nexusctl`:
-
-```sh
-sudo nexusctl update             # newest version from where it was installed (hub or release)
-sudo nexusctl status             # version, role, service state, address
-sudo nexusctl setup-code         # the hub's one-time setup code
-sudo nexusctl logs               # follow the log
-sudo nexusctl uninstall          # remove Nexus, keep /etc/nexus and /var/lib/nexus
-sudo nexusctl uninstall --purge  # remove everything
-```
-
-Easier: **Nexus updates** in the panel updates the hub and every linked machine with one button
-([docs/updating.md](docs/updating.md)). By hand: update the hub first, then `nexusctl update` on
-each agent fetches the hub's new build.
-
-The installer puts the binary in `/usr/local/bin/nexus`, the panel in `/usr/share/nexus`, writes
-`/etc/nexus/nexus.toml` (mode 600, via `nexus init`) only if there is none, and runs the `nexus`
-systemd service on port 8790. Downloads are checked against `SHA256SUMS`.
-
-### Docker
-
-```sh
+curl -fsSLO https://raw.githubusercontent.com/Koopro/nexus/main/compose.yaml
 docker compose up -d
 docker compose logs nexus   # shows the setup code
 ```
 
-No preparation: the first start writes `nexus.toml` into the `nexus-data` volume (mount your own
-at `/etc/nexus/nexus.toml` to manage it yourself). The image comes from
-`ghcr.io/koopro/nexus`; until one is published, use `docker compose up -d --build`. Set
-`NEXUS_ROLE: agent` (and `NEXUS_AGENT_TOKEN`) to run an agent instead. A native install gives
-the most accurate disk stats.
+The first start writes its config into the `nexus-data` volume. Set `NEXUS_ROLE: agent` and
+`NEXUS_AGENT_TOKEN` in `compose.yaml` to run a machine that another hub controls. A native install
+reports disk usage more accurately.
+</details>
 
-## Build
+<details>
+<summary><b>Updating and removing</b></summary>
 
-You need Rust (stable) and Node.js 22 with pnpm.
+**Nexus updates** in the panel updates the hub and every machine with one button. Each machine
+checks the release's signature with its own key first and goes back to the old version by itself
+if the new one fails ([docs/updating.md](docs/updating.md)).
 
-```sh
-cd agent && cargo build --release            # -> agent/target/release/nexus
-cd ../panel && pnpm install && pnpm build     # -> panel/.output/public
-```
-
-Static builds for other machines, as the releases have them, with
-[cargo-zigbuild](https://github.com/rust-cross/cargo-zigbuild) (`pip install ziglang cargo-zigbuild`):
+The installer also stays on each machine as `nexusctl`:
 
 ```sh
-rustup target add aarch64-unknown-linux-musl
-cd agent && cargo zigbuild --release --target aarch64-unknown-linux-musl
-cd .. && ./scripts/package.sh agent/target/aarch64-unknown-linux-musl/release/nexus arm64
-# -> dist/nexus-linux-arm64.tar.gz; reinstall the hub from the checkout to hand it out
+sudo nexusctl update             # newest version (other machines fetch it from the hub)
+sudo nexusctl status             # version, role, service state, address
+sudo nexusctl setup-code         # show the hub's setup code again
+sudo nexusctl logs               # follow the log
+sudo nexusctl uninstall          # remove Nexus, keep its settings and data
+sudo nexusctl uninstall --purge  # remove everything
+```
+</details>
+
+<details>
+<summary><b>What the installer puts where</b></summary>
+
+| | |
+| --- | --- |
+| `/usr/local/bin/nexus`, `nexusctl` | the program and the installer |
+| `/etc/nexus/nexus.toml` | settings, readable by root only; written once, never overwritten |
+| `/var/lib/nexus` | machines, users, monitors, backups, dashboard |
+| `/usr/share/nexus` | the panel, and the builds the hub hands to other machines |
+| `nexus.service` | systemd service on port 8790 |
+
+Downloads are checked against `SHA256SUMS`.
+</details>
+
+## Light on purpose
+
+One process, no database server, no Node or Python at runtime. Measured on x86_64 Linux,
+fresh installs with nothing configured:
+
+| | Download | On disk | Memory, idle |
+| --- | --- | --- | --- |
+| **Nexus**, native | **8.7 MB** | **19 MB** | **12–14 MB** |
+| **Nexus**, Docker image | **33 MB** | **105 MB** | **12 MB** |
+| Portainer CE | 46 MB | 202 MB | 17 MB |
+| Uptime Kuma 2 | 619 MB | 2.5 GB | 108 MB |
+| Homarr 1.x | 219 MB | not measured | not measured |
+
+The panel's first load is 240 KB. CI fails any change that makes the binary, the panel or the
+idle memory grow past [scripts/size-budget.env](scripts/size-budget.env).
+
+## How it fits together
+
+```
+Browser ──► Hub (nexus + panel) ──► its own agent API
+                    │
+                    ├──► Raspberry Pi (nexus)
+                    └──► NAS          (nexus)
 ```
 
-Targets: `x86_64-unknown-linux-musl` (amd64), `aarch64-unknown-linux-musl` (arm64),
-`armv7-unknown-linux-musleabihf` (armv7).
-
-### Releases
-
-Pushing a tag such as `v2.0.0-alpha.3` to GitHub runs `.github/workflows/release.yml`: static
-builds for all three CPU types, the source archive, `SHA256SUMS`, `install.sh` and a multi-arch
-image on ghcr.io. `SHA256SUMS` is signed with minisign so machines can update themselves safely;
-set up the signing key once as described in [docs/updating.md](docs/updating.md). The one-line hub install needs those release files to be downloadable without a
-login, so the repository (or at least its releases) must be public.
-
-## Configuration
-
-See [`deploy/nexus.example.toml`](deploy/nexus.example.toml). Useful commands:
-
-```sh
-nexus gen-token            # new agent token
-nexus hash-password        # reads a password on stdin, prints the hash for panel.password_hash
-nexus reset-password anna  # locked out: new password from stdin, 2FA off (restart after)
-nexus --config ./nexus.toml serve
-```
-
-Features that can change the machine are opt-in per node:
-
-```toml
-[features]
-docker = true          # containers: list, start, stop, restart, logs
-container_exec = true  # consoles inside containers
-host_shell = false     # shell on the host
-power = false          # reboot / shutdown
-homeassistant = true   # Home Assistant: status, updates, backups, logs (see docs/homeassistant.md)
-```
-
-## Development
-
-```sh
-# Terminal 1: a hub on 127.0.0.1:8790 (create a dev config with the commands above)
-cd agent && cargo run -- --config ./nexus.dev.toml
-
-# Terminal 2: the panel with hot reload, proxying /api to the hub
-cd panel && pnpm dev
-```
-
-### Every feature
-
-Each feature ships with notes under `## Unreleased` in CHANGELOG.md, an updated README, and a new
-version from `scripts/bump-version.sh` (sets Cargo.toml, Cargo.lock and package.json, and turns
-the notes into the version's section). `scripts/check-release.sh` and CI fail a `feat` commit
-that skips one of them, and `scripts/size-check.sh` fails one that makes Nexus too big.
-
-`cargo test`, `cargo clippy`, and `pnpm typecheck` run in CI.
-
-### Network discovery
-
-Every node can map the LAN it sits on (Network page, pick the machine at the top). A scan of a /24
-takes about 4 seconds and runs every 15 minutes, or on demand:
-
-- **Who is there:** a UDP nudge to every address fills the kernel's ARP table, TCP connects to a
-  few common ports catch the rest. No root, no raw sockets, no nmap.
-- **What it is:** MAC vendor, open ports, mDNS/Bonjour services, reverse DNS, NetBIOS names and
-  SNMP `sysDescr` decide between router, switch, access point, NAS, server, PC, phone, printer,
-  TV, smart home device and camera. Machines running Nexus are marked and can be added in one click.
-- **How it is wired:** managed switches that answer SNMP v2c report their forwarding tables
-  (BRIDGE-MIB / Q-BRIDGE-MIB) and LLDP neighbours, so the map shows which switch port each device
-  is plugged into. Unmanaged switches are invisible to any scan; devices behind them are drawn
-  under the router with a dashed line.
-
-Devices that disappear stay on the map as offline for 30 days. In Docker, discovery needs
-`network_mode: host` (already set in `compose.yaml`).
+Every machine runs the same `nexus` binary. The hub also serves the panel, handles sign-in and
+forwards requests to the other machines with each one's token. Tokens stay on the hub and never
+reach the browser. Logs and consoles stream over WebSockets along the same path.
 
 ## Security
 
-Nexus can run commands on your machines, so treat it like SSH:
+Nexus can run commands on your machines, so treat it like SSH: keep it on your LAN or behind a
+VPN such as Tailscale or WireGuard, and don't forward its port to the internet. Host shell and
+reboot stay off until you turn them on. Sign-in supports two-factor codes and is rate-limited,
+the panel only accepts changes from its own origin and runs under a strict
+Content-Security-Policy, and updates are only installed when their signature checks out. Details
+and every setting are in [docs/configuration.md](docs/configuration.md).
 
-- Keep it on your LAN or behind a VPN such as Tailscale or WireGuard. Do not port-forward it.
-- Agent-to-agent traffic is plain HTTP on your LAN by default. Put an HTTPS reverse proxy in front
-  if the network is not trusted, and set `secure_cookies = true` on the hub (it is also set
-  automatically when the proxy sends `X-Forwarded-Proto: https`). The proxy must pass the
-  original `Host` header through (Caddy does by default; nginx needs `proxy_set_header Host $host`).
-- On agents, set `allow_from` to the hub's address so only the hub can talk to them, for example
-  `allow_from = ["192.168.1.10"]`. On the hub, set it to your LAN or VPN range. Loopback always works.
-- Each node has its own token. Every person has their own account with a role (viewer, operator,
-  admin) and can turn on two-factor sign-in (TOTP) with one-time recovery codes. Passwords are
-  stored as Argon2 hashes. Sessions are HttpOnly, SameSite=Strict cookies, and each person can see
-  and end theirs. Sign-ins and every change are kept in an audit log.
-- Changes and consoles made with a session cookie must come from the panel's own origin, so other
-  web apps on the same machine or domain cannot use your session (no CSRF, no cross-site
-  WebSocket hijacking). Scripts and other hubs use the bearer token instead.
-- Five wrong passwords from one address lock that address out for 15 minutes.
-- The panel is served with a strict Content-Security-Policy (only its own scripts run), and API
-  answers, including anything a node sends back through the hub, can never run as a page.
-- The service runs as root by default so it can reach Docker and power control. The host shell is
-  therefore a root shell; leave `host_shell` off unless you want that. Access to the Docker
-  socket is root-equivalent too, so anyone with the panel password or an agent token effectively
-  has root on that machine. Use a long panel password and keep `nexus.toml` private.
+## Documentation
 
-For development with `pnpm dev`, add `allowed_origins = ["http://localhost:3000"]` under `[panel]`
-in your dev config, since the dev server runs on a different origin.
+| | |
+| --- | --- |
+| [Configuration and security](docs/configuration.md) | every setting in `nexus.toml`, hardening |
+| [Users, roles and 2FA](docs/users.md) | accounts, roles, two-factor sign-in, audit log |
+| [Docker](docs/docker.md) | stacks, images, networks, moving off Portainer |
+| [Container updates](docs/updates.md) | update policies, schedules, rollback |
+| [Uptime monitoring](docs/monitoring.md) | checks, notifications, maintenance, status pages |
+| [Device alerts](docs/alerts.md) | CPU, memory, disk, temperature, offline rules |
+| [Backups](docs/backups.md) | plans, destinations, restore |
+| [Home Assistant](docs/homeassistant.md) | what works with and without a token |
+| [Wake-on-LAN](docs/wake-on-lan.md) | devices, schedules, waking across networks |
+| [Network map](docs/network-map.md) | how devices and switch ports are found |
+| [Updating Nexus](docs/updating.md) | self-update, signing releases |
+| [API](docs/api.md) | HTTP and WebSocket routes |
+| [Building and developing](docs/development.md) | build from source, cross-compile, releases |
+| [Translations](docs/i18n.md) | adding a language or texts |
 
-## API
-
-All routes need `Authorization: Bearer <agent_token>` or a panel session.
-
-| Method | Path | |
-| --- | --- | --- |
-| GET | `/api/v1/info` | Name, version, OS, enabled features, Docker version |
-| GET | `/api/v1/system` | Current CPU, memory, disks, networks, temperatures |
-| GET | `/api/v1/system/history` | Last 10 minutes of CPU, memory and network; `?since=<unix time>` returns only newer points |
-| GET | `/api/v1/containers` | All containers |
-| GET | `/api/v1/containers/{id}` | Docker inspect |
-| GET | `/api/v1/containers/{id}/stats` | CPU, memory, network, PIDs |
-| POST | `/api/v1/containers/{id}/{start\|stop\|restart\|pause\|unpause\|kill}` | Control |
-| WS | `/api/v1/containers/{id}/logs?tail=N` | Log stream |
-| WS | `/api/v1/containers/{id}/exec?cmd=&user=` | Console |
-| WS | `/api/v1/shell` | Host shell |
-| POST | `/api/v1/power/{reboot\|shutdown}` | Power |
-| | `/api/v1/stacks`, `/images`, `/volumes`, `/networks`, `/registries`, `/jobs`, `/docker/usage` | Managing Docker; see [docs/docker.md](docs/docker.md) |
-| POST | `/api/v1/backup/{run\|restore\|archives\|test}` | Backups, driven by the hub; see [docs/backups.md](docs/backups.md) |
-| | `/api/v1/autoupdate`, `/autoupdate/run`, `/autoupdate/history` | Automatic updates; see [docs/updates.md](docs/updates.md) |
-| GET | `/api/v1/network` | Devices and links found on this node's LAN, scan status |
-| POST | `/api/v1/network/scan` | Start a scan now |
-| GET, POST | `/api/v1/homeassistant` | Home Assistant instances with status, and ones found on the network; connect one |
-| PUT, DELETE | `/api/v1/homeassistant/{id}` | Rename, change address or token; forget |
-| POST | `/api/v1/homeassistant/{id}/{restart\|update}` | Restart; install an update entity |
-| GET, POST | `/api/v1/homeassistant/{id}/backups` | List backups; back up now |
-| GET | `/api/v1/homeassistant/{id}/logs?lines=N` | Last log lines |
-| GET | `/api/v1/homeassistant/{id}/entities` | Entities and states |
-| POST | `/api/v1/homeassistant/{id}/entities/{entity_id}/toggle` | Switch a light, switch, fan, input_boolean or automation |
-
-On the hub, `/api/nodes/{node}/…` maps to `/api/v1/…` on that node (`local` is the hub itself),
-plus `/api/auth/{login,logout,me}`, `/api/nodes` to list, add and remove nodes, and the dashboard:
-`GET`/`PUT /api/dashboard` (layout and look, stored in `data_dir/dashboard.json`),
-`GET /api/dashboard/icon?src=<icon name or image URL>` (fetched once from
-[dashboard-icons](https://github.com/homarr-labs/dashboard-icons) or the URL, then served from
-`data_dir/icons`), `GET /api/dashboard/icons` (names for the icon picker) and
-`POST /api/dashboard/ping` (`{"urls": [...]}`, is each app answering).
-
-Terminal WebSockets carry keystrokes and output as binary frames, and resizes as text frames:
-`{"type":"resize","cols":120,"rows":32}`.
+Contributions are welcome; the house rules are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Roadmap
 
-- NAS and media server integrations (storage pools, SMART, Jellyfin/Plex status)
-- Scheduled image updates
-- Alerts (disk full, container down) with ntfy
-- Prebuilt release binaries for amd64 and arm64
-- Plugins: integrations by others as separate programs with scoped permissions, at no cost to the core
+- NAS and media server integrations: storage pools, SMART, Jellyfin and Plex status
+- Plugins: integrations by others as separate programs with scoped permissions
 
-The earlier TypeScript version (observe-only, Next.js + PostgreSQL) is on the `release/1.0` branch.
+## Built with
+
+[Rust](https://www.rust-lang.org) with axum, tokio, bollard and sysinfo for the agent.
+[Nuxt 4](https://nuxt.com) and [Nuxt UI](https://ui.nuxt.com) for the panel.
+Icons from [Lucide](https://lucide.dev), app icons from
+[dashboard-icons](https://github.com/homarr-labs/dashboard-icons).
+
+The first, never-released version of Nexus (TypeScript, Next.js and PostgreSQL) is on the
+[`legacy-ts`](https://github.com/Koopro/nexus/tree/legacy-ts) branch.

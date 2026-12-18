@@ -39,7 +39,7 @@ What went into it while it was being built, newest first:
   load, the whole panel or the hub's idle memory grows past `scripts/size-budget.env`. The README
   compares Nexus with Portainer, Uptime Kuma and Homarr.
 - Every feature now bumps the version and updates CHANGELOG and README: `scripts/bump-version.sh`
-  does the version, `scripts/check-release.sh` (in CI) checks it.
+  does the version, `scripts/check-release.sh` (in CI) checks it. Working rules in CONTRIBUTING.md.
 - Several users and two-factor sign-in:
   - Accounts with roles: viewer (looks), operator (runs containers, stacks, monitors, consoles,
     reboots) and admin (also users, machines, credentials, host shell, audit log). The hub checks
