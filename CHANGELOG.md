@@ -1,6 +1,24 @@
 # Changelog
 
-## 2.0.0-alpha.4 (2026-12-18)
+## 1.0.0-alpha.1 (2026-12-18)
+
+First public release. A small Rust program on every machine and a Nuxt web panel on one of them:
+
+- Live stats for every machine, an overview that puts problems first, and device alerts for CPU,
+  memory, disks, temperature, offline machines and containers.
+- Docker: containers, logs, consoles, Compose stacks, images, volumes and networks, automatic
+  container updates with rollback.
+- Uptime monitors with notifications, maintenance windows and public status pages.
+- A start page with app tiles, bookmarks and widgets.
+- Network map, Wake-on-LAN, Home Assistant, scheduled backups with restore.
+- User accounts with roles, two-factor sign-in and an audit log.
+- One-command install, static builds for amd64, arm64 and armv7, and signed self-updates from
+  the hub to every machine.
+- Fixed: Nexus no longer exits on systems without CA certificates.
+
+What went into it while it was being built, newest first:
+
+### Pre-release build 4 (2026-12-18)
 
 - Nexus updates itself: the hub looks for new releases, the sidebar shows *New*, and one button
   updates every linked machine and then the hub. Releases are signed (minisign); every machine
@@ -9,7 +27,7 @@
   failing. Machines without internet are updated through the hub, and nobody is signed out. See
   docs/updating.md.
 
-## 2.0.0-alpha.3 (2026-12-17)
+### Pre-release build 3 (2026-12-17)
 
 - Smaller and lighter: the binary went from 24.1 MB to 14.8 MB (size-optimized build with full
   LTO, same request throughput in tests; API responses are gzip-compressed at runtime, the panel
@@ -107,7 +125,7 @@
   the full history once and then only the new points.
 - The overview poller no longer asks for a machine's stats while its node page already does.
 
-## 2.0.0-alpha.1
+### Pre-release build 1
 
 Rewrite in Rust and Nuxt. Nexus now controls machines instead of only observing them.
 
@@ -119,4 +137,4 @@ Rewrite in Rust and Nuxt. Nexus now controls machines instead of only observing 
   management.
 - systemd install script, Docker image and CI for amd64 and arm64.
 
-The TypeScript 1.0.0-rc.1 release remains on branch `release/1.0`.
+The earlier TypeScript version (never released) is on branch `legacy-ts`.
