@@ -40,7 +40,14 @@
     "searchPlaceholder": "Jump to a machine, container or action…",
     "loadMachinesFailed": "Could not load your machines",
     "dashboard": "Dashboard",
-    "personalize": "Personalize"
+    "personalize": "Personalize",
+    "main": "Main navigation",
+    "accountMenu": "Account menu",
+    "groups": {
+      "watching": "Monitoring",
+      "tools": "Tools",
+      "admin": "Administration"
+    }
   },
   "format": {
     "percent": "{n}%",

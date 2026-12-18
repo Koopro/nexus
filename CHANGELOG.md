@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.0-alpha.3 (2026-12-18)
+
+- The sidebar is sorted by what you do instead of when a feature was added: *Overview* and
+  *Dashboard* on top, then *Monitoring* (monitors, alerts), *Tools* (backups, network map,
+  Wake-on-LAN, Home Assistant) and *Machines* with a + to add one. Admin pages (users, audit log,
+  Nexus updates, managing machines) fold into one *Administration* entry that opens by itself
+  when you are on one of them or a Nexus update is waiting. The setup guide leaves the sidebar
+  once it is done.
+- Account, Personalize, language and sign-out moved into a menu behind your name at the bottom
+  of the sidebar. Overview and Dashboard got icons you can tell apart.
+
 ## 1.0.0-alpha.1 (2026-12-18)
 
 First public release. A small Rust program on every machine and a Nuxt web panel on one of them:

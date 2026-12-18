@@ -115,6 +115,11 @@ machine and a web panel on one of them, and it needs less memory than any one of
   <img src="docs/screenshots/monitors.png" alt="Uptime monitors" width="49%">
 </p>
 
+The sidebar is grouped by what you do: the overview and start page on top, then *Monitoring*
+(monitors, alerts), *Tools* (backups, network map, Wake-on-LAN, Home Assistant) and your
+machines. Admin pages fold into *Administration*; your account, look, language and sign-out sit
+behind your name at the bottom. <kbd>Ctrl</kbd> <kbd>K</kbd> jumps anywhere.
+
 ## Install
 
 Nexus runs on Linux with systemd, on amd64, arm64 (Raspberry Pi 3, 4 and 5 with a 64-bit OS) and

@@ -40,7 +40,14 @@
     "searchPlaceholder": "Zu Gerät, Container oder Aktion springen…",
     "loadMachinesFailed": "Deine Geräte konnten nicht geladen werden",
     "dashboard": "Dashboard",
-    "personalize": "Personalisieren"
+    "personalize": "Personalisieren",
+    "main": "Hauptnavigation",
+    "accountMenu": "Kontomenü",
+    "groups": {
+      "watching": "Überwachung",
+      "tools": "Werkzeuge",
+      "admin": "Verwaltung"
+    }
   },
   "format": {
     "percent": "{n} %",
