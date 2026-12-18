@@ -12,6 +12,7 @@
 <p align="center">
   <a href="https://github.com/Koopro/nexus/releases"><img src="https://img.shields.io/github/v/release/Koopro/nexus?include_prereleases&label=release&color=10b981" alt="Latest release"></a>
   <a href="https://github.com/Koopro/nexus/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Koopro/nexus/ci.yml?branch=main&label=CI" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
   <img src="https://img.shields.io/badge/platform-amd64%20%7C%20arm64%20%7C%20armv7-555" alt="amd64, arm64, armv7">
   <img src="https://img.shields.io/badge/idle%20memory-~13%20MB-10b981" alt="About 13 MB of memory when idle">
   <img src="https://img.shields.io/badge/Rust-agent-b7410e?logo=rust&logoColor=white" alt="Rust">
@@ -249,6 +250,8 @@ Contributions are welcome; the house rules are in [CONTRIBUTING.md](CONTRIBUTING
 [Nuxt 4](https://nuxt.com) and [Nuxt UI](https://ui.nuxt.com) for the panel.
 Icons from [Lucide](https://lucide.dev), app icons from
 [dashboard-icons](https://github.com/homarr-labs/dashboard-icons).
+
+Nexus is released under the [MIT license](LICENSE).
 
 The first, never-released version of Nexus (TypeScript, Next.js and PostgreSQL) is on the
 [`legacy-ts`](https://github.com/Koopro/nexus/tree/legacy-ts) branch.
