@@ -27,6 +27,9 @@ pub struct Config {
     /// reach the port. Loopback is always allowed.
     #[serde(default, deserialize_with = "cidrs")]
     pub allow_from: Vec<Cidr>,
+    /// Updating Nexus itself (see selfupdate).
+    #[serde(default)]
+    pub update: crate::selfupdate::UpdateConfig,
 }
 
 fn cidrs<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<Cidr>, D::Error> {
@@ -155,6 +158,7 @@ impl Config {
             bail!("agent_token must be at least 32 characters. Generate one with `nexus gen-token`.");
         }
         self.discovery.validate()?;
+        self.update.validate()?;
         Ok(())
     }
 

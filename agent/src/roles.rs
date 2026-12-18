@@ -49,6 +49,10 @@ pub fn required(method: &Method, path: &str) -> Option<Role> {
             Role::Admin
         });
     }
+    // Installing a new Nexus replaces the program that runs as root on every machine.
+    if path == "/api/update/apply" {
+        return Some(Role::Admin);
+    }
     if path == "/api/dashboard/ping" {
         return Some(Role::Viewer);
     }
@@ -60,6 +64,10 @@ pub fn required(method: &Method, path: &str) -> Option<Role> {
         }
         // Making and restoring archives: the hub's backup plans call these.
         if p.starts_with("/api/v1/backup/") {
+            return Some(Role::Admin);
+        }
+        // Only the hub's rollout sends archives (with the agent token); never from the panel.
+        if p.starts_with("/api/v1/update/") {
             return Some(Role::Admin);
         }
         // Registry logins hold passwords.
@@ -135,5 +143,9 @@ mod tests {
         assert_eq!(r(Method::POST, "/api/backups/x/restore"), Some(Admin));
         assert_eq!(r(Method::POST, "/api/backups/test"), Some(Admin));
         assert_eq!(r(Method::POST, "/api/nodes/pi/backup/restore"), Some(Admin));
+        assert_eq!(r(Method::GET, "/api/update"), Some(Viewer));
+        assert_eq!(r(Method::POST, "/api/update/check"), Some(Operator));
+        assert_eq!(r(Method::POST, "/api/update/apply"), Some(Admin));
+        assert_eq!(r(Method::POST, "/api/nodes/pi/update/install"), Some(Admin));
     }
 }
