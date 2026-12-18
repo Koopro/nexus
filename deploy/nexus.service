@@ -10,6 +10,9 @@ ExecStart=/usr/local/bin/nexus --config /etc/nexus/nexus.toml serve
 Restart=on-failure
 RestartSec=3
 Environment=RUST_LOG=nexus=info
+# The static builds use mimalloc; committing its arenas lazily keeps idle memory at ~14 MB
+# instead of ~25 MB. No effect on other builds.
+Environment=MIMALLOC_ARENA_EAGER_COMMIT=0
 # Nexus runs as root so it can reach the Docker socket, open a host shell (if enabled)
 # and reboot (if enabled). Turn off the features you do not use in nexus.toml.
 User=root

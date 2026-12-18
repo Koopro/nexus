@@ -9,7 +9,7 @@ the panel.
 | --------- | ----------------------------------------------------------------------- |
 | HTTP      | the URL answers with an accepted status (default 200-299); optionally the page contains (or must not contain) a keyword. HTTPS certificates are checked, with a warning before they expire. |
 | TCP port  | the port accepts a connection.                                          |
-| Ping      | the host answers one ICMP echo. Uses the system `ping` (`iputils-ping`, in the Docker image). |
+| Ping      | the host answers one ICMP echo. Uses the system `ping` (iputils or busybox; busybox ping is in the Docker image). |
 | DNS       | the name has records of the chosen type, optionally an expected value, through the system resolver or a given server. |
 | Container | the container runs and is not unhealthy, on any machine of the hub.     |
 

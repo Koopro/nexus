@@ -45,6 +45,27 @@ proxied the same way.
 | Dashboard | A start page you arrange yourself: app tiles with icons and a status light, bookmarks, machine and container widgets, clock, web search and notes; drag to reorder, choose sizes, add apps straight from running containers |
 | Personalize | English or German, light or dark, accent color, gray tone, corners and start page |
 
+## Lightweight
+
+Nexus does the jobs of Portainer, Uptime Kuma and Homarr (plus backups and automatic updates) in
+one process and needs less memory than any one of them. Measured on x86_64 Linux on 2026-12-17 (fresh installs, nothing configured):
+
+| | Download | On disk | Memory, idle |
+| --- | --- | --- | --- |
+| **Nexus 2.0.0-alpha.3**, native | **8.7 MB** | **19 MB** (14.6 MB binary + panel) | **12–14 MB** |
+| **Nexus 2.0.0-alpha.3**, Docker image | **33 MB** | **105 MB** (34 MB of it is Docker Compose) | **12 MB** |
+| Portainer CE (latest) | 46 MB | 202 MB | 17 MB (before first sign-in) |
+| Uptime Kuma 2 | 619 MB | 2.5 GB | 108 MB (no monitors) |
+| Homarr 1.x | 219 MB | not measured | not measured |
+| The three together | 884 MB | 2.7 GB + Homarr | 125 MB + Homarr |
+
+The panel's first load is 240 KB (brotli), every other page loads on demand. The hub uses no
+database server, no Node and no Python at runtime.
+
+To keep it that way, CI fails when the binary, the panel or the hub's idle memory grows past
+[scripts/size-budget.env](scripts/size-budget.env). Check locally after a build with
+`scripts/size-check.sh --rss`.
+
 ## Install
 
 Nexus runs on every machine you want to see. One of them, the **hub**, also serves the web
@@ -179,6 +200,13 @@ cd agent && cargo run -- --config ./nexus.dev.toml
 cd panel && pnpm dev
 ```
 
+### Every feature
+
+Each feature ships with notes under `## Unreleased` in CHANGELOG.md, an updated README, and a new
+version from `scripts/bump-version.sh` (sets Cargo.toml, Cargo.lock and package.json, and turns
+the notes into the version's section). `scripts/check-release.sh` and CI fail a `feat` commit
+that skips one of them, and `scripts/size-check.sh` fails one that makes Nexus too big.
+
 `cargo test`, `cargo clippy`, and `pnpm typecheck` run in CI.
 
 ### Network discovery
@@ -275,5 +303,6 @@ Terminal WebSockets carry keystrokes and output as binary frames, and resizes as
 - Scheduled image updates
 - Alerts (disk full, container down) with ntfy
 - Prebuilt release binaries for amd64 and arm64
+- Plugins: integrations by others as separate programs with scoped permissions, at no cost to the core
 
 The earlier TypeScript version (observe-only, Next.js + PostgreSQL) is on the `release/1.0` branch.

@@ -32,15 +32,21 @@ RUN set -eu; \
     tar -czf "/dist/nexus-linux-$a.tar.gz" --owner=0 --group=0 --exclude=nexus/panel -C /bundle nexus; \
     cd /dist && sha256sum nexus-*.tar.gz > SHA256SUMS
 
-FROM debian:bookworm-slim
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates bash iputils-ping cifs-utils nfs-common && rm -rf /var/lib/apt/lists/*
+# Small final image: the binary is static, and plain Alpine already has CA certificates, a shell
+# for the entrypoint and busybox ping (for ping monitors). Only the helpers for backups to SMB
+# and NFS shares are added.
+FROM alpine:3
+RUN apk add --no-cache cifs-utils nfs-utils
 COPY --from=bundle /bundle/nexus/nexus /usr/local/bin/nexus
 COPY --from=bundle /bundle/nexus/panel /usr/share/nexus/panel
 COPY --from=bundle /dist /usr/share/nexus/dist
 COPY deploy/docker-entrypoint.sh /usr/local/bin/nexus-entrypoint
-# Stacks run through the Docker Compose CLI, talking to the host's Docker over the socket.
-COPY --from=docker:cli /usr/local/bin/docker /usr/local/bin/docker
-COPY --from=docker:cli /usr/local/libexec/docker/cli-plugins/docker-compose /usr/local/libexec/docker/cli-plugins/docker-compose
+# Stacks run through Docker Compose, talking to the host's Docker over the socket. Only the
+# compose binary is copied (run as standalone docker-compose); the docker CLI isn't needed,
+# containers are handled through the Docker API.
+COPY --from=docker:cli /usr/local/libexec/docker/cli-plugins/docker-compose /usr/local/bin/docker-compose
+# mimalloc (static build) commits memory lazily: ~14 MB idle instead of ~25 MB.
+ENV MIMALLOC_ARENA_EAGER_COMMIT=0
 EXPOSE 8790
 VOLUME ["/var/lib/nexus"]
 ENTRYPOINT ["/usr/local/bin/nexus-entrypoint"]
