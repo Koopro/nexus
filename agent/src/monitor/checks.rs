@@ -34,13 +34,14 @@ pub struct Clients {
 impl Clients {
     pub fn new() -> anyhow::Result<Self> {
         let build = |verify: bool| {
-            reqwest::Client::builder()
-                .user_agent(concat!("Nexus-Monitor/", env!("CARGO_PKG_VERSION")))
-                .redirect(reqwest::redirect::Policy::limited(10))
-                .tls_info(true)
-                .tls_danger_accept_invalid_certs(!verify)
-                .connect_timeout(Duration::from_secs(10))
-                .build()
+            crate::http_client(|| {
+                reqwest::Client::builder()
+                    .user_agent(concat!("Nexus-Monitor/", env!("CARGO_PKG_VERSION")))
+                    .redirect(reqwest::redirect::Policy::limited(10))
+                    .tls_info(true)
+                    .tls_danger_accept_invalid_certs(!verify)
+                    .connect_timeout(Duration::from_secs(10))
+            })
         };
         Ok(Self {
             strict: build(true)?,

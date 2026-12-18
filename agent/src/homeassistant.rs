@@ -80,11 +80,12 @@ impl Store {
             path,
             saved: RwLock::new(saved),
             latest: Mutex::new(None),
-            http: reqwest::Client::builder()
-                .connect_timeout(Duration::from_secs(4))
-                .timeout(Duration::from_secs(20))
-                .redirect(reqwest::redirect::Policy::none())
-                .build()?,
+            http: crate::http_client(|| {
+                reqwest::Client::builder()
+                    .connect_timeout(Duration::from_secs(4))
+                    .timeout(Duration::from_secs(20))
+                    .redirect(reqwest::redirect::Policy::none())
+            })?,
         })
     }
 
