@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.0.0-alpha.4 (2026-12-18)
+
+- Nexus updates itself: the hub looks for new releases, the sidebar shows *New*, and one button
+  updates every linked machine and then the hub. Releases are signed (minisign); every machine
+  checks the signature and checksum with its own built-in key, refuses older versions, tests the
+  new binary before swapping it in, and goes back to the old one by itself if the new one keeps
+  failing. Machines without internet are updated through the hub, and nobody is signed out. See
+  docs/updating.md.
+
 ## 2.0.0-alpha.3 (2026-12-17)
 
 - Smaller and lighter: the binary went from 24.1 MB to 14.8 MB (size-optimized build with full
