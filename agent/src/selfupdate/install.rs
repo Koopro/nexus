@@ -79,7 +79,10 @@ pub fn release_arch() -> Option<&'static str> {
 /// sentence for error messages.
 pub fn blocker(allow_remote: bool) -> Option<(&'static str, &'static str)> {
     if !allow_remote {
-        return Some(("off", "updates are turned off in nexus.toml ([update] allow_remote = false)"));
+        return Some((
+            "off",
+            "updates are turned off in nexus.toml ([update] allow_remote = false)",
+        ));
     }
     if !cfg!(unix) {
         return Some(("os", "updates are only installed on Linux"));
@@ -247,7 +250,10 @@ pub fn install(archive: &Path, version: &str, t: &Target) -> anyhow::Result<()> 
         .context("finding the running binary")?;
     let prev = sibling(&exe, "prev");
     std::fs::copy(&exe, &prev).with_context(|| {
-        format!("keeping the old version as {} (is that folder writable?)", prev.display())
+        format!(
+            "keeping the old version as {} (is that folder writable?)",
+            prev.display()
+        )
     })?;
     write_pending(
         t.data_dir,
@@ -378,7 +384,9 @@ pub fn on_start(data_dir: &Path) -> bool {
 /// Called once the new version has stayed up for [`CONFIRM_AFTER`].
 pub fn confirm(data_dir: &Path) {
     let path = pending_path(data_dir);
-    let Ok(p) = std::fs::read(&path).map_err(|_| ()).and_then(|r| serde_json::from_slice::<Pending>(&r).map_err(|_| ()))
+    let Ok(p) = std::fs::read(&path)
+        .map_err(|_| ())
+        .and_then(|r| serde_json::from_slice::<Pending>(&r).map_err(|_| ()))
     else {
         return;
     };
@@ -476,7 +484,10 @@ mod tests {
         assert!(!on_start(d.path()));
         assert!(!pending_path(d.path()).exists());
 
-        let p = Pending { to: crate::VERSION.into(), ..p };
+        let p = Pending {
+            to: crate::VERSION.into(),
+            ..p
+        };
         write_pending(d.path(), &p).unwrap();
         for _ in 0..MAX_ATTEMPTS {
             assert!(on_start(d.path()));

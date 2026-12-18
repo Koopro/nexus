@@ -121,7 +121,10 @@ async fn build(
     log: &JobLog,
 ) -> anyhow::Result<()> {
     let file = fs::File::create(path).with_context(|| format!("cannot create {}", path.display()))?;
-    let mut tar = tar::Builder::new(GzEncoder::new(BufWriter::with_capacity(1 << 20, file), Compression::fast()));
+    let mut tar = tar::Builder::new(GzEncoder::new(
+        BufWriter::with_capacity(1 << 20, file),
+        Compression::fast(),
+    ));
     tar.follow_symlinks(false);
     let manifest = json!({
         "format": 1,
@@ -139,7 +142,9 @@ async fn build(
         match item {
             Item::Volume { name } => {
                 let d = docker(state)?;
-                volume_into(d, name, &tar, &scratch(state)).await.with_context(|| format!("volume {name}"))?;
+                volume_into(d, name, &tar, &scratch(state))
+                    .await
+                    .with_context(|| format!("volume {name}"))?;
             }
             Item::Stack { name } => {
                 let src = stack_dir(state, name).await.ok_or_else(|| {
@@ -356,11 +361,9 @@ async fn helper_image(d: &Docker, volume: &str) -> anyhow::Result<String> {
         return Ok(img);
     }
     let images = d.list_images(None::<ListImagesOptions>).await?;
-    images
-        .into_iter()
-        .min_by_key(|i| i.size)
-        .map(|i| i.id)
-        .ok_or_else(|| anyhow!("no Docker image on this machine to copy the volume with; pull any small image (e.g. busybox) once"))
+    images.into_iter().min_by_key(|i| i.size).map(|i| i.id).ok_or_else(|| {
+        anyhow!("no Docker image on this machine to copy the volume with; pull any small image (e.g. busybox) once")
+    })
 }
 
 /// A stopped container with the volume mounted, removed when dropped through [`Helper::remove`].
@@ -413,7 +416,9 @@ impl<'a> Helper<'a> {
 }
 
 async fn volume_into(d: &Docker, volume: &str, tar: &Arc<Mutex<Option<Tar>>>, scratch: &Path) -> anyhow::Result<()> {
-    d.inspect_volume(volume).await.map_err(|_| anyhow!("volume {volume} does not exist"))?;
+    d.inspect_volume(volume)
+        .await
+        .map_err(|_| anyhow!("volume {volume} does not exist"))?;
     let helper = Helper::new(d, volume).await?;
     let tmp = scratch.join(format!("{}.vol.tar", helper.id));
     let res = async {
@@ -451,7 +456,11 @@ fn rewrap(src: &Path, tar: &mut Tar, prefix: &str) -> anyhow::Result<()> {
     for entry in a.entries()? {
         let mut e = entry?;
         let Some(rel) = clean_rel(&e.path()?) else { continue };
-        let path = if rel.as_os_str().is_empty() { PathBuf::from(prefix) } else { Path::new(prefix).join(&rel) };
+        let path = if rel.as_os_str().is_empty() {
+            PathBuf::from(prefix)
+        } else {
+            Path::new(prefix).join(&rel)
+        };
         let mut h = e.header().clone();
         match h.entry_type() {
             tar::EntryType::Symlink => {
@@ -530,7 +539,11 @@ async fn prune(session: &dest::Session, spec: &Spec, newest: &str, log: &JobLog)
     Ok(())
 }
 
-pub async fn list(state: &AppState, destination: &Destination, prefix: &str) -> anyhow::Result<(Vec<Archive>, Option<u64>)> {
+pub async fn list(
+    state: &AppState,
+    destination: &Destination,
+    prefix: &str,
+) -> anyhow::Result<(Vec<Archive>, Option<u64>)> {
     let dir = scratch(state);
     tokio::fs::create_dir_all(&dir).await?;
     let (s, _) = dest::open(destination, &dir, &JobLog::sink()).await?;
@@ -602,7 +615,11 @@ async fn restore_from(state: &AppState, spec: &RestoreSpec, archive: &Path, log:
         for r in &spec.items {
             match &r.item {
                 Item::Volume { name } => {
-                    let target = if r.target.is_empty() { name.clone() } else { r.target.trim().to_string() };
+                    let target = if r.target.is_empty() {
+                        name.clone()
+                    } else {
+                        r.target.trim().to_string()
+                    };
                     if target.is_empty() || target.contains('/') {
                         bail!("invalid volume name {target}");
                     }
@@ -754,7 +771,9 @@ async fn restore_volume(state: &AppState, archive: &Path, name: &str, target: &s
                     }
                     tar::EntryType::Link => {
                         let t = e.link_name()?.unwrap_or_default().into_owned();
-                        let Some(t) = t.strip_prefix(&prefix).ok().and_then(clean_rel) else { continue };
+                        let Some(t) = t.strip_prefix(&prefix).ok().and_then(clean_rel) else {
+                            continue;
+                        };
                         out.append_link(&mut h, &rel, t)?;
                     }
                     _ => out.append_data(&mut h, &rel, &mut e)?,
@@ -806,7 +825,11 @@ pub fn human_bytes(n: u64) -> String {
         v /= 1024.0;
         u += 1;
     }
-    if u == 0 { format!("{n} B") } else { format!("{v:.1} {}", UNITS[u]) }
+    if u == 0 {
+        format!("{n} B")
+    } else {
+        format!("{v:.1} {}", UNITS[u])
+    }
 }
 
 #[cfg(test)]

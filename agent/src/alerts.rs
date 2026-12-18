@@ -281,7 +281,15 @@ impl Alerts {
     }
 
     async fn check(&self, state: &AppState) {
-        let rules: Vec<Rule> = self.store.read().await.rules.iter().filter(|r| r.enabled).cloned().collect();
+        let rules: Vec<Rule> = self
+            .store
+            .read()
+            .await
+            .rules
+            .iter()
+            .filter(|r| r.enabled)
+            .cloned()
+            .collect();
         if rules.is_empty() {
             self.tracks.write().await.clear();
             return;
@@ -498,7 +506,11 @@ async fn append(path: &Path, text: &str) -> std::io::Result<()> {
     if let Some(dir) = path.parent() {
         tokio::fs::create_dir_all(dir).await?;
     }
-    let mut f = tokio::fs::OpenOptions::new().create(true).append(true).open(path).await?;
+    let mut f = tokio::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+        .await?;
     f.write_all(text.as_bytes()).await
 }
 
@@ -518,7 +530,11 @@ fn event(f: &Finding, firing: bool, message: String, t: i64) -> AlertEvent {
 fn to_alert(ev: &AlertEvent) -> Alert {
     let what = headline(ev.metric, &ev.subject, ev.firing);
     Alert {
-        event: if ev.firing { Event::DeviceAlert } else { Event::DeviceResolved },
+        event: if ev.firing {
+            Event::DeviceAlert
+        } else {
+            Event::DeviceResolved
+        },
         monitor_id: ev.rule.clone(),
         monitor: format!("{}: {what}", ev.machine_name),
         kind: "device",
@@ -740,7 +756,12 @@ fn evaluate(
         Metric::Cpu => {
             let Some(s) = &o.sys else { return };
             let v = s.cpu.usage;
-            push(String::new(), v, level(v, limit), format!("CPU at {v:.0}% (limit {limit:.0}%)"));
+            push(
+                String::new(),
+                v,
+                level(v, limit),
+                format!("CPU at {v:.0}% (limit {limit:.0}%)"),
+            );
         }
         Metric::Memory => {
             let Some(s) = &o.sys else { return };
@@ -748,16 +769,19 @@ fn evaluate(
                 return;
             }
             let v = (s.memory.total.saturating_sub(s.memory.available)) as f64 / s.memory.total as f64 * 100.0;
-            push(String::new(), v, level(v, limit), format!("memory {v:.0}% used (limit {limit:.0}%)"));
+            push(
+                String::new(),
+                v,
+                level(v, limit),
+                format!("memory {v:.0}% used (limit {limit:.0}%)"),
+            );
         }
         Metric::Disk => {
             let Some(s) = &o.sys else { return };
             // Tiny mounts (boot partitions, read-only images) are often full by design; they're
             // only watched when the filter names them.
             let watched = |d: &&SysDisk| {
-                d.total > 0
-                    && matches_filter(&r.filter, &d.mount)
-                    && (!r.filter.is_empty() || d.total >= MIN_DISK)
+                d.total > 0 && matches_filter(&r.filter, &d.mount) && (!r.filter.is_empty() || d.total >= MIN_DISK)
             };
             for d in s.disks.iter().filter(watched) {
                 let v = (d.total.saturating_sub(d.available)) as f64 / d.total as f64 * 100.0;
@@ -795,7 +819,11 @@ fn evaluate(
                 let (level, message) = if unhealthy {
                     (Level::Breached, format!("container {} is unhealthy", c.name))
                 } else if stopped {
-                    let st = if c.status.is_empty() { c.state.clone() } else { c.status.clone() };
+                    let st = if c.status.is_empty() {
+                        c.state.clone()
+                    } else {
+                        c.status.clone()
+                    };
                     (Level::Breached, format!("container {} stopped ({st})", c.name))
                 } else if c.state == "running" {
                     (Level::Clear, format!("container {} is running and healthy", c.name))
@@ -818,7 +846,11 @@ pub fn bytes(n: u64) -> String {
         v /= 1024.0;
         i += 1;
     }
-    if i == 0 { format!("{n} B") } else { format!("{v:.1} {}", UNITS[i]) }
+    if i == 0 {
+        format!("{n} B")
+    } else {
+        format!("{v:.1} {}", UNITS[i])
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -833,7 +865,16 @@ pub fn routes() -> Router<AppState> {
 
 async fn overview(State(state): State<AppState>) -> Json<Value> {
     let rules = state.alerts.store.read().await.rules.clone();
-    let events: Vec<AlertEvent> = state.alerts.events.read().await.iter().rev().take(100).cloned().collect();
+    let events: Vec<AlertEvent> = state
+        .alerts
+        .events
+        .read()
+        .await
+        .iter()
+        .rev()
+        .take(100)
+        .cloned()
+        .collect();
     Json(json!({
         "rules": rules,
         "active": state.alerts.active().await,
@@ -955,7 +996,15 @@ mod tests {
 
     #[test]
     fn cpu_disk_and_temperature() {
-        let o = sys(97.0, &[("cpu_thermal", 82.0), ("nvme", 45.0)], &[("/", 100 << 30, 5 << 30), ("/data", 100 << 30, 60 << 30), ("/boot", 1 << 20, 1 << 10)]);
+        let o = sys(
+            97.0,
+            &[("cpu_thermal", 82.0), ("nvme", 45.0)],
+            &[
+                ("/", 100 << 30, 5 << 30),
+                ("/data", 100 << 30, 60 << 30),
+                ("/boot", 1 << 20, 1 << 10),
+            ],
+        );
         let f = eval(&rule(Metric::Cpu, 90.0), &o, &HashSet::new());
         assert_eq!(f[0].level, Level::Breached);
 

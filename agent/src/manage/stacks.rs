@@ -755,7 +755,12 @@ async fn down_external(d: &Docker, name: &str, log: &JobLog) -> anyhow::Result<(
 /// recreate its containers on the new image through the compose file if it can be found.
 /// Brings a stack up again after an image was pulled, so containers on it are recreated. With
 /// `services`, only those are touched (and nothing they depend on), for automatic updates.
-pub async fn redeploy_for_update(state: &AppState, name: &str, services: &[String], log: &JobLog) -> anyhow::Result<()> {
+pub async fn redeploy_for_update(
+    state: &AppState,
+    name: &str,
+    services: &[String],
+    log: &JobLog,
+) -> anyhow::Result<()> {
     let mut args: Vec<&str> = vec!["up", "--detach"];
     if services.is_empty() {
         args.push("--remove-orphans");
@@ -770,10 +775,7 @@ pub async fn redeploy_for_update(state: &AppState, name: &str, services: &[Strin
     let stored = Stored::new(state, name);
     if stored.exists() {
         let meta = stored.meta().await;
-        stored
-            .run(name, &meta)
-            .exec(state, &args, log)
-            .await?;
+        stored.run(name, &meta).exec(state, &args, log).await?;
         return Ok(());
     }
     let containers = project_containers(&d, Some(name))

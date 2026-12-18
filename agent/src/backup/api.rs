@@ -10,7 +10,8 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::{
-    engine, model::{Destination, Plan, RestoreItem, RestoreSpec, Spec},
+    engine,
+    model::{Destination, Plan, RestoreItem, RestoreSpec, Spec},
     node_call, now, start_restore, start_run,
 };
 use crate::{
@@ -71,7 +72,10 @@ async fn list(State(st): State<AppState>) -> Json<Value> {
 
 async fn detail(State(st): State<AppState>, Path(id): Path<String>) -> AppResult<Json<Value>> {
     let plans = st.backups.plans.read().await;
-    let p = plans.iter().find(|p| p.id == id).ok_or_else(|| AppError::not_found("no such backup plan"))?;
+    let p = plans
+        .iter()
+        .find(|p| p.id == id)
+        .ok_or_else(|| AppError::not_found("no such backup plan"))?;
     let mut v = view(&st, p);
     let mut history = st.backups.history(&id);
     history.reverse();
@@ -185,9 +189,15 @@ async fn on_node(st: &AppState, node: &str, what: &str, body: Value) -> AppResul
         .get(node)
         .await
         .ok_or_else(|| AppError::bad_request("machine was removed"))?;
-    node_call(st, &n, reqwest::Method::POST, &format!("/api/v1/backup/{what}"), Some(&body))
-        .await
-        .map_err(|e| AppError::new(axum::http::StatusCode::BAD_GATEWAY, format!("{e:#}")))
+    node_call(
+        st,
+        &n,
+        reqwest::Method::POST,
+        &format!("/api/v1/backup/{what}"),
+        Some(&body),
+    )
+    .await
+    .map_err(|e| AppError::new(axum::http::StatusCode::BAD_GATEWAY, format!("{e:#}")))
 }
 
 async fn archives(State(st): State<AppState>, Path(id): Path<String>) -> AppResult<Json<Value>> {
@@ -227,7 +237,11 @@ struct RestoreBody {
     node: Option<String>,
 }
 
-async fn restore(State(st): State<AppState>, Path(id): Path<String>, Json(b): Json<RestoreBody>) -> AppResult<Json<Value>> {
+async fn restore(
+    State(st): State<AppState>,
+    Path(id): Path<String>,
+    Json(b): Json<RestoreBody>,
+) -> AppResult<Json<Value>> {
     let p = plan(&st, &id).await?;
     busy(&st, &id)?;
     if b.items.is_empty() {
@@ -279,7 +293,9 @@ async fn test(State(st): State<AppState>, Json(mut b): Json<TestBody>) -> AppRes
 
 fn enabled(st: &AppState) -> AppResult<()> {
     if !st.cfg.features.backup {
-        return Err(AppError::forbidden("backups are turned off on this machine (features.backup)"));
+        return Err(AppError::forbidden(
+            "backups are turned off on this machine (features.backup)",
+        ));
     }
     Ok(())
 }
@@ -291,21 +307,24 @@ async fn agent_run(State(st): State<AppState>, Json(spec): Json<Spec>) -> AppRes
         return Ok(Json(json!({ "job": job })));
     }
     let s = st.clone();
-    let job = st.manage.jobs.spawn("backup", format!("Backup {}", spec.plan), target, move |log| async move {
-        engine::run(&s, &spec, &log).await.map(Some)
-    });
+    let job = st.manage.jobs.spawn(
+        "backup",
+        format!("Backup {}", spec.plan),
+        target,
+        move |log| async move { engine::run(&s, &spec, &log).await.map(Some) },
+    );
     Ok(Json(json!({ "job": job })))
 }
 
 async fn agent_restore(State(st): State<AppState>, Json(spec): Json<RestoreSpec>) -> AppResult<Json<Value>> {
     enabled(&st)?;
     let s = st.clone();
-    let job = st
-        .manage
-        .jobs
-        .spawn("restore", format!("Restore {}", spec.file), "backup-restore", move |log| async move {
-            engine::restore(&s, &spec, &log).await.map(Some)
-        });
+    let job = st.manage.jobs.spawn(
+        "restore",
+        format!("Restore {}", spec.file),
+        "backup-restore",
+        move |log| async move { engine::restore(&s, &spec, &log).await.map(Some) },
+    );
     Ok(Json(json!({ "job": job })))
 }
 

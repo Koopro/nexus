@@ -200,16 +200,18 @@ async fn mount(args: &[&str]) -> anyhow::Result<()> {
         return Ok(());
     }
     let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
-    let hint = if err.contains("only root") || err.contains("must be superuser") || err.contains("Operation not permitted") {
-        " Mounting needs Nexus to run as root (in Docker: cap_add SYS_ADMIN). Or mount the share \
+    let hint =
+        if err.contains("only root") || err.contains("must be superuser") || err.contains("Operation not permitted") {
+            " Mounting needs Nexus to run as root (in Docker: cap_add SYS_ADMIN). Or mount the share \
          on the machine yourself and pick \"Folder\"."
-    } else if err.contains("wrong fs type") || err.contains("unknown filesystem") || err.contains("helper program") {
-        " Install cifs-utils (SMB) or nfs-common (NFS) on the machine."
-    } else if err.contains("Permission denied") || err.contains("error(13)") {
-        " Check the user name and password, and that the user may write to the share."
-    } else {
-        ""
-    };
+        } else if err.contains("wrong fs type") || err.contains("unknown filesystem") || err.contains("helper program")
+        {
+            " Install cifs-utils (SMB) or nfs-common (NFS) on the machine."
+        } else if err.contains("Permission denied") || err.contains("error(13)") {
+            " Check the user name and password, and that the user may write to the share."
+        } else {
+            ""
+        };
     bail!("mount failed: {}.{hint}", err.trim_end_matches('.'))
 }
 
@@ -230,7 +232,11 @@ async fn sftp_mkdirs(sftp: &SftpSession, path: &str) -> anyhow::Result<()> {
     if path == "." || sftp.try_exists(path).await.unwrap_or(false) {
         return Ok(());
     }
-    let mut cur = if path.starts_with('/') { String::from("/") } else { String::new() };
+    let mut cur = if path.starts_with('/') {
+        String::from("/")
+    } else {
+        String::new()
+    };
     for part in path.split('/').filter(|p| !p.is_empty()) {
         if !cur.is_empty() && !cur.ends_with('/') {
             cur.push('/');
@@ -247,7 +253,11 @@ async fn sftp_mkdirs(sftp: &SftpSession, path: &str) -> anyhow::Result<()> {
 
 impl Session {
     fn sftp_path(base: &str, name: &str) -> String {
-        if base == "." { name.to_string() } else { format!("{base}/{name}") }
+        if base == "." {
+            name.to_string()
+        } else {
+            format!("{base}/{name}")
+        }
     }
 
     /// Copies a local file to the destination as `name`, through a temporary name so a broken
@@ -277,10 +287,7 @@ impl Session {
                 let res = async {
                     let mut src = tokio::fs::File::open(local).await?;
                     let mut dst = sftp
-                        .open_with_flags(
-                            tmp.as_str(),
-                            OpenFlags::CREATE | OpenFlags::TRUNCATE | OpenFlags::WRITE,
-                        )
+                        .open_with_flags(tmp.as_str(), OpenFlags::CREATE | OpenFlags::TRUNCATE | OpenFlags::WRITE)
                         .await?;
                     tokio::io::copy(&mut src, &mut dst).await?;
                     dst.shutdown().await?;
