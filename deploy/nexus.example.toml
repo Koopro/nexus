@@ -45,6 +45,13 @@ power = false          # reboot and shut down this machine
 homeassistant = true   # find Home Assistant here and on the network; status, updates, backups, logs
 backup = true          # make and restore backups (volumes, stacks, folders, Nexus settings)
 
+[update]
+# Updating Nexus itself from the panel (Nexus updates). Nothing installs without an admin's click.
+check = true             # the hub looks for new releases on GitHub (agents never go online for this)
+interval_hours = 12
+allow_remote = true      # let the hub install a signed release on this machine
+# public_key = "RWQ..."  # minisign key releases must be signed with; default: built into the binary
+
 [discovery]
 # Scan this machine's LAN for other devices and draw them on the Network page.
 # Uses ARP, TCP connects, mDNS, reverse DNS, NetBIOS and SNMP; needs no root and no extra software.

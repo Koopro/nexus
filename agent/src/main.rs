@@ -18,6 +18,7 @@ mod nodes;
 mod power;
 mod roles;
 mod security;
+mod selfupdate;
 mod setup;
 mod shell;
 mod system;
@@ -72,6 +73,7 @@ pub struct AppState {
     pub wake: Arc<wake::Wake>,
     pub alerts: Arc<alerts::Alerts>,
     pub backups: Arc<backup::Backups>,
+    pub selfupdate: Arc<selfupdate::SelfUpdate>,
     /// Content-Security-Policy for the panel, with hashes of index.html's inline scripts.
     pub panel_csp: Option<Arc<str>>,
 }
@@ -106,6 +108,9 @@ enum Cmd {
         #[arg(default_value = "admin")]
         username: String,
     },
+    /// Check that nexus.toml loads, then exit. Run by an update on the new binary before it is
+    /// put in place.
+    CheckConfig,
     /// Write a first nexus.toml with safe defaults, unless one exists.
     Init {
         /// hub serves the web panel; agent is a machine the hub controls.
@@ -131,6 +136,10 @@ async fn main() -> anyhow::Result<()> {
             Ok(())
         }
         Cmd::HashPassword => hash_password(),
+        Cmd::CheckConfig => {
+            Config::load(&cli.config)?;
+            Ok(())
+        }
         Cmd::ResetPassword { username } => reset_password(&cli.config, username).await,
         Cmd::Init {
             role,
@@ -238,6 +247,8 @@ async fn serve(config_path: PathBuf) -> anyhow::Result<()> {
 
     let cfg = Config::load(&config_path)?;
     std::fs::create_dir_all(&cfg.data_dir).with_context(|| format!("creating data_dir {}", cfg.data_dir.display()))?;
+    // Right after an update: counts starts and goes back to the old version if this one fails.
+    let update_pending = selfupdate::install::on_start(&cfg.data_dir);
 
     let docker = if cfg.features.docker {
         match bollard::Docker::connect_with_local_defaults() {
@@ -268,6 +279,7 @@ async fn serve(config_path: PathBuf) -> anyhow::Result<()> {
         wake: wake::Wake::load(&cfg.data_dir)?,
         alerts: Arc::new(alerts::Alerts::load(&cfg.data_dir)?),
         backups: Arc::new(backup::Backups::load(&cfg.data_dir, &config_path)?),
+        selfupdate: selfupdate::SelfUpdate::load(&cfg, &config_path),
         setup: Arc::new(setup::Setup::load(
             &cfg.data_dir,
             cfg.panel.enabled,
@@ -279,11 +291,11 @@ async fn serve(config_path: PathBuf) -> anyhow::Result<()> {
         homeassistant: Arc::new(homeassistant::Store::load(&cfg.data_dir)?),
         manage: manage::Manager::load(&cfg.data_dir)?,
         dashboard: dashboard::Dashboard::load(&cfg.data_dir)?,
+        sessions: Arc::new(auth::Sessions::take_over(&cfg.data_dir)),
         cfg: Arc::new(cfg),
         docker,
         metrics: system::spawn_sampler(),
         docker_cache: Arc::default(),
-        sessions: Arc::default(),
         login_guard: Arc::default(),
         panel_csp: None,
         http: http_client()?,
@@ -308,6 +320,7 @@ async fn serve(config_path: PathBuf) -> anyhow::Result<()> {
         state.alerts.start(&state).await;
         backup::Backups::start(&state);
         manage::update_alerts::start(&state);
+        selfupdate::SelfUpdate::start(&state);
     }
     // Every machine runs its own update schedule, so updates happen while the hub is off too.
     manage::autoupdate::start(&state);
@@ -316,6 +329,13 @@ async fn serve(config_path: PathBuf) -> anyhow::Result<()> {
     let listener = tokio::net::TcpListener::bind(state.cfg.listen)
         .await
         .with_context(|| format!("binding {}", state.cfg.listen))?;
+    if update_pending {
+        let data_dir = state.cfg.data_dir.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(selfupdate::install::CONFIRM_AFTER).await;
+            selfupdate::install::confirm(&data_dir);
+        });
+    }
     tracing::info!(
         "Nexus {VERSION} \"{}\" on http://{} (panel {}, docker {})",
         state.cfg.display_name(),
@@ -406,6 +426,7 @@ fn agent_api(state: AppState) -> Router {
         )
         .merge(manage::routes())
         .merge(backup::api::agent_routes())
+        .merge(selfupdate::agent_routes())
         .route_layer(middleware::from_fn_with_state(state.clone(), auth::require_auth))
         // JSON shrinks 5-10x; matters for a Pi on Wi-Fi and for the hub proxy.
         .layer(api_compression())
@@ -444,6 +465,7 @@ pub fn build_app(state: AppState) -> Router {
             .merge(alerts::routes())
             .merge(backup::api::hub_routes())
             .merge(manage::hub_routes())
+            .merge(selfupdate::hub_routes())
             .route("/api/dashboard", get(dashboard::get).put(dashboard::put))
             .route("/api/dashboard/icon", get(dashboard::icon))
             .route("/api/dashboard/icons", get(dashboard::catalog))
@@ -573,6 +595,7 @@ async fn info(State(state): State<AppState>) -> Json<Value> {
         "features": state.cfg.features,
         "discovery": state.cfg.discovery.enabled,
         "docker": docker::engine_info(&state).await,
+        "update": selfupdate::info_json(&state),
     }))
 }
 

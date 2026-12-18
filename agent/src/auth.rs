@@ -76,7 +76,86 @@ pub fn session_id(token: &str) -> String {
     hex::encode(&Sha256::digest(token.as_bytes())[..8])
 }
 
+/// A session written down for the restart into a new version (see `handover`).
+#[derive(Serialize, Deserialize)]
+struct Handed {
+    token: String,
+    user_id: String,
+    /// Seconds left.
+    left: u64,
+    created: u64,
+    last_seen: u64,
+    ip: Option<String>,
+    agent: String,
+}
+
+/// Sessions live in memory only. When Nexus restarts into an update it writes them to this
+/// file (mode 600, in data_dir next to the account store) and the new process reads and deletes
+/// it at once, so nobody is signed out by an update. A stale file is ignored.
+const HANDOVER: &str = "sessions-handover.json";
+const HANDOVER_MAX_AGE: Duration = Duration::from_secs(120);
+
 impl Sessions {
+    pub fn handover(&self, data_dir: &std::path::Path) {
+        let now = Instant::now();
+        let list: Vec<Handed> = self
+            .map
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(_, s)| s.expires > now)
+            .map(|(t, s)| Handed {
+                token: t.clone(),
+                user_id: s.user_id.clone(),
+                left: (s.expires - now).as_secs(),
+                created: s.created,
+                last_seen: s.last_seen,
+                ip: s.ip.clone(),
+                agent: s.agent.clone(),
+            })
+            .collect();
+        if let Ok(b) = serde_json::to_vec(&list) {
+            let _ = crate::setup::write_private(&data_dir.join(HANDOVER), &b);
+        }
+    }
+
+    /// Takes over the sessions an update restart handed over, if the file is fresh.
+    pub fn take_over(data_dir: &std::path::Path) -> Self {
+        let me = Self::default();
+        let path = data_dir.join(HANDOVER);
+        let fresh = std::fs::metadata(&path)
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.elapsed().ok())
+            .is_some_and(|age| age < HANDOVER_MAX_AGE);
+        let list: Vec<Handed> = if fresh {
+            std::fs::read(&path)
+                .ok()
+                .and_then(|b| serde_json::from_slice(&b).ok())
+                .unwrap_or_default()
+        } else {
+            Vec::new()
+        };
+        let _ = std::fs::remove_file(&path);
+        let now = Instant::now();
+        let mut m = me.map.lock().unwrap();
+        for h in list {
+            m.insert(
+                h.token,
+                Session {
+                    user_id: h.user_id,
+                    expires: now + Duration::from_secs(h.left),
+                    created: h.created,
+                    last_seen: h.last_seen,
+                    ip: h.ip,
+                    agent: h.agent,
+                },
+            );
+        }
+        drop(m);
+        me
+    }
+
     pub fn create(&self, user_id: &str, ttl: Duration, ip: Option<IpAddr>, agent: &str) -> String {
         let token = new_token();
         let mut m = self.map.lock().unwrap();
@@ -481,6 +560,21 @@ pub async fn me(State(state): State<AppState>, headers: HeaderMap, jar: CookieJa
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sessions_survive_an_update_restart_only() {
+        let dir = std::env::temp_dir().join(format!("nexus-handover-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let s = Sessions::default();
+        let t = s.create("u1", Duration::from_secs(3600), None, "test");
+        s.handover(&dir);
+        let next = Sessions::take_over(&dir);
+        assert_eq!(next.user_of(&t).as_deref(), Some("u1"));
+        // Read once: a second start gets nothing.
+        assert!(!dir.join(HANDOVER).exists());
+        assert!(Sessions::take_over(&dir).user_of(&t).is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn token_comparison() {
