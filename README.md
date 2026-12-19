@@ -60,7 +60,7 @@ machine and a web panel on one of them, and it needs less memory than any one of
     <td valign="top">
       <img src="docs/assets/icons/archive.svg" width="22" align="left">&nbsp;<b>Backups</b><br>
       Volumes, stacks, folders and the Nexus settings on a schedule, to a folder, an SMB or NFS
-      share or an SFTP server. Restore with a few clicks.
+      share or an SFTP server. Flag overdue backups and review restore targets before writing.
     </td>
     <td valign="top">
       <img src="docs/assets/icons/refresh-cw.svg" width="22" align="left">&nbsp;<b>Updates</b><br>
@@ -116,7 +116,7 @@ machine and a web panel on one of them, and it needs less memory than any one of
 </p>
 
 The sidebar is grouped by what you do: the overview and start page on top, then *Monitoring*
-(monitors, alerts), *Tools* (backups, network map, Wake-on-LAN, Home Assistant) and your
+(monitors, alerts), *Tools* (databases, backups, network map, Wake-on-LAN, Home Assistant) and your
 machines. Admin pages fold into *Administration*; your account, look, language and sign-out sit
 behind your name at the bottom. <kbd>Ctrl</kbd> <kbd>K</kbd> jumps anywhere.
 
@@ -185,15 +185,42 @@ sudo nexusctl uninstall --purge  # remove everything
 Downloads are checked against `SHA256SUMS`.
 </details>
 
-## Database stacks
+## Databases
 
-Under **Docker → Stacks → New stack**, choose PostgreSQL or MongoDB for a private database
-with a persistent volume and no published port. The **Databases** page lists instances across your machines.
-[Database setup, credentials and optional record browser](docs/databases.md).
+- **Overview:** Find PostgreSQL (SQL) and MongoDB (NoSQL) containers across your Docker machines.
+  Filter by engine, search by name, stack or machine, and see Docker status and reported host
+  ports. Open the corresponding container or stack from the list. This overview does not run
+  database queries or test whether a reported port is reachable.
+- **Create a database:** Choose **Databases → New database**, select the machine, then pick
+  PostgreSQL or MongoDB. The same presets are available under **Docker → Stacks → New stack**.
+  Each preset uses persistent Docker storage and a private network with no published host port.
+  It generates the bootstrap password in the database volume; Nexus does not handle it.
+- **Browse and edit records:** Open **Databases → Browse data** on a supported preset running on
+  the hub. Open a PostgreSQL table to see columns and rows, or a MongoDB collection to inspect
+  documents and their fields. Filter the current page and edit individual scalar fields. PostgreSQL
+  editing requires a single-column primary key; MongoDB edits keep `_id` intact. If a field
+  changed after it was loaded, Nexus rejects the save instead of overwriting it.
+
+The record browser is **off by default**. Set `database_browser = true` in the hub's existing
+`[features]` section of `nexus.toml`, then restart the hub. Sign in as a Nexus admin over HTTPS
+(or from loopback) and connect with a separate, restricted database account, not the bootstrap
+admin. Nexus does not persist the supplied password. The browser uses the clients already inside
+the database images, with no extra Nexus service or published ports. It does not expose a SQL
+console, MongoDB command shell, inserts, deletes, key edits or nested-field edits.
+
+See [database setup, account permissions and limitations](docs/databases.md) for the full guide.
+
+## Backup freshness and restore review
+
+Set a maximum age per backup plan to flag overdue backups or plans without a recorded success.
+An unreachable machine is shown as unknown. Freshness describes recorded runs, not archive
+integrity or a successful test restore. Before restoring, review the target machine and
+destination paths and explicitly confirm. See the [backup and restore guide](docs/backups.md).
 
 ## Light on purpose
 
-One process, no database server, no Node or Python at runtime. Measured on x86_64 Linux,
+Nexus itself runs as one process, with no database server, Node or Python required at runtime.
+Database stacks run only if you create them. Measured on x86_64 Linux,
 fresh installs with nothing configured:
 
 | | Download | On disk | Memory, idle |
@@ -236,6 +263,7 @@ and every setting are in [docs/configuration.md](docs/configuration.md).
 | [Configuration and security](docs/configuration.md) | every setting in `nexus.toml`, hardening |
 | [Users, roles and 2FA](docs/users.md) | accounts, roles, two-factor sign-in, audit log |
 | [Docker](docs/docker.md) | stacks, images, networks, moving off Portainer |
+| [Databases](docs/databases.md) | private PostgreSQL and MongoDB stacks, inventory, browsing and record editing |
 | [Container updates](docs/updates.md) | update policies, schedules, rollback |
 | [Uptime monitoring](docs/monitoring.md) | checks, notifications, maintenance, status pages |
 | [Device alerts](docs/alerts.md) | CPU, memory, disk, temperature, offline rules |
