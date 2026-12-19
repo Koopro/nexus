@@ -152,7 +152,7 @@ async function remove(id: string) {
           </p>
         </section>
 
-        <section v-if="events.length">
+        <section v-if="events.length" id="alert-history">
           <h2 class="text-sm font-medium text-muted">{{ t('alerts.history') }}</h2>
           <ul class="mt-2 divide-y divide-default overflow-hidden rounded-xl border border-default text-sm">
             <li v-for="(e, i) in events" :key="i" class="flex items-center gap-3 px-4 py-2">

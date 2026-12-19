@@ -1,0 +1,25 @@
+{
+  "machineTimeline": {
+    "tab": "Timeline",
+    "title": "What changed?",
+    "intro": "Recorded events for this machine, newest first.",
+    "refresh": "Refresh",
+    "period": "Time range",
+    "kind": "Category",
+    "day": "24 hours",
+    "week": "7 days",
+    "zoneLabel": "Time zone",
+    "zone": { "local": "My local time", "utc": "UTC" },
+    "sources": { "all": "All events", "incidents": "Incidents", "updates": "Container updates", "backups": "Backups" },
+    "outcome": { "containerDown": "Container {subject} unavailable", "backupOk": "Backup finished", "backupFailed": "Backup failed" },
+    "incomplete": "Timeline is incomplete",
+    "missing": "Could not load: {sources}. Use Refresh to try again.",
+    "capped": "Showing the most recent {n} matches. Use the filters to narrow the results.",
+    "future": "Future timestamps are hidden. Check the machine clock if you are missing an event.",
+    "empty": "No events match these filters",
+    "emptyTip": "Choose a longer time range or a different category.",
+    "noLoadedEvents": "No matches in the sources that loaded",
+    "order": "The order shows when things happened, not what caused them. Machine clocks can also affect the order.",
+    "coverage": "History is limited: only the latest run of each backup plan appears here. Manual actions and audit logs are not included."
+  }
+}

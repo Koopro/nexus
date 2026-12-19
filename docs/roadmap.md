@@ -25,13 +25,15 @@ If Nexus cannot discover or stop the relevant containers, it must stop the job b
 the archive or writing restored data. Attempt to restart containers already stopped by that
 job and report restart failures separately. A failed stop must not advance backup freshness.
 Prove the happy path and failure cases with synthetic PostgreSQL and MongoDB data on isolated
-Docker, including a restore to a fresh volume. This is a reliability gate, not a new feature.
+Docker, including a restore to a fresh volume. This reliability gate was implemented in
+Alpha 9 and [verified with both database presets](https://github.com/Koopro/nexus/actions/runs/50493727434).
+The optional product-level restore drill (N02) remains a separate idea.
 
 ## Feature shortlist
 
 | ID | Idea | What it helps answer | Status |
 | --- | --- | --- | --- |
-| N01 | Change timeline | What changed just before this went down? | Draft · first design candidate |
+| N01 | Change timeline | What changed just before this went down? | Implemented · bounded first pass |
 | N02 | Restore drill | Can I actually recover from this backup? | Draft · after G0 |
 | N03 | [Storage overview](storage.md) | Where am I running out of space? | v1 implemented; history and SMART remain ideas |
 | N04 | Update preflight | What might be affected before I update? | Draft |
@@ -49,15 +51,22 @@ Docker, including a restore to a fresh volume. This is a reliability gate, not a
 
 ### N01 · Change timeline
 
-- **Screen:** A **Timeline** tab per machine. Lightweight list with time, type and affected
-  service; quick filters for 24 hours / 7 days and updates / incidents / backups / admin actions.
-  Example: `21:04 image updated → 21:06 monitor down → 21:09 container restarted`.
-- **Behavior:** Combine already recorded events, sort by time and link to the source entry.
-  Show gaps or missing history. Sequence does not imply causation. An operator must not gain
-  access to events normally visible only to an admin.
-- **Not in v1:** No new event collector, continuous log streaming or guessed root causes.
-- **Done when:** The example renders in order across two time zones, links work, and a viewer
-  cannot see restricted audit details.
+- **Screen:** Machines → machine name → **Timeline** (German: **Zeitachse**). The
+  read-only list uses a rolling 24-hour or seven-day window and a category filter.
+  Switch between browser time and UTC without changing event order.
+- **Sources:** Device alert and recovery events from the hub (up to 100 across the
+  fleet), recorded container update outcomes from this node (up to 300), and only
+  the latest completed backup per plan on this node. Use the row links to open the
+  original alert, update, or backup history. Unassociated uptime monitors, manual
+  container actions, audit entries, raw diagnostic strings and secrets are not
+  included. The original viewer-safe GET routes keep their existing permissions;
+  no role gains access to the audit log.
+- **Limits:** At most 100 results per selection. Missing sources produce a warning,
+  not a fabricated all-clear. Source retention can leave gaps even when all reads
+  succeed. Order uses the reported Unix timestamps, not the formatted clock;
+  timestamps in the future are omitted and clock drift is not corrected. Sequence
+  does not imply causation. The page loads on entry or manual refresh, with no
+  additional background polling, collector or stored data.
 
 ### N02 · Restore drill
 

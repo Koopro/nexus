@@ -191,7 +191,7 @@ const menu = computed(() => [
             <USkeleton v-else class="mt-3 h-14 w-full rounded-xl" />
           </section>
 
-          <section>
+          <section id="backup-history">
             <h2 class="font-semibold">{{ t('backups.history') }}</h2>
             <ul v-if="p.history.length" class="mt-3 divide-y divide-default overflow-hidden rounded-xl border border-default">
               <li v-for="r in p.history" :key="r.started" class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3 px-4 py-2.5">

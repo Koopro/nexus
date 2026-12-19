@@ -9,7 +9,7 @@ export function apiError(e: unknown): string {
 }
 
 /** Calls the hub API. A 401 sends the user to the login page. */
-type ApiOptions = { method?: 'GET' | 'POST' | 'PUT' | 'DELETE'; body?: Record<string, unknown> | BodyInit }
+type ApiOptions = { method?: 'GET' | 'POST' | 'PUT' | 'DELETE'; body?: Record<string, unknown> | BodyInit; signal?: AbortSignal }
 
 export function api<T>(path: string, opts: ApiOptions = {}): Promise<T> {
   return $fetch<T>(path, {

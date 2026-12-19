@@ -17,6 +17,7 @@ const running = computed(() => state.value?.containers?.filter((c) => c.state ==
 const { can } = useMe()
 const tabs = computed(() => [
   { label: t('node.tabs.dashboard'), icon: 'i-lucide-gauge', to: `/nodes/${props.node}`, exact: true },
+  { label: t('machineTimeline.tab'), icon: 'i-lucide-history', to: `/nodes/${props.node}/timeline` },
   { label: t('node.tabs.containers'), icon: 'i-lucide-container', to: `/nodes/${props.node}/containers`, badge: running.value != null ? String(running.value) : undefined },
   { label: t('docker.tabs.stacks'), icon: 'i-lucide-layers', to: `/nodes/${props.node}/stacks` },
   { label: t('docker.tabs.images'), icon: 'i-lucide-disc-3', to: `/nodes/${props.node}/images` },

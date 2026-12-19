@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.0-alpha.10 (2026-12-19)
+
+- Add a fleet-wide storage view with filesystem pressure and on-demand Docker usage.
+- Add a bounded machine change timeline reusing the existing alert, update and backup histories.
+
 ## 1.0.0-alpha.9 (2026-12-19)
 
 - Fail backups and restores before copying when a requested Docker stop cannot be confirmed; restart containers already stopped and report failures.

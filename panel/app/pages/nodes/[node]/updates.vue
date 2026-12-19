@@ -326,7 +326,7 @@ function toggleNotifier(id: string, on: boolean) {
           </section>
 
           <!-- History -->
-          <section>
+          <section id="update-history">
             <h2 class="mb-3 font-semibold">{{ t('updates.history.title') }}</h2>
             <div v-if="!history.data.value?.entries.length" class="rounded-xl border border-dashed border-default py-10 text-center text-sm text-muted">
               {{ t('updates.history.empty') }}

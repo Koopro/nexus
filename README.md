@@ -219,6 +219,16 @@ integrity or a successful test restore. When container shutdown is requested, Ne
 operation rather than continuing without a verified stop. Before restoring, review the target
 machine and destination paths and explicitly confirm. See the [backup and restore guide](docs/backups.md).
 
+## Storage and change timeline
+
+Open **Tools → Storage** to see available space across connected machines and flag
+nearly full filesystems. Docker disk usage is measured only on request, and the page
+does not delete data. See the [storage guide](docs/storage.md).
+
+Open a machine's **Timeline** to see the sequence of recorded alerts, container
+updates and recent backup outcomes. Filter by time range and source, or switch to UTC
+for comparison. Source retention can leave gaps; event order does not prove causation.
+
 ## Light on purpose
 
 Nexus itself runs as one process, with no database server, Node or Python required at runtime.
