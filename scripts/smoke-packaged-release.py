@@ -302,6 +302,10 @@ def exercise(args, workspace, record):
             assert '/baseline/SHA256SUMS' in release.hits and f'/baseline/{ARCHIVE}' in release.hits
             config_key = fixture_key(args.public_key)
             hub_config = hub.configure(release.guest_url, config_key)
+            raw_config = hub.run(f'sudo -n cat {CONFIG}', name='read guest-only hub token')
+            hub_token = json.loads(next(line.split('=', 1)[1] for line in raw_config.splitlines()
+                                        if line.startswith('agent_token =')))
+            assert len(hub_token) >= 32
             until('fresh hub setup available', lambda: hub.api('/api/setup')['needs_password'])
             code = hub.run('sudo -n cat /var/lib/nexus/setup-code', name='read fixture setup code').strip()
             password = secrets.token_urlsafe(34)
@@ -363,13 +367,17 @@ def exercise(args, workspace, record):
                 future.result()
 
             def rollback_seen():
-                views = [hub.api('/api/nodes/local/info'), agent.api('/api/v1/info', token=agent_token)]
+                views = [hub.api('/api/v1/info', token=hub_token), agent.api('/api/v1/info', token=agent_token)]
                 return all(v['version'] == base.version and v['update']['last']
                            and not v['update']['last']['ok']
                            and v['update']['last']['from'] == base.version
                            and v['update']['last']['to'] == candidate.version for v in views)
 
             until('automatic binary rollback on both systemd guests', rollback_seen, 90)
+            # Sessions live in RAM after the graceful update handover. Forced process failures
+            # discard them; verify the existing admin can sign in again without redoing setup.
+            assert hub.api('/api/setup')['needs_password'] is False
+            assert hub.api('/api/auth/login', method='POST', value={'username': username, 'password': password})['ok']
             check_state(base)
             observed_panel = digest(hub.fetch('/'))
             observed_dist = digest(hub.fetch(f'/dist/{ARCHIVE}'))
@@ -377,7 +385,7 @@ def exercise(args, workspace, record):
             panel_after = 'candidate' if observed_panel == candidate.panel else 'baseline'
             dist_after = 'candidate' if observed_dist == candidate.archive else 'baseline'
             note('Three failed candidate starts on each node triggered genuine rollback; baseline binaries, '
-                 'active services, existing account/session, dashboard, node link and config bytes survived.')
+                 'active services, existing account, dashboard, node link and config bytes survived.')
             note(f'Companion assets after binary rollback: hub panel={panel_after}, served package={dist_after}.')
             time.sleep(10)
 
@@ -392,7 +400,7 @@ def exercise(args, workspace, record):
             assert digest(hub.fetch(f'/dist/{ARCHIVE}')) == candidate.archive
             assert '/candidate/SHA256SUMS' in release.hits and '/candidate/SHA256SUMS.minisig' in release.hits
             note('Repeat signed rollout confirmed healthy on both machines after 60 seconds; '
-                 'candidate binary, panel, hub distribution and retained data verified.')
+                 'candidate binary, panel, hub distribution, live session and retained data verified.')
     finally:
         for guest in reversed(guests):
             guest.close()

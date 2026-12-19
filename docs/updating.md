@@ -83,10 +83,12 @@ signed self-update path; the test does not change validation or the rollback cod
 The first time the signed candidate is installed, the harness interrupts the
 running service three times during probation on each test guest. Real systemd
 restarts run Nexus's built-in rollback; the test checks old binary hashes and
-versions, active services, the saved layout, account/session, node registration
+versions, active services, the saved layout, existing account and sign-in, node registration
 and both config files. Binary rollback does not assert that the served panel or
 agent install archive reverted; the output records each observed version.
-The next signed rollout must stay up long enough for both nodes to report success.
+Hard-crash rollback does not preserve the in-memory session. The next signed
+rollout must stay up long enough for both nodes to report success, and the
+session must survive that graceful update restart.
 
 Read `packaged-release-smoke-evidence/summary.txt` in the workflow artifacts.
 This uses disposable guests and data only; it is not an update or restart test
