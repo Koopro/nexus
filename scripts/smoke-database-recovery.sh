@@ -129,17 +129,30 @@ for(const engine of ['postgresql','mongodb']){
     assert.equal(detail.last.ok,false)
     assert.equal(detail.last_success,lastSuccess)
     assert.equal(detail.history.filter(r=>r.ok).length,1)
+    const blockedRestore=await request(path+'/restore','POST',{file:archive,stop_containers:true,items:[{kind:'volume',name,target:' '+name+' '}]})
+    const restoreFailed=await job(blockedRestore.job,'failed')
+    assert.match(JSON.stringify(restoreFailed),/shutdown was not confirmed|uncertain Docker state/i)
   } finally { dc('unpause','db'); }
   console.log(engine+': requested stop, backup and restart completed; paused container blocked and did not advance backup freshness.')
 }
 JS
+check_record() {
+  case "$engine" in
+    postgresql) test "$(pg 'SELECT title FROM notes WHERE id=1')" = 'synthetic recovery' ;;
+    mongodb) mongo "quit(table.findOne({_id:1})?.title==='synthetic recovery'?0:1)" >/dev/null ;;
+  esac
+}
 for engine in postgresql mongodb; do
-  for kind in recovered source; do
-    dc up -d --wait --wait-timeout 180
-    case "$engine" in
-      postgresql) test "$(pg 'SELECT title FROM notes WHERE id=1')" = 'synthetic recovery' ;;
-      mongodb) mongo "quit(table.findOne({_id:1})?.title==='synthetic recovery'?0:1)" >/dev/null ;;
-    esac
+  kind=recovered
+  dc up -d --wait --wait-timeout 180
+  check_record
+  kind=source
+  # The deliberate pause can leave Docker's health counter briefly unhealthy. Do not
+  # recreate the source to clear it: a direct DB login and record read are the assertion.
+  for attempt in $(seq 1 12); do
+    if check_record; then break; fi
+    if [ "$attempt" -eq 12 ]; then exit 1; fi
+    sleep 2
   done
   echo "$engine: a new recovered volume and the original both accepted their credentials and contain the expected record."
 done
