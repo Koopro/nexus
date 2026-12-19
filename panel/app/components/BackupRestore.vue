@@ -10,11 +10,23 @@ const rows = reactive(props.archive.items.map((item) => ({ item, on: true, targe
 const node = ref(props.plan.node)
 const stop = ref(true)
 const confirm = ref('')
+const reviewing = ref(false)
 const nodeItems = computed(() => nodes.value.map((n) => ({ value: n.id, label: n.name })))
 const picked = computed(() => rows.filter((r) => r.on))
 // Putting files back where they came from replaces what is there now.
 const overwrites = computed(() => picked.value.some((r) => !r.target.trim()))
-const ready = computed(() => picked.value.length > 0 && (!overwrites.value || confirm.value.trim().toLowerCase() === t('backups.restore.word').toLowerCase()))
+const confirmed = computed(() => confirm.value.trim().toLowerCase() === t('backups.restore.word').toLowerCase())
+const selectedNode = computed(() => nodeItems.value.find((n) => n.value === node.value))
+const ready = computed(() => !!selectedNode.value && picked.value.length > 0)
+function review() {
+  if (!ready.value || busy.value) return
+  confirm.value = ''
+  reviewing.value = true
+}
+function edit() {
+  confirm.value = ''
+  reviewing.value = false
+}
 
 function placeholder(kind: BackupItem['kind']) {
   return kind === 'volume' ? t('backups.restore.sameVolume') : t('backups.restore.samePlace')
@@ -22,6 +34,7 @@ function placeholder(kind: BackupItem['kind']) {
 
 const busy = ref(false)
 async function start() {
+  if (!reviewing.value || !ready.value || !confirmed.value || busy.value) return
   busy.value = true
   try {
     const r = await api<{ job: string }>(`/api/backups/${props.plan.id}/restore`, {
@@ -43,43 +56,60 @@ async function start() {
 </script>
 
 <template>
-  <form class="space-y-4" @submit.prevent="start">
+  <form class="space-y-4" @submit.prevent="reviewing ? start() : review()">
     <p class="text-sm text-muted">{{ t('backups.restore.from', { date: dateTime(archive.time), size: formatBytes(archive.size) }) }}</p>
 
-    <ul class="divide-y divide-default rounded-lg border border-default">
-      <li v-for="r in rows" :key="itemKey(r.item)" class="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 px-3 py-2.5 sm:grid-cols-[auto_minmax(0,1fr)_16rem]">
-        <UCheckbox v-model="r.on" />
-        <p class="flex min-w-0 items-center gap-1.5 truncate text-sm">
-          <UIcon :name="itemIcon(r.item.kind)" class="size-4 shrink-0 text-muted" />
-          <span class="truncate" :class="r.item.kind === 'path' ? 'font-mono' : ''">{{ itemLabel(r.item) }}</span>
-        </p>
-        <UInput v-model="r.target" :disabled="!r.on" size="sm" class="col-span-2 w-full font-mono sm:col-span-1" :placeholder="placeholder(r.item.kind)" />
-      </li>
-    </ul>
-    <p class="text-xs text-muted">{{ t('backups.restore.targetHelp') }}</p>
+    <template v-if="!reviewing">
+      <ul class="divide-y divide-default rounded-lg border border-default">
+        <li v-for="r in rows" :key="itemKey(r.item)" class="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 px-3 py-2.5 sm:grid-cols-[auto_minmax(0,1fr)_16rem]">
+          <UCheckbox v-model="r.on" />
+          <p class="flex min-w-0 items-center gap-1.5 truncate text-sm">
+            <UIcon :name="itemIcon(r.item.kind)" class="size-4 shrink-0 text-muted" />
+            <span class="truncate" :class="r.item.kind === 'path' ? 'font-mono' : ''">{{ itemLabel(r.item) }}</span>
+          </p>
+          <UInput v-model="r.target" :disabled="!r.on" size="sm" class="col-span-2 w-full font-mono sm:col-span-1" :placeholder="placeholder(r.item.kind)" />
+        </li>
+      </ul>
+      <p class="text-xs text-muted">{{ t('backups.restore.targetHelp') }}</p>
 
-    <div class="grid grid-cols-2 items-end gap-3">
-      <UFormField :label="t('backups.restore.onMachine')">
-        <USelect v-model="node" :items="nodeItems" class="w-full" />
+      <div class="grid grid-cols-2 items-end gap-3">
+        <UFormField :label="t('backups.restore.onMachine')">
+          <USelect v-model="node" :items="nodeItems" class="w-full" />
+        </UFormField>
+        <USwitch v-model="stop" :label="t('backups.restore.stop')" />
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <UButton type="button" color="neutral" variant="ghost" :label="t('common.cancel')" @click="emit('cancel')" />
+        <UButton type="submit" :disabled="!ready" :label="t('backups.restore.review')" />
+      </div>
+    </template>
+
+    <template v-else>
+      <div class="space-y-2 rounded-lg border border-default p-3 text-sm">
+        <p><strong>{{ t('backups.restore.onMachine') }}:</strong> {{ selectedNode?.label }} <code v-if="selectedNode">({{ selectedNode.value }})</code></p>
+        <p v-if="stop">{{ t('backups.restore.stop') }}</p>
+        <ul class="list-disc space-y-1 pl-5">
+          <li v-for="r in picked" :key="itemKey(r.item)" class="break-all">
+            {{ itemLabel(r.item) }} → <code>{{ r.target.trim() || placeholder(r.item.kind) }}</code>
+          </li>
+        </ul>
+      </div>
+      <UAlert
+        color="warning"
+        variant="subtle"
+        icon="i-lucide-triangle-alert"
+        :title="t('backups.restore.overwriteTitle')"
+        :description="t('backups.restore.overwriteText')"
+      />
+      <UFormField :label="t('backups.restore.confirm', { word: t('backups.restore.word') })">
+        <UInput v-model="confirm" class="w-full" autocomplete="off" :disabled="busy" />
       </UFormField>
-      <USwitch v-model="stop" :label="t('backups.restore.stop')" />
-    </div>
 
-    <UAlert
-      v-if="overwrites && picked.length"
-      color="warning"
-      variant="subtle"
-      icon="i-lucide-triangle-alert"
-      :title="t('backups.restore.overwriteTitle')"
-      :description="t('backups.restore.overwriteText')"
-    />
-    <UFormField v-if="overwrites && picked.length" :label="t('backups.restore.confirm', { word: t('backups.restore.word') })">
-      <UInput v-model="confirm" class="w-full" autocomplete="off" />
-    </UFormField>
-
-    <div class="flex justify-end gap-2 pt-2">
-      <UButton color="neutral" variant="ghost" :label="t('common.cancel')" @click="emit('cancel')" />
-      <UButton type="submit" :color="overwrites ? 'error' : 'primary'" icon="i-lucide-archive-restore" :loading="busy" :disabled="!ready" :label="t('backups.restore.start')" />
-    </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <UButton type="button" color="neutral" variant="ghost" :disabled="busy" :label="t('backups.restore.edit')" @click="edit" />
+        <UButton type="submit" :color="overwrites ? 'error' : 'primary'" icon="i-lucide-archive-restore" :loading="busy" :disabled="!ready || !confirmed" :label="t('backups.restore.start')" />
+      </div>
+    </template>
   </form>
 </template>

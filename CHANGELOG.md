@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.0-alpha.4 (2026-12-19)
+
+- Review the target machine and destinations before starting a restore, and explicitly confirm even when restoring to another location.
+- Report failure if Nexus settings cannot be restored; validate and privately stage the configuration before writing Nexus data.
+
 ## 1.0.0-alpha.3 (2026-12-18)
 
 - The sidebar is sorted by what you do instead of when a feature was added: *Overview* and

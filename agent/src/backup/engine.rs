@@ -650,14 +650,11 @@ async fn restore_from(state: &AppState, spec: &RestoreSpec, archive: &Path, log:
                         t => (Path::new(t).join("nexus.toml"), Path::new(t).join("data")),
                     };
                     log.line(format!("Restoring Nexus settings into {}", data.display()));
+                    let (stage_archive, stage_cfg) = (archive.to_path_buf(), cfg.clone());
+                    let staged =
+                        tokio::task::spawn_blocking(move || stage_nexus_config(&stage_archive, &stage_cfg)).await??;
                     let n = extract(archive, "nexus/data", &data).await?;
-                    if let Some(parent) = cfg.parent() {
-                        let tmp = parent.join(".nexus-restore");
-                        if extract(archive, "nexus/nexus.toml", &tmp).await? > 0 {
-                            tokio::fs::rename(tmp.join("nexus.toml"), &cfg).await.ok();
-                        }
-                        let _ = tokio::fs::remove_dir_all(&tmp).await;
-                    }
+                    install_nexus_config(&staged, &cfg).await?;
                     log.line(format!("{n} files. Restart Nexus to load them."));
                 }
             }
@@ -667,6 +664,84 @@ async fn restore_from(state: &AppState, spec: &RestoreSpec, archive: &Path, log:
     .await;
     start_again(state, &stopped, log).await;
     res
+}
+
+/// Configuration may contain secrets. Stage only a regular file, in a private directory on the
+/// destination filesystem, so replacing the live file is atomic and never follows an archive link.
+struct StagedConfig {
+    dir: PathBuf,
+    file: PathBuf,
+}
+
+impl Drop for StagedConfig {
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.file);
+        let _ = fs::remove_dir(&self.dir);
+    }
+}
+
+async fn install_nexus_config(staged: &StagedConfig, target: &Path) -> anyhow::Result<()> {
+    tokio::fs::rename(&staged.file, target)
+        .await
+        .context("could not replace nexus.toml; Nexus data files may already have been restored")
+}
+
+fn stage_nexus_config(archive: &Path, target: &Path) -> anyhow::Result<StagedConfig> {
+    const CONFIG_LIMIT: u64 = 1024 * 1024;
+    let parent = target
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    if fs::symlink_metadata(target).is_ok_and(|m| m.is_dir()) {
+        bail!("nexus.toml target is a directory");
+    }
+    fs::create_dir_all(parent)?;
+    let dir = parent.join(format!(".nexus-restore-{}", uuid::Uuid::new_v4()));
+    let mut builder = fs::DirBuilder::new();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        builder.mode(0o700);
+    }
+    builder.create(&dir).context("could not stage nexus.toml")?;
+    let staged = StagedConfig {
+        file: dir.join("nexus.toml"),
+        dir,
+    };
+
+    let mut tar = tar::Archive::new(GzDecoder::new(io::BufReader::new(fs::File::open(archive)?)));
+    let mut found = false;
+    for entry in tar.entries()? {
+        let mut entry = entry?;
+        if entry.path()?.as_ref() != Path::new("nexus/nexus.toml") {
+            continue;
+        }
+        if found || !entry.header().entry_type().is_file() || entry.size() > CONFIG_LIMIT {
+            bail!("archive must contain one regular nexus.toml no larger than 1 MiB");
+        }
+        let mut options = fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        let mut file = options.open(&staged.file)?;
+        if io::copy(&mut entry, &mut file)? != entry.size() {
+            bail!("archive contains an incomplete nexus.toml");
+        }
+        file.sync_all()?;
+        found = true;
+    }
+    if !found {
+        bail!("archive has no nexus.toml; Nexus settings were not restored");
+    }
+    let contents = fs::read_to_string(&staged.file).context("nexus.toml is not valid UTF-8")?;
+    if toml::from_str::<toml::Table>(&contents).is_err() {
+        // Never put configuration values in the job log as part of a parse error.
+        bail!("archive contains invalid nexus.toml");
+    }
+    Ok(staged)
 }
 
 /// Unpacks the entries under `prefix` into `to`. A single file (prefix is the file) lands as
@@ -847,6 +922,54 @@ mod tests {
     fn bytes_read_well() {
         assert_eq!(human_bytes(512), "512 B");
         assert_eq!(human_bytes(1536), "1.5 KB");
+    }
+
+    #[test]
+    fn settings_are_staged_privately_and_invalid_or_missing_config_does_not_replace_live_file() {
+        let dir = std::env::temp_dir().join(format!("nexus-config-test-{}", uuid::Uuid::new_v4()));
+        fs::create_dir(&dir).unwrap();
+        let target = dir.join("nexus.toml");
+        fs::write(&target, "old = true").unwrap();
+        let arch = dir.join("settings.tar.gz");
+
+        for (contents, accept) in [(None, false), (Some("secret = ["), false), (Some("new = true"), true)] {
+            {
+                let mut tar = tar::Builder::new(GzEncoder::new(fs::File::create(&arch).unwrap(), Compression::fast()));
+                if let Some(contents) = contents {
+                    let mut header = tar::Header::new_gnu();
+                    header.set_mode(0o777);
+                    header.set_size(contents.len() as u64);
+                    header.set_cksum();
+                    tar.append_data(&mut header, "nexus/nexus.toml", contents.as_bytes())
+                        .unwrap();
+                }
+                tar.into_inner().unwrap().finish().unwrap();
+            }
+            let staging = stage_nexus_config(&arch, &target);
+            assert_eq!(staging.is_ok(), accept);
+            if let Ok(staging) = staging {
+                assert_eq!(fs::read_to_string(&staging.file).unwrap(), "new = true");
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::PermissionsExt;
+                    assert_eq!(fs::metadata(&staging.file).unwrap().permissions().mode() & 0o777, 0o600);
+                }
+            }
+            assert_eq!(fs::read_to_string(&target).unwrap(), "old = true");
+            assert_eq!(fs::read_dir(&dir).unwrap().count(), 2);
+        }
+
+        let staging = stage_nexus_config(&arch, &target).unwrap();
+        let other_target = dir.join("not-a-file");
+        fs::create_dir(&other_target).unwrap();
+        let rt = tokio::runtime::Builder::new_current_thread().build().unwrap();
+        assert!(rt.block_on(install_nexus_config(&staging, &other_target)).is_err());
+        assert_eq!(fs::read_to_string(&target).unwrap(), "old = true");
+        rt.block_on(install_nexus_config(&staging, &target)).unwrap();
+        assert_eq!(fs::read_to_string(&target).unwrap(), "new = true");
+        drop(staging);
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 3);
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
