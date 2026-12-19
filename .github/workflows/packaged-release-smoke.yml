@@ -1,0 +1,94 @@
+name: Packaged release smoke
+on:
+  workflow_dispatch:
+  # Narrow preview trigger while the workflow definition is not on the default branch.
+  push:
+    branches: [feature/release-package-smoke]
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        include:
+          - name: baseline
+            revision: fc05e0732cab9370b9e21382de6ccc271d80e825
+          - name: candidate
+            revision: 7c14c4eb67ad3e9dd91b9d04ed8ac8e1a74fa7ed
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.revision }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with: { version: 10 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm, cache-dependency-path: panel/pnpm-lock.yaml }
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: x86_64-unknown-linux-musl }
+      - uses: mlugg/setup-zig@v2
+        with: { version: 0.17.1 }
+      - uses: taiki-e/install-action@v2
+        with: { tool: cargo-zigbuild }
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: agent, key: x86_64-unknown-linux-musl }
+      - name: Build and pack with the release tools
+        run: |
+          pnpm --dir panel install --frozen-lockfile
+          pnpm --dir panel build
+          (cd agent && cargo zigbuild --release --locked --target x86_64-unknown-linux-musl)
+          binary=agent/target/x86_64-unknown-linux-musl/release/nexus
+          ./scripts/package.sh "$binary" amd64 dist
+          git archive --format=tar.gz -o dist/nexus-src.tar.gz HEAD
+          cp scripts/install.sh dist/install.sh
+          "$binary" --version | cut -d ' ' -f 2 > dist/version
+          git rev-parse HEAD > dist/revision
+          (cd dist && sha256sum nexus-*.tar.gz > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with: { name: package-${{ matrix.name }}, path: dist, retention-days: 3 }
+
+  install-update-rollback:
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 28
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with: { path: packages, pattern: package-* }
+      - name: Prepare disposable VM tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils minisign
+      - name: Verify the official Ubuntu guest image
+        run: bash scripts/fetch-release-smoke-image.sh "$RUNNER_TEMP/nexus-ubuntu"
+      - name: Sign test packages (never with the repository release key)
+        run: |
+          umask 077
+          keydir="$(mktemp -d "$RUNNER_TEMP/nexus-fixture-key.XXXXXX")"
+          trap 'rm -rf "$keydir"' EXIT
+          minisign -G -W -p "$RUNNER_TEMP/nexus-smoke.pub" -s "$keydir/fixture.key"
+          for package in packages/package-*; do
+            version="$(cat "$package/version")"
+            minisign -S -s "$keydir/fixture.key" -m "$package/SHA256SUMS" -t "nexus $version" -x "$package/SHA256SUMS.minisig"
+            minisign -V -p "$RUNNER_TEMP/nexus-smoke.pub" -m "$package/SHA256SUMS" -x "$package/SHA256SUMS.minisig"
+            (cd "$package" && sha256sum -c SHA256SUMS)
+          done
+      - name: Run stock installer, signed rollout, automatic rollback and steady rollout
+        run: |
+          python3 scripts/smoke-packaged-release.py \
+            --image "$RUNNER_TEMP/nexus-ubuntu/ubuntu-24.04-server-cloudimg-amd64.img" \
+            --baseline packages/package-baseline --candidate packages/package-candidate \
+            --public-key "$RUNNER_TEMP/nexus-smoke.pub" --evidence release-smoke-evidence
+      - name: Upload safe smoke evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: packaged-release-smoke-evidence
+          path: release-smoke-evidence
+          if-no-files-found: warn
+          retention-days: 7

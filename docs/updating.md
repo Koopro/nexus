@@ -63,3 +63,31 @@ minisign -S -s nexus-update.key -m SHA256SUMS -t "nexus 1.0.0-alpha.1"
 
 Changing the key later means every machine needs one manual `nexusctl update` (or the new
 `public_key` in its `nexus.toml`), so keep it.
+
+## Maintainer release-package smoke
+
+The **Packaged release smoke** Actions workflow tests the pinned baseline and
+candidate source revisions with the release build and packaging tools (currently
+amd64). Its preview trigger is limited to `feature/release-package-smoke`;
+there is no tag/release publish job and it does not use a production signing key.
+Update the pinned candidate and baseline in the workflow for a later release.
+Once the workflow is on the default branch it can also be started manually.
+
+It boots two independent Ubuntu systemd guests from the official image and runs
+the original release installer for the hub. An agent uses the version served by
+that hub, and the test checks first-run setup, regular panel authentication and
+the linked agent API. It then uses an ephemeral fixture signing key configured via
+`[update] public_key` and an isolated release endpoint. Both nodes use the actual
+signed self-update path; the test does not change validation or the rollback code.
+
+The first time the signed candidate is installed, the harness interrupts the
+running service three times during probation on each test guest. Real systemd
+restarts run Nexus's built-in rollback; the test checks old binary hashes and
+versions, active services, the saved layout, account/session, node registration
+and both config files. Binary rollback does not assert that the served panel or
+agent install archive reverted; the output records each observed version.
+The next signed rollout must stay up long enough for both nodes to report success.
+
+Read `packaged-release-smoke-evidence/summary.txt` in the workflow artifacts.
+This uses disposable guests and data only; it is not an update or restart test
+against an existing machine or production release.
