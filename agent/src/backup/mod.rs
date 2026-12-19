@@ -8,6 +8,7 @@
 
 pub mod api;
 mod dest;
+mod drill;
 mod engine;
 pub mod model;
 mod quiesce;

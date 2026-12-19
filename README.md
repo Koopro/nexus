@@ -219,6 +219,9 @@ integrity or a successful test restore. When container shutdown is requested, Ne
 operation rather than continuing without a verified stop. Before restoring, review the target
 machine and destination paths and explicitly confirm. See the [backup and restore guide](docs/backups.md).
 
+The optional [database restore drill](docs/restore-drill.md) can test a retained local preset
+volume in an isolated Docker container without touching the source. It is off by default.
+
 ## Storage and change timeline
 
 Open **Tools → Storage** to see available space across connected machines and flag

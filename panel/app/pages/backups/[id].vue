@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { Job } from '~/composables/docker'
+
 const { t } = useI18n()
 const route = useRoute()
 const toast = useToast()
@@ -95,6 +97,19 @@ function restoreStarted(j: string) {
   follow(j, t('backups.restore.title', { name }))
 }
 
+const drillArchive = ref<BackupArchive | null>(null)
+const drillOpen = ref(false)
+const drillJob = ref<string | null>(null)
+const drillOutcome = ref<Job | null>(null)
+function openDrill(a: BackupArchive) {
+  if (drillArchive.value?.name !== a.name) {
+    drillJob.value = null
+    drillOutcome.value = null
+  }
+  drillArchive.value = a
+  drillOpen.value = true
+}
+
 const menu = computed(() => [
   [
     { label: t('common.edit'), icon: 'i-lucide-pencil', onSelect: edit },
@@ -177,14 +192,18 @@ const menu = computed(() => [
             </div>
             <UAlert v-if="archivesError" class="mt-3" color="error" variant="subtle" icon="i-lucide-circle-x" :title="t('backups.archivesFailed')" :description="archivesError" />
             <ul v-else-if="archives?.length" class="mt-3 divide-y divide-default overflow-hidden rounded-xl border border-default">
-              <li v-for="a in archives" :key="a.name" class="flex items-center gap-3 px-4 py-2.5">
+              <li v-for="a in archives" :key="a.name" class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-2.5 lg:grid-cols-[auto_minmax(0,1fr)_auto_auto]">
                 <UIcon name="i-lucide-archive" class="size-4 shrink-0 text-muted" />
                 <div class="min-w-0 flex-1">
                   <p class="truncate text-sm">{{ dateTime(a.time) }}</p>
                   <p class="truncate font-mono text-xs text-muted">{{ a.name }}</p>
                 </div>
                 <span class="num text-sm text-muted">{{ formatBytes(a.size) }}</span>
-                <UButton v-if="can('admin')" icon="i-lucide-archive-restore" color="neutral" variant="outline" size="sm" :label="t('backups.restore.button')" :disabled="!!p.running" @click="restoring = a" />
+                <div v-if="can('admin')" class="col-span-3 flex flex-wrap justify-end gap-2 lg:col-span-1">
+                  <UButton v-if="p.restore_drill && a.drill_volumes?.length" icon="i-lucide-flask-conical" color="neutral" variant="outline" size="sm"
+                    :label="t('backups.drill.button')" :disabled="!!p.running" @click="openDrill(a)" />
+                  <UButton icon="i-lucide-archive-restore" color="neutral" variant="outline" size="sm" :label="t('backups.restore.button')" :disabled="!!p.running" @click="restoring = a" />
+                </div>
               </li>
             </ul>
             <p v-else-if="archives" class="mt-3 text-sm text-muted">{{ t('backups.noArchives') }}</p>
@@ -221,6 +240,11 @@ const menu = computed(() => [
       <UModal v-model:open="restoreOpen" :title="t('backups.restore.heading')" :ui="{ content: 'sm:max-w-2xl' }">
         <template #body>
           <BackupRestore v-if="p && restoring" :plan="p" :archive="restoring" @started="restoreStarted" @cancel="restoring = null" />
+        </template>
+      </UModal>
+      <UModal v-model:open="drillOpen" :title="t('backups.drill.title')" :description="t('backups.drill.subtitle')" :ui="{ content: 'sm:max-w-2xl' }">
+        <template #body>
+          <BackupDrill v-if="p && drillArchive" :key="drillArchive.name" v-model:job-id="drillJob" v-model:outcome="drillOutcome" :plan="p" :archive="drillArchive" :active="drillOpen" @close="drillOpen = false" />
         </template>
       </UModal>
       <UModal v-model:open="deleteOpen" :title="t('backups.deleteTitle', { name: p?.name })" :description="t('backups.deleteText')">

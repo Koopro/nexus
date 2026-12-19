@@ -58,6 +58,8 @@ cat > "$tmp/nexus.toml" <<CONF
 listen = "127.0.0.1:19874"
 data_dir = "$tmp/data"
 agent_token = "synthetic-only-recovery-smoke-fixture"
+[features]
+restore_drill = true
 [panel]
 enabled = true
 [discovery]
@@ -90,7 +92,7 @@ async function request(path,method='GET',body) {
   return v
 }
 async function job(id,want) {
-  for(let i=0;i<650;i++){
+  for(let i=0;i<1000;i++){
     const j=await request('/api/nodes/local/jobs/'+id)
     if(j.state==='ok'||j.state==='failed'){
       assert.equal(j.state,want,JSON.stringify(j))
@@ -118,6 +120,31 @@ for(const engine of ['postgresql','mongodb']){
   const recovered=await request(path+'/restore','POST',{file:archive,stop_containers:true,items:[{kind:'volume',name,target:' '+target+' '}]})
   await job(recovered.job,'ok')
   assert.ok(dc('ps','-q','db'))
+  const ids = (...args) => execFileSync('docker',args,{encoding:'utf8'}).trim().split('\n').filter(Boolean).sort()
+  const resources = () => ({
+    containers: ids('ps','-aq','--filter','label=dev.koopro.nexus.restore-drill'),
+    volumes: ids('volume','ls','-q','--filter','label=dev.koopro.nexus.restore-drill'),
+  })
+  const before=resources()
+  const offer=await request(path+'/archives')
+  assert.deepEqual(offer.archives.find(a=>a.name===archive).drill_volumes,[name])
+  const payload={file:archive,volume:name,engine,database:'app',collection:'notes'}
+  const beforeSource=dc('ps','-q','db')
+  const goodDrill=await job((await request(path+'/restore-drill','POST',payload)).job,'ok')
+  assert.deepEqual(goodDrill.result,{restored:true,verified:true,cleanup:true,status:'verified',resource:null})
+  assert.deepEqual(resources(),before,'temporary resources must be removed after success')
+  const badDrill=await job((await request(path+'/restore-drill','POST',{...payload,collection:'not_present'})).job,'failed')
+  assert.deepEqual(badDrill.result,{restored:true,verified:false,cleanup:true,status:'unverified',resource:null})
+  assert.deepEqual(resources(),before,'temporary resources must be removed after a failed sample check')
+  assert.equal(dc('ps','-q','db'),beforeSource,'the live source container must not be replaced or stopped')
+  detail=await request(path)
+  assert.equal(detail.last_success,lastSuccess,'a test is not a new successful backup')
+  assert.equal(detail.history.length,1)
+  const denied=await fetch(url+path+'/restore-drill',{method:'POST',headers:{Origin:url,Cookie,'Content-Type':'application/json'},
+    body:JSON.stringify({...payload,volume:target})})
+  assert.equal(denied.status,400,'only an exact volume saved by this plan may be selected')
+  console.log(engine+': restore drill verified a sample, reported a missing sample and cleaned up both tests.')
+
 
   // A deliberately paused synthetic container must block copying and leave last success alone.
   dc('pause','db')

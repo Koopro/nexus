@@ -101,6 +101,9 @@ pub struct Features {
     /// Opt in to the local, session-admin database record browser.
     #[serde(default)]
     pub database_browser: bool,
+    /// Allow isolated, manually requested database recovery probes on the hub.
+    #[serde(default)]
+    pub restore_drill: bool,
     /// Open a shell on the host itself, as the user Nexus runs as.
     #[serde(default)]
     pub host_shell: bool,
@@ -122,6 +125,7 @@ impl Default for Features {
             docker_manage: true,
             container_exec: true,
             database_browser: false,
+            restore_drill: false,
             host_shell: false,
             power: false,
             homeassistant: true,

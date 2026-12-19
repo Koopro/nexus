@@ -69,6 +69,7 @@ export interface BackupPlan extends BackupPlanConfig {
 }
 
 export interface BackupDetail extends BackupPlan {
+  restore_drill?: boolean
   history: BackupRun[]
 }
 
@@ -77,6 +78,7 @@ export interface BackupArchive {
   size: number
   time: number
   items: BackupItem[]
+  drill_volumes?: string[]
 }
 
 export function backupFreshness(p: BackupPlan, available: boolean, now = Date.now()) {
