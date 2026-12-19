@@ -41,7 +41,7 @@ Docker, including a restore to a fresh volume. This is a reliability gate, not a
 | N08 | Redacted support export | What can I safely send when something breaks? | Draft |
 | N09 | Service passport | Where does this service run, and how do I recover it? | Draft |
 | N10 | Compose change review | What will the new Compose config actually change? | Draft |
-| N11 | Independent Nexus heartbeat | Who notices when the hub itself goes offline? | Draft · opt-in |
+| N11 | Independent Nexus heartbeat | Who notices when the hub itself goes offline? | Pilot · opt-in monitor preset |
 | N12 | Visual Compose configurator | Can I configure and start a real stack without writing YAML from scratch? | Draft |
 | N13 | Image discovery | Which Docker Hub image should I use for this service? | Draft |
 
@@ -163,16 +163,10 @@ Docker, including a restore to a fresh volume. This is a reliability gate, not a
 
 ### N11 · Independent Nexus heartbeat
 
-- **Screen:** An optional **Hub heartbeat** card: last seen by the receiver, expected interval
-  and which receiver currently checks it. Include a way to test an alert without taking down Nexus.
-- **Behavior:** Use an existing independent host or monitor as the receiver. An outbound,
-  authenticated, minimal heartbeat is enough. Consecutive misses can trigger an alert and
-  one notification on recovery; don't announce single missed intervals as outages.
-  A receiver on the same power or network may go down with the hub, so show the limitation.
-- **Not in v1:** A proprietary relay, public admin endpoint, remote restart or actions that
-  change network settings automatically.
-- **Done when:** A disposable hub can be stopped and restarted and the independent receiver
-  reports exactly one outage and one recovery.
+- **Screen:** On the second hub, an optional **Watch another Nexus hub** preset in Add monitor. The resulting monitor shows the last check, interval and history; the existing channel test sends a test notification without restarting a hub.
+- **Behavior:** An existing independent Nexus hub makes a minimal pull check over a private LAN or VPN, using the existing HTTP monitor and notification channel. Three consecutive failures by default trigger one outage notification; the next success triggers one recovery notification. Sharing a host, power or network may take both offline.
+- **Not in v1:** A proprietary relay, public admin endpoint, remote restart or actions that change network settings automatically.
+- **Done when:** A disposable hub can be stopped and restarted and the independent receiver reports exactly one outage and one recovery. See [the setup and smoke test](monitoring.md#watch-a-nexus-hub-from-a-second-hub).
 
 ### N12 · Visual Compose configurator
 

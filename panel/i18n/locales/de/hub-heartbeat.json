@@ -1,0 +1,12 @@
+{
+  "hub-heartbeat": {
+    "title": "Anderen Nexus-Hub überwachen",
+    "description": "Richte den Check auf einem zweiten Nexus-Hub ein und gib die private LAN- oder VPN-Adresse des Haupt-Hubs ein. Ein gemeinsamer Host, Stromanschluss oder Netzwerkpfad kann beide gleichzeitig ausfallen lassen. Die Vorlage speichert den Monitor nicht und plant noch keine regelmäßige Prüfung.",
+    "url": "Adresse des Haupt-Hubs",
+    "placeholder": "https://nexus-haupt.home.arpa",
+    "apply": "Hub-Vorlage übernehmen",
+    "invalid": "Gib die HTTP- oder HTTPS-Adresse des Hubs ohne Pfad, Abfrage, Fragment oder Zugangsdaten ein.",
+    "sameHost": "Gib einen anderen Hub ein. Dieser Hub und Loopback-Adressen sind nicht unabhängig.",
+    "monitorName": "Nexus-Hub: {host}"
+  }
+}

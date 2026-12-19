@@ -45,3 +45,33 @@ History lives in `data_dir/monitoring/<id>.jsonl` (one line per check) and `<id>
 
 Nexus has no importer yet. Re-create monitors in the panel; the types and options map one to one
 for HTTP, keyword, TCP, ping, DNS and Docker.
+
+## Watch a Nexus hub from a second hub
+
+The main hub cannot deliver its own outage alert. On an **already set-up Nexus hub on a
+different machine**, open **Monitors → Add monitor → Watch another Nexus hub**. Enter the
+main hub's private LAN or VPN address. Apply the preset, choose the second hub's notification
+channel, run **Test** to check reachability, then add the monitor. No monitor is created just
+by opening or applying the preset. The monitor detail on the second hub shows recent checks,
+their timing and the outage history. Use **Notifications → Send test** there to test delivery
+without stopping either hub.
+
+The preset is a normal HTTP GET to the main hub's existing `/api/setup` route. It needs HTTP
+200 and the small Nexus setup response marker, not a password or API token. The unauthenticated
+response only reports whether initial setup is needed. It checks hub reachability, not the
+health of its agents or whether an admin can still sign in. The default is one check per
+minute, a five-second timeout and two retries: only the **third consecutive failure** is
+an outage. The receiving hub sends one down alert and one recovery alert when the hub
+answers the check again. No additional workers or permissions are required.
+
+Keep both hubs on a trusted LAN or VPN and keep their panels private. If the main hub
+restricts inbound traffic, make sure the watcher is already allowed; do not expose the
+panel to the Internet or disable TLS verification. Use a direct private address when possible;
+if you already use a reverse proxy, it must not cache `/api/setup`. The preset rejects obvious same-host
+and loopback addresses, but DNS aliases are not proof of independence. A shared physical
+host, power supply, network path or alert destination can take out both hubs. Use a
+notification channel that stays reachable if the main hub is unavailable.
+
+Development smoke: `python3 scripts/smoke-hub-heartbeat.py /path/to/nexus` uses two real
+loopback-bound Nexus processes with separate state and a synthetic local webhook. They
+are separate processes, not separate physical hosts. Network discovery and update checks are disabled.

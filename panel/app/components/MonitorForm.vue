@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { otherHubMonitor } from '~/utils/hubHeartbeat'
+
 /** Add or edit a monitor, with a "Test" button that runs the check once without saving. */
 const props = defineProps<{ monitor?: Monitor | null; notifiers: Notifier[] }>()
 const emit = defineEmits<{ saved: [Monitor]; cancel: [] }>()
@@ -78,6 +80,20 @@ const saving = ref(false)
 const testing = ref(false)
 const result = ref<{ ok: boolean; ms?: number; message: string; cert_days?: number | null } | null>(null)
 
+const presetOpen = ref(false)
+const targetHub = ref('')
+const preset = computed(() => otherHubMonitor(targetHub.value, import.meta.client ? window.location.hostname : ''))
+
+function applyHubPreset() {
+  const built = preset.value
+  if (!built.ok) return
+  Object.assign(form, built.check)
+  if (!form.name.trim()) form.name = t('hub-heartbeat.monitorName', { host: built.host })
+  presetOpen.value = false
+  result.value = null
+}
+
+
 async function test() {
   testing.value = true
   result.value = null
@@ -107,6 +123,24 @@ async function save() {
 
 <template>
   <form class="space-y-4" @submit.prevent="save">
+    <div v-if="!monitor?.id" class="rounded-lg border border-default px-3 py-2">
+      <UButton
+        type="button" color="neutral" variant="ghost" icon="i-lucide-heart-pulse"
+        :aria-expanded="presetOpen" :label="t('hub-heartbeat.title')" @click="presetOpen = !presetOpen"
+      />
+      <div v-if="presetOpen" class="space-y-3 px-1 pb-2 pt-1">
+        <p class="text-sm text-muted">{{ t('hub-heartbeat.description') }}</p>
+        <UFormField :label="t('hub-heartbeat.url')">
+          <UInput v-model="targetHub" :placeholder="t('hub-heartbeat.placeholder')" class="w-full font-mono" />
+        </UFormField>
+        <p v-if="targetHub.trim() && !preset.ok" class="text-sm text-error" role="status">
+          {{ t(`hub-heartbeat.${preset.reason}`) }}
+        </p>
+        <UButton type="button" variant="soft" :label="t('hub-heartbeat.apply')" :disabled="!preset.ok" @click="applyHubPreset" />
+      </div>
+    </div>
+
+
     <UFormField :label="t('uptime.form.type')">
       <div class="grid grid-cols-5 gap-1.5">
         <button

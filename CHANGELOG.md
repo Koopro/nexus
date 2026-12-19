@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.0-alpha.9 (2026-12-19)
+
+- Fail backups and restores before copying when a requested Docker stop cannot be confirmed; restart containers already stopped and report failures.
+- Add an optional independent Nexus hub monitor preset using existing Uptime checks and notifications.
+
 ## 1.0.0-alpha.8 (2026-12-19)
 
 - Add an optional local record browser for PostgreSQL and MongoDB presets, with bounded reads and scoped single-field edits without storing credentials.

@@ -48,7 +48,8 @@ machine and a web panel on one of them, and it needs less memory than any one of
   <tr>
     <td valign="top">
       <img src="docs/assets/icons/activity.svg" width="22" align="left">&nbsp;<b>Uptime monitors</b><br>
-      HTTP, TCP, ping, DNS and container checks, maintenance windows and public status pages.
+      HTTP, TCP, ping, DNS and container checks, maintenance windows and public status pages. An optional
+      <a href="docs/monitoring.md#watch-a-nexus-hub-from-a-second-hub">second-hub monitor</a> can watch the main hub over your LAN or VPN.
     </td>
     <td valign="top">
       <img src="docs/assets/icons/bell.svg" width="22" align="left">&nbsp;<b>Alerts</b><br>

@@ -1,0 +1,12 @@
+{
+  "hub-heartbeat": {
+    "title": "Watch another Nexus hub",
+    "description": "Set this up on a second Nexus hub and enter the main hub's private LAN or VPN address. If both share a machine, power or network, a common outage can stop both. Applying the preset does not save or schedule the monitor.",
+    "url": "Main hub address",
+    "placeholder": "https://nexus-main.home.arpa",
+    "apply": "Use hub monitor preset",
+    "invalid": "Use the hub's HTTP or HTTPS address without a path, query, fragment or credentials.",
+    "sameHost": "Enter a different hub. The receiving hub and loopback addresses are not independent.",
+    "monitorName": "Nexus hub: {host}"
+  }
+}
