@@ -25,6 +25,11 @@ Docker, including a restore to a fresh volume. This is a reliability gate, not a
 | N06 | Database editor polish | Can I edit a value without thinking about JSON syntax? | Draft |
 | N07 | Jellyfin health card | Is Jellyfin up, and is transcoding adding load? | Draft |
 | N08 | Redacted support export | What can I safely send when something breaks? | Draft |
+| N09 | Service passport | Where does this service run, and how do I recover it? | Draft |
+| N10 | Compose change review | What will the new Compose config actually change? | Draft |
+| N11 | Independent Nexus heartbeat | Who notices when the hub itself goes offline? | Draft · opt-in |
+| N12 | Visual Compose configurator | Can I configure and start a real stack without writing YAML from scratch? | Draft |
+| N13 | Image discovery | Which Docker Hub image should I use for this service? | Draft |
 
 ## First-pass designs
 
@@ -115,6 +120,85 @@ Docker, including a restore to a fresh volume. This is a reliability gate, not a
 - **Not in v1:** Uploading logs, collecting packet captures or sending a report automatically.
 - **Done when:** Synthetic secrets and private identifiers placed in source data cannot appear
   in the default report; the displayed preview matches the download.
+
+### N09 · Service passport
+
+- **Screen:** A **Service info** section on a stack/service: machine, links, related volumes,
+  confirmed backup plans, and a short operator note such as “Check the media mount after a move.”
+- **Behavior:** Reuse existing container/volume information and allow manual links. Match
+  backup plans only when the protected volume is explicitly included; a stack-file backup
+  does not imply the application's volume is protected. Respect the viewer's access.
+- **Not in v1:** Credentials, editable secrets, automatic recovery scripts or inferred coverage.
+- **Done when:** Jellyfin can show its host, media volume and backup coverage, with an explicit
+  **Not linked** state rather than a false confirmation.
+
+### N10 · Compose change review
+
+- **Screen:** A small summary while editing and a separate review before deploy. Use concrete
+  changes such as **New host binding: 8080 → 80**, **Named volume changes** or
+  **Container now requests privileged mode**. Do not equate any host binding with Internet exposure.
+- **Behavior:** Compare the saved and proposed Compose models after normal config resolution.
+  Show image/tag changes, network modes, port bindings, mounts and security-sensitive settings
+  in addition to the YAML diff. Do not return or log resolved secret values. If the running
+  state cannot be compared or custom YAML cannot be interpreted, label that explicitly.
+  Keep saving a draft separate from approval to deploy; require explicit review for risky changes.
+- **Not in v1:** Automatic rollback, volume deletion, viewing resolved secrets or claiming a
+  static diff proves the app will start.
+- **Done when:** A port added by an environment variable is visible before deploy, a changed
+  volume is called out, and passwords are absent from review/API output and logs.
+
+### N11 · Independent Nexus heartbeat
+
+- **Screen:** An optional **Hub heartbeat** card: last seen by the receiver, expected interval
+  and which receiver currently checks it. Include a way to test an alert without taking down Nexus.
+- **Behavior:** Use an existing independent host or monitor as the receiver. An outbound,
+  authenticated, minimal heartbeat is enough. Consecutive misses can trigger an alert and
+  one notification on recovery; don't announce single missed intervals as outages.
+  A receiver on the same power or network may go down with the hub, so show the limitation.
+- **Not in v1:** A proprietary relay, public admin endpoint, remote restart or actions that
+  change network settings automatically.
+- **Done when:** A disposable hub can be stopped and restarted and the independent receiver
+  reports exactly one outage and one recovery.
+
+### N12 · Visual Compose configurator
+
+- **Screen:** **Docker → Stacks → New stack → Visual setup**. Choose the node and name, add
+  one or more services, set images and tags, environment variables, ports, named volumes and
+  service-to-service networks. Keep a generated `compose.yaml` preview visible. A YAML mode
+  stays available for advanced stacks. [Dockge](https://github.com/louislam/dockge) is the
+  reference for the stack-first workflow, not a feature-by-feature target.
+- **Behavior:** Use Nexus's existing Compose runner and roles for validation, save as draft,
+  start, stop and logs. A draft does not pull or start anything. Generated services have no
+  published host ports or privileged mode by default. Review the resolved plan (N10), then
+  choose **Start stack**. Preserve existing volumes and don't silently drop YAML options:
+  unsupported configs stay in the YAML editor rather than being round-tripped through the form.
+- **Not in v1:** A full visual editor for every Compose directive, arbitrary remote imports,
+  a new scheduler, automatic pulls from search or automatic volume cleanup.
+- **Done when:** An operator can compose a two-service test stack, save it without starting
+  anything, review and start it, and later stop it without losing named-volume data.
+
+### N13 · Docker Hub image discovery
+
+- **Screen:** A picker in the configurator and on the Images page. Search by name and browse
+  **Popular** and **Official** collections. Each result shows repository namespace, publisher
+  badge where supplied, a popularity signal with its label, and supported tags/platforms where
+  metadata is available.
+- **Behavior:** Use [Docker Hub search](https://docs.docker.com/docker-hub/image-library/search/)
+  for public repositories and only show ranking or badges supported by the selected interface.
+  Popularity is not a security rating. Fetch on demand, use a small bounded cache, and show
+  rate limits or unavailable metadata without blocking manual image entry. Show the selected
+  tag, resolve it to a digest where possible, and warn when the target node's platform does
+  not match. Selecting a result only fills the configurator; it doesn't pull or run the image.
+- **Not in v1:** Mirroring registries, crawling Docker Hub, searching private registries or
+  recommending untrusted images as inherently safe.
+- **Done when:** The user can find an official test image, see its exact source and tag,
+  add it to a draft without pulling, and still type a repository manually if discovery is down.
+
+### How N10, N12 and N13 fit together
+
+**Find an image → configure one or more services → save the draft → review changes → start.**
+Keep manual image entry and YAML usable at every step. Design the first vertical slice around
+one two-service stack before deciding which advanced Compose controls need forms.
 
 ## Add an idea
 
