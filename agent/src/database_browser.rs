@@ -242,6 +242,16 @@ async fn run(
             "Database request failed. Check the account, its grants and the preset; large results are limited.",
         )
     })?;
+    if let Some(reason) = value.get("database_error").and_then(Value::as_str) {
+        let message = match reason {
+            "input" => "The MongoDB client could not read its request.",
+            "connect" => "Could not connect to MongoDB.",
+            "auth" => "MongoDB did not accept the database account.",
+            "grants" => "MongoDB requires a limited role for this database.",
+            _ => "MongoDB could not complete the request.",
+        };
+        return Err(AppError::bad_request(message));
+    }
     if value.get("conflict").and_then(Value::as_bool) == Some(true) {
         return Err(AppError::new(
             StatusCode::CONFLICT,
@@ -388,27 +398,24 @@ fn mongo(req: Request) -> AppResult<(Vec<String>, String, &'static str)> {
         }
     };
     let data = json!({"username":req.username,"password":req.password,"database":req.database,"op":op});
-    let arg = hex::encode(serde_json::to_vec(&data).map_err(|_| AppError::bad_request("Invalid data."))?);
-    let script = format!(
-        "const q=JSON.parse(Buffer.from('{arg}','hex').toString('utf8'));\n{}",
-        include_str!("database_browser_mongo.js")
-    );
+    let input = serde_json::to_string(&data).map_err(|_| AppError::bad_request("Invalid data."))?;
     let argv = [
         "timeout",
         "9",
         "env",
         "HOME=/tmp",
+        "DO_NOT_TRACK=1",
         "mongosh",
         "--nodb",
         "--norc",
         "--quiet",
-        "--file",
-        "/dev/stdin",
+        "--eval",
+        include_str!("database_browser_mongo.js"),
     ]
     .into_iter()
     .map(str::to_owned)
     .collect();
-    Ok((argv, script, "mongodb"))
+    Ok((argv, input, "mongodb"))
 }
 
 #[cfg(test)]

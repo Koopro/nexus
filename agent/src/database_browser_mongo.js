@@ -1,14 +1,22 @@
+let phase = 'input';
 try {
+  const q = JSON.parse(require('node:fs').readFileSync(0,'utf8'));
+  phase = 'connect';
   const d = new Mongo('mongodb://127.0.0.1:27017/?directConnection=true&serverSelectionTimeoutMS=2500').getDB(q.database);
-  d.auth(q.username, q.password);
-  const roles = d.runCommand({ connectionStatus: 1, showPrivileges: true }).authInfo.authenticatedUserPrivileges;
-  if (!roles.length || roles.some(p => p.resource.db !== q.database || p.actions.some(a => !['find','update','listCollections'].includes(a)))) quit(2);
+  phase = 'auth';
+  const auth = d.auth(q.username, q.password);
+  if (auth !== 1 && auth !== true && auth?.ok !== 1) throw new Error();
+  phase = 'grants';
+  const roles = d.runCommand({connectionStatus:1,showPrivileges:true}).authInfo.authenticatedUserPrivileges;
+  if (!roles.length || roles.some(p => p.resource.db !== q.database || p.actions.some(a => !['find','update','listCollections'].includes(a)))) throw new Error();
+  phase = 'operation';
   const op = q.op;
   let result;
   const encode = v => EJSON.stringify(v,{relaxed:false});
   if (op.kind === 'list') {
-    const infos = d.getCollectionInfos({type:'collection'}, true, true);
-    result = {objects:infos.slice(0,200).map(info=>({schema:q.database,name:info.name}))};
+    const listed = d.runCommand({listCollections:1,nameOnly:true,authorizedCollections:true,filter:{type:'collection'},cursor:{batchSize:200}});
+    if (listed.ok!==1) throw new Error();
+    result={objects:listed.cursor.firstBatch.map(info=>({schema:q.database,name:info.name}))};
   } else {
     const coll = d.getCollection(op.table);
     if (op.kind === 'rows') {
@@ -21,11 +29,11 @@ try {
       const filter = {_id: {$eq:EJSON.parse(op.id,{relaxed:false})}, [op.field]:{$exists:true},
         $expr:{$eq:['$'+op.field,{$literal:expected}]}};
       const updated = d.runCommand({update:op.table, updates:[{q:filter,u:{$set:{[op.field]:next}},multi:false,upsert:false}],maxTimeMS:3500});
-      if (updated.ok !== 1 || updated.writeErrors?.length || updated.writeConcernError) quit(2);
+      if (updated.ok!==1 || updated.writeErrors?.length || updated.writeConcernError) throw new Error();
       result={conflict:updated.n!==1};
     }
   }
   print(JSON.stringify(result));
 } catch (_) {
-  quit(2);
+  print(JSON.stringify({database_error:phase}));
 }
