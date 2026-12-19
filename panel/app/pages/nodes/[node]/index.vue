@@ -86,6 +86,7 @@ const powerItems = computed(() => [
     <template #header>
       <NodeShell :node="node">
         <template #right>
+          <SupportSummary :node="node" />
           <UDropdownMenu v-if="info?.features.power" :items="powerItems" :content="{ align: 'end' }">
             <UButton icon="i-lucide-power" :label="t('node.power.label')" color="neutral" variant="ghost" />
           </UDropdownMenu>

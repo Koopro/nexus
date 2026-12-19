@@ -85,6 +85,13 @@ for the current page; Nexus does not store it in configuration or log it. Discon
 
 You can view tables and documents, filter the current page and save one existing scalar
 field at a time. Keys, nested fields, inserts, deletes and schema changes are not exposed.
-An intervening change to the same field causes a conflict instead of silently overwriting it.
+Enter strings as plain text, use the toggle for booleans, and edit numbers or null
+in JSON mode without losing numeric precision. A newer database value causes a
+conflict, not a silent overwrite. **Reload current value** rereads the displayed
+page and keeps your draft in the dialog. If the exact field is still on that page
+and editable, review its current value before choosing **Use current value as the
+baseline**. That does not save anything; press **Save field** separately. If the
+field is missing or has moved to another page, find it again rather than retrying
+against the wrong row.
 There are per-request limits on page size, result bytes and execution time. If a save times
 out, reload the row before retrying; the database might already have accepted the write.

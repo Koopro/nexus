@@ -1,0 +1,40 @@
+{
+  "preflight": {
+    "title": "Review update impact",
+    "intro": "Snapshot for this machine. Nothing updates until you confirm.",
+    "stack": "Stack",
+    "requested": "Requested image references",
+    "rollback": "Image rollback is not data rollback",
+    "rollbackNote": "A database migration can remain even when you start the previous image again.",
+    "loading": "Checking containers, volumes, and monitors…",
+    "inventoryUnknown": "Docker inventory unavailable. Affected services are unknown.",
+    "noTargets": "No matching existing containers. Compose may still start new services.",
+    "targets": "Potentially affected containers",
+    "running": "Currently running",
+    "stopped": "Not currently running",
+    "related": "Same stack · may be affected",
+    "current": "Current image:",
+    "volumes": "Docker volume backups",
+    "volumesUnknown": "Volumes unavailable",
+    "noVolumes": "No Docker volumes associated. This does not check bind mounts.",
+    "unavailable": "Backup status unavailable",
+    "unlinked": "No matching backup plan",
+    "noSuccess": "No successful run recorded",
+    "recorded": "Last success: {at}",
+    "monitors": "Matching Docker monitors",
+    "monitorsUnknown": "Monitor status unavailable",
+    "noMonitors": "No matching Docker monitor",
+    "more": "+ {count} more",
+    "limited": "Additional containers are not shown in this review.",
+    "limits": "The new image digest is unknown until pull. A recorded backup success does not prove recovery. Docker state may have changed since this check.",
+    "apply": "Start update",
+    "status": {
+      "up": "Up",
+      "down": "Down",
+      "pending": "Pending",
+      "maintenance": "Maintenance",
+      "paused": "Paused",
+      "unknown": "Unknown"
+    }
+  }
+}

@@ -166,7 +166,7 @@ async fn build(
             Item::Nexus => {
                 let cfg = state.backups.config_path.clone();
                 let data = state.cfg.data_dir.clone();
-                let skip = vec![scratch(state)];
+                let skip = vec![scratch(state), data.join(crate::jellyfin::SETTINGS_FILE)];
                 let t = tar.clone();
                 tokio::task::spawn_blocking(move || -> anyhow::Result<()> {
                     let mut g = t.lock().unwrap();

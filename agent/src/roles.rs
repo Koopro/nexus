@@ -36,6 +36,9 @@ pub fn required(method: &Method, path: &str) -> Option<Role> {
     if path == "/api/nodes" || (path.starts_with("/api/nodes/") && agent_path(path).is_none()) {
         return Some(if is_read(method) { Role::Viewer } else { Role::Admin });
     }
+    if path.starts_with("/api/monitors/") && path.ends_with("/jellyfin-playback") {
+        return Some(Role::Admin);
+    }
     // Notification channels hold webhook URLs, tokens and mail passwords (the list shows
     // them redacted).
     if path.starts_with("/api/notifiers") {
@@ -72,6 +75,10 @@ pub fn required(method: &Method, path: &str) -> Option<Role> {
         // Only the hub's rollout sends archives (with the agent token); never from the panel.
         if p.starts_with("/api/v1/update/") {
             return Some(Role::Admin);
+        }
+        // Optional outbound Docker Hub discovery is limited to Docker operators.
+        if matches!(p.as_str(), "/api/v1/images/discovery" | "/api/v1/images/discovery/tags") {
+            return Some(Role::Operator);
         }
         // Registry logins hold passwords.
         if p.starts_with("/api/v1/registries") {
@@ -129,6 +136,8 @@ mod tests {
         assert_eq!(r(Method::POST, "/api/account/password"), None);
         assert_eq!(r(Method::POST, "/api/auth/logout"), None);
         assert_eq!(r(Method::GET, "/api/nodes/local/registries"), Some(Admin));
+        assert_eq!(r(Method::GET, "/api/nodes/local/images/discovery"), Some(Operator));
+        assert_eq!(r(Method::GET, "/api/v1/images/discovery/tags"), Some(Operator));
         assert_eq!(r(Method::POST, "/api/nodes/local/homeassistant"), Some(Admin));
         assert_eq!(r(Method::PUT, "/api/nodes/local/homeassistant/abc"), Some(Admin));
         assert_eq!(
@@ -141,6 +150,7 @@ mod tests {
         assert_eq!(r(Method::GET, "/api/notifiers"), Some(Viewer));
         assert_eq!(r(Method::POST, "/api/notifiers"), Some(Admin));
         assert_eq!(r(Method::POST, "/api/monitors"), Some(Operator));
+        assert_eq!(r(Method::POST, "/api/monitors/sample/jellyfin-playback"), Some(Admin));
         assert_eq!(r(Method::GET, "/api/backups/x/archives"), Some(Viewer));
         assert_eq!(r(Method::POST, "/api/backups/x/run"), Some(Operator));
         assert_eq!(r(Method::POST, "/api/backups/x/restore"), Some(Admin));

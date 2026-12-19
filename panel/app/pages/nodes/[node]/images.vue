@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { UpdateScope } from '~/utils/updatePreflight'
 import type { DockerUsage, ImageRow, RegistryRow, UpdateStatus } from '~/composables/docker'
 
 const route = useRoute()
@@ -38,6 +39,12 @@ function statusOf(img: ImageRow) {
 
 // Pull
 const pullName = ref('')
+const discoveryOpen = ref(false)
+const discoveryMounted = ref(false)
+function showDiscovery() {
+  discoveryMounted.value = true
+  discoveryOpen.value = true
+}
 function pull() {
   const image = pullName.value.trim()
   if (!image) return
@@ -50,17 +57,18 @@ function pull() {
 function checkUpdates() {
   runner.start('images/updates', { force: true }, () => refreshAll())
 }
-const updateTarget = ref<string | null>(null)
+const updateScope = shallowRef<UpdateScope | null>(null)
+const { can } = useMe()
+const canUpdate = computed(() => canManage.value && can('operator'))
 function runUpdate() {
-  const image = updateTarget.value
-  updateTarget.value = null
-  if (image) runner.start('images/update', { image }, () => refreshAll())
+  const scope = updateScope.value
+  updateScope.value = null
+  if (canUpdate.value && scope?.kind === 'images') updateReviewed(scope.refs)
 }
-async function updateAll() {
-  for (const u of available.value) {
-    const id = await runner.start('images/update', { image: u.image }, () => refreshAll())
-    if (!id) break
-    // One at a time: wait for this one before the next.
+async function updateReviewed(refs: string[]) {
+  for (const image of refs) {
+    const id = await runner.start('images/update', { image }, () => refreshAll())
+    if (!id || refs.length === 1) break
     await new Promise<void>((resolve) => {
       const stop = watch(runner.open, (o) => {
         if (!o) {
@@ -177,11 +185,12 @@ async function removeRegistry(r: RegistryRow) {
             <UInput v-model="pullName" icon="i-lucide-download" :placeholder="t('docker.images.pullPlaceholder')" class="w-56 font-mono" />
             <UButton type="submit" color="neutral" variant="outline" :label="t('docker.images.pull')" :disabled="!pullName.trim()" />
           </form>
+          <UButton v-if="canManage" icon="i-lucide-search" color="neutral" variant="outline" :label="t('composeBuilder.discovery.open')" @click="showDiscovery" />
           <div class="ml-auto flex items-center gap-2">
             <span v-if="updates.data.value?.length" class="text-sm" :class="available.length ? 'font-medium text-warning' : 'text-muted'">
               {{ available.length ? t('docker.images.updatesFound', available.length) : t('docker.images.upToDate') }}
             </span>
-            <UButton v-if="available.length > 1 && canManage" icon="i-lucide-arrow-up-circle" :label="t('docker.images.updateAll')" @click="updateAll" />
+            <UButton v-if="available.length > 1 && canUpdate" icon="i-lucide-arrow-up-circle" :label="t('docker.images.updateAll')" @click="updateScope = { kind: 'images', refs: available.map(u => u.image) }" />
             <UButton icon="i-lucide-refresh-cw" color="neutral" variant="outline" :label="t('docker.images.checkUpdates')" @click="checkUpdates" />
           </div>
         </div>
@@ -213,13 +222,13 @@ async function removeRegistry(r: RegistryRow) {
                 <UIcon name="i-lucide-circle-help" class="size-4 text-dimmed" />
               </UTooltip>
               <UButton
-                v-else-if="statusOf(img)!.update && canManage"
+                v-else-if="statusOf(img)!.update && canUpdate"
                 size="sm"
                 color="warning"
                 variant="subtle"
                 icon="i-lucide-arrow-up-circle"
                 :label="t('docker.images.update')"
-                @click="updateTarget = statusOf(img)!.image"
+                @click="updateScope = { kind: 'images', refs: [statusOf(img)!.image] }"
               />
             </template>
             <UTooltip v-if="canManage" :text="t('docker.remove')">
@@ -229,20 +238,10 @@ async function removeRegistry(r: RegistryRow) {
         </ul>
       </div>
 
+      <LazyHubImagePicker v-if="canManage && discoveryMounted" v-model:open="discoveryOpen" :node="node" @choose="v => pullName = v" />
       <JobModal v-model:open="runner.open.value" :node="node" :job="runner.job.value" @finished="runner.finished" />
 
-      <UModal :open="!!updateTarget" :title="t('docker.images.updateTitle', { image: updateTarget ?? '' })" @update:open="(o) => !o && (updateTarget = null)">
-        <template #body>
-          <p class="text-sm text-muted">{{ t('docker.images.updateNote', { image: updateTarget ?? '' }) }}</p>
-          <p v-if="updateTarget && updateFor.get(updateTarget)?.containers.length" class="mt-3 font-mono text-xs text-dimmed">{{ updateFor.get(updateTarget)!.containers.join(', ') }}</p>
-        </template>
-        <template #footer>
-          <div class="flex w-full justify-end gap-2">
-            <UButton color="neutral" variant="ghost" :label="t('common.cancel')" @click="updateTarget = null" />
-            <UButton icon="i-lucide-arrow-up-circle" :label="t('docker.images.update')" @click="runUpdate" />
-          </div>
-        </template>
-      </UModal>
+      <UpdatePreflight :node="node" :scope="updateScope" :enabled="canUpdate" @close="updateScope = null" @confirm="runUpdate" />
 
       <UModal :open="!!removeTarget" :title="t('docker.images.removeImageTitle', { name: removeTarget?.tags[0] ?? removeTarget?.id.slice(7, 19) ?? '' })" @update:open="(o) => !o && (removeTarget = null)">
         <template #body>

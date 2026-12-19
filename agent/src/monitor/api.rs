@@ -323,6 +323,9 @@ async fn monitor_detail(State(st): State<AppState>, Path(id): Path<String>) -> A
     let l = live.get(&id);
     let t = now();
     let mut v = summary(m, l, &store, t, 100);
+    if st.jellyfin.as_ref().is_some_and(|j| j.matches(&id, &m.check)) {
+        v["jellyfin_playback"] = json!(true);
+    }
     if let Some(l) = l {
         v["uptime_7d"] = json!(l.uptime(t - 7 * 86_400));
         v["avg_ms_7d"] = json!(l.avg_ms(t - 7 * 86_400).map(f64::round));

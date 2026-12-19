@@ -18,7 +18,16 @@ const fromDatabases = route.query.from === 'databases'
 const back = computed(() => fromDatabases ? '/databases' : `/nodes/${node.value}/stacks`)
 const templates = ['custom', 'postgresql', 'mongodb'] as const
 const generated = computed(() => template.value === 'custom' ? null : databaseCompose(template.value))
-const payload = computed(() => generated.value ?? compose.value)
+const editorMode = ref<'yaml' | 'visual'>('yaml')
+const visual = ref('')
+const visualActive = computed(() => template.value === 'custom' && editorMode.value === 'visual')
+const payload = computed(() => generated.value ?? (visualActive.value ? visual.value : compose.value))
+const inspectOpen = ref(false)
+const visualBuilderMounted = ref(false)
+function switchMode(mode: 'yaml' | 'visual') {
+  if (mode === 'visual') visualBuilderMounted.value = true
+  editorMode.value = mode
+}
 const deploy = ref(true)
 const busy = ref(false)
 const error = ref<string | null>(null)
@@ -34,7 +43,7 @@ async function submit() {
   try {
     const res = await api<{ name: string; job: string | null }>(nodePath(node.value, 'stacks'), {
       method: 'POST',
-      body: { name: name.value, compose: payload.value, env: generated.value === null ? env.value : '', deploy: deploy.value },
+      body: { name: name.value, compose: payload.value, env: generated.value === null && !visualActive.value ? env.value : '', deploy: !visualActive.value && deploy.value },
     })
     created.value = res.name
     if (res.job) {
@@ -95,13 +104,25 @@ watch(runner.open, (o) => {
             <UTextarea :model-value="generated" readonly :rows="12" class="w-full font-mono" />
           </UFormField>
         </template>
-        <StackEditor v-else v-model:compose="compose" v-model:env="env" />
+        <template v-if="generated === null">
+          <div class="space-y-2">
+            <div class="flex flex-wrap gap-2">
+              <UButton type="button" icon="i-lucide-code-xml" :label="t('composeBuilder.visual.yaml')" :aria-pressed="!visualActive" :variant="visualActive ? 'outline' : 'solid'" :color="visualActive ? 'neutral' : 'primary'" @click="switchMode('yaml')" />
+              <UButton type="button" icon="i-lucide-layout-template" :label="t('composeBuilder.visual.mode')" :aria-pressed="visualActive" :variant="visualActive ? 'solid' : 'outline'" :color="visualActive ? 'primary' : 'neutral'" @click="switchMode('visual')" />
+            </div>
+            <p class="text-sm text-muted">{{ t('composeBuilder.visual.modeHint') }}</p>
+          </div>
+          <StackEditor v-if="!visualActive" v-model:compose="compose" v-model:env="env" />
+        </template>
+        <LazyStackVisualBuilder v-if="visualBuilderMounted" v-show="visualActive" v-model="visual" :node="node" />
         <UAlert v-if="error" color="error" variant="subtle" icon="i-lucide-circle-alert" :description="error" class="whitespace-pre-wrap" />
         <div class="flex flex-wrap items-center gap-4">
-          <UButton type="submit" icon="i-lucide-rocket" :label="t('docker.stacks.createBtn')" :loading="busy" :disabled="!canManage || !nameOk || !payload.trim()" />
-          <UCheckbox v-model="deploy" :label="t('docker.stacks.deployNow')" />
+          <UButton type="submit" :icon="visualActive ? 'i-lucide-save' : 'i-lucide-rocket'" :label="t(visualActive ? 'composeBuilder.visual.saveDraft' : 'docker.stacks.createBtn')" :loading="busy" :disabled="!canManage || !nameOk || !payload.trim()" />
+          <UButton v-if="visualActive" type="button" icon="i-lucide-list-checks" :label="t('composeBuilder.review.open')" color="neutral" variant="outline" :disabled="!payload.trim()" @click="inspectOpen = true" />
+          <UCheckbox v-else v-model="deploy" :label="t('docker.stacks.deployNow')" />
         </div>
       </form>
+      <LazyStackChangeReview v-if="visualActive && inspectOpen" v-model:open="inspectOpen" :before="null" :proposed="{ compose: visual, env: '' }" :proceeding="false" />
       <JobModal v-model:open="runner.open.value" :node="node" :job="runner.job.value" @finished="runner.finished" />
     </template>
   </UDashboardPanel>

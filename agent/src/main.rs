@@ -13,6 +13,7 @@ mod discovery;
 mod docker;
 mod error;
 mod homeassistant;
+mod jellyfin;
 mod manage;
 mod monitor;
 mod nodes;
@@ -20,6 +21,7 @@ mod power;
 mod roles;
 mod security;
 mod selfupdate;
+mod service_passport;
 mod setup;
 mod shell;
 mod system;
@@ -68,8 +70,10 @@ pub struct AppState {
     pub users: Arc<users::Users>,
     pub audit: Arc<audit::Audit>,
     pub dashboard: Arc<dashboard::Dashboard>,
+    pub service_passports: Arc<service_passport::Passports>,
     pub login_guard: Arc<security::LoginGuard>,
     pub homeassistant: Arc<homeassistant::Store>,
+    pub jellyfin: Option<Arc<jellyfin::Integration>>,
     pub monitoring: Arc<monitor::Monitoring>,
     pub wake: Arc<wake::Wake>,
     pub alerts: Arc<alerts::Alerts>,
@@ -290,8 +294,14 @@ async fn serve(config_path: PathBuf) -> anyhow::Result<()> {
         users,
         audit: Arc::new(audit::Audit::start(&cfg.data_dir)),
         homeassistant: Arc::new(homeassistant::Store::load(&cfg.data_dir)?),
+        jellyfin: if cfg.panel.enabled {
+            jellyfin::Integration::load(&cfg.data_dir).map(Arc::new)
+        } else {
+            None
+        },
         manage: manage::Manager::load(&cfg.data_dir)?,
         dashboard: dashboard::Dashboard::load(&cfg.data_dir)?,
+        service_passports: Arc::new(service_passport::Passports::load(&cfg.data_dir)),
         sessions: Arc::new(auth::Sessions::take_over(&cfg.data_dir)),
         cfg: Arc::new(cfg),
         docker,
@@ -465,10 +475,12 @@ pub fn build_app(state: AppState) -> Router {
             .route("/api/audit", get(audit::list))
             .route("/api/install", get(install_info))
             .merge(monitor::api::routes())
+            .route("/api/monitors/{id}/jellyfin-playback", post(jellyfin::measure))
             .merge(wake::routes())
             .merge(alerts::routes())
             .merge(backup::api::hub_routes())
             .merge(database_browser::routes())
+            .merge(service_passport::routes())
             .merge(manage::hub_routes())
             .merge(selfupdate::hub_routes())
             .route("/api/dashboard", get(dashboard::get).put(dashboard::put))

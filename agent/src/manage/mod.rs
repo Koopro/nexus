@@ -6,6 +6,7 @@
 pub mod autoupdate;
 mod compose;
 mod containers;
+mod image_discovery;
 mod images;
 mod jobs;
 mod registries;
@@ -113,6 +114,8 @@ pub fn routes() -> Router<AppState> {
         // Images
         .route("/api/v1/images", get(images::list))
         .route("/api/v1/images/pull", post(images::pull))
+        .route("/api/v1/images/discovery", get(image_discovery::discover))
+        .route("/api/v1/images/discovery/tags", get(image_discovery::tags))
         .route("/api/v1/images/prune", post(images::prune))
         .route(
             "/api/v1/images/updates",

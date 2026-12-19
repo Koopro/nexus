@@ -1,8 +1,10 @@
 <script setup lang="ts">
-definePageMeta({ role: 'admin' })
+import type { RecordRow } from '~/utils/databaseFieldEditor'
+import { changedFrom, draftFor, editableValue, encodedDraft, matchingField } from '~/utils/databaseFieldEditor'
+
+definePageMeta({ role: 'admin', key: route => route.fullPath })
 
 type Source = { schema: string; name: string }
-type RecordRow = { key: string | null; id: string | null; fields: Record<string, string> }
 const { t } = useI18n()
 const route = useRoute()
 const mongo = computed(() => route.query.engine === 'mongodb')
@@ -31,8 +33,21 @@ const visible = computed(() => {
 const document = ref<RecordRow | null>(null)
 const documentOpen = computed({ get: () => !!document.value, set: (open) => { if (!open) document.value = null } })
 const editor = ref<{ row: RecordRow; field: string; before: string } | null>(null)
-const editorOpen = computed({ get: () => !!editor.value, set: (open) => { if (!open && !busy.value) editor.value = null } })
-const draft = ref('')
+const editorOpen = computed({ get: () => !!editor.value, set: (open) => { if (!open && !busy.value) closeEditor() } })
+const draft = ref<ReturnType<typeof draftFor>>(null)
+const editorError = ref('')
+const conflict = ref<'awaiting' | 'loaded' | 'missing' | null>(null)
+const currentValue = ref<string | null>(null)
+const encoded = computed(() => draft.value ? encodedDraft(draft.value, mongo.value) : null)
+const changed = computed(() => !!editor.value && encoded.value !== null && changedFrom(encoded.value, editor.value.before))
+
+function closeEditor() {
+  editor.value = null
+  draft.value = null
+  editorError.value = ''
+  conflict.value = null
+  currentValue.value = null
+}
 
 async function request<T>(operation: Record<string, unknown>) {
   return api<T>(endpoint.value, { method: 'POST', body: { username: username.value, password: password.value, database: database.value, operation } })
@@ -56,14 +71,19 @@ function disconnect() {
   objects.value = []
   selected.value = null
   records.value = []
-  editor.value = null
+  closeEditor()
   document.value = null
   offset.value = 0
   filter.value = ''
   error.value = ''
   success.value = ''
 }
-onBeforeUnmount(() => { password.value = '' })
+let active = true
+onBeforeUnmount(() => {
+  active = false
+  password.value = ''
+  closeEditor()
+})
 async function load(src: Source, page: number, keepStatus = false) {
   if (busy.value) return
   busy.value = true
@@ -77,38 +97,60 @@ async function load(src: Source, page: number, keepStatus = false) {
   } catch (e) { error.value = apiError(e) }
   finally { busy.value = false }
 }
-function atomic(raw: string) {
-  try {
-    const val = JSON.parse(raw)
-    if (val === null || typeof val !== 'object') return true
-    return mongo.value && !Array.isArray(val) && Object.keys(val).length === 1 && /^\$number(?:Int|Long|Double|Decimal)$/.test(Object.keys(val)[0]!)
-  } catch { return false }
-}
 function editable(row: RecordRow, field: string) {
   return !busy.value && !!row.key && !!row.id && row.key !== field && field !== '_id' &&
-    /^[a-zA-Z_][a-zA-Z0-9_]{0,62}$/.test(field) && atomic(row.fields[field] ?? '')
+    /^[a-zA-Z_][a-zA-Z0-9_]{0,62}$/.test(field) && Object.hasOwn(row.fields, field) && editableValue(row.fields[field]!, mongo.value)
 }
 function edit(row: RecordRow, field: string) {
   if (!editable(row, field)) return
   const before = row.fields[field]!
-  draft.value = before
+  closeEditor()
+  draft.value = draftFor(before, mongo.value)
   document.value = null
   editor.value = { row, field, before }
 }
+
+async function reloadCurrent() {
+  const src = selected.value
+  const edit = editor.value
+  if (busy.value || !src || !edit || !conflict.value) return
+  busy.value = true
+  editorError.value = ''
+  currentValue.value = null
+  conflict.value = 'awaiting'
+  try {
+    const data = await request<{ rows: RecordRow[] }>({ kind: 'rows', schema: src.schema, table: src.name, offset: offset.value })
+    currentValue.value = matchingField(data.rows, edit.row, edit.field, mongo.value)
+    conflict.value = currentValue.value === null ? 'missing' : 'loaded'
+  } catch (e) { editorError.value = apiError(e) }
+  finally { busy.value = false }
+}
+
+function acceptBaseline() {
+  if (busy.value || conflict.value !== 'loaded' || currentValue.value === null || !editor.value) return
+  editor.value.before = currentValue.value
+  currentValue.value = null
+  editorError.value = ''
+  conflict.value = null
+}
+
 async function save() {
   const src = selected.value
   const edit = editor.value
-  if (busy.value || !src || !edit || !atomic(draft.value) || draft.value === edit.before) return
+  const after = encoded.value
+  if (busy.value || conflict.value || !src || !edit || after === null || !changed.value) return
   busy.value = true
-  error.value = ''
+  editorError.value = ''
   success.value = ''
   try {
-    await request({ kind: 'update', schema: src.schema, table: src.name, field: edit.field, key: edit.row.key, id: edit.row.id, before: edit.before, after: draft.value })
-    editor.value = null
+    await request({ kind: 'update', schema: src.schema, table: src.name, field: edit.field, key: edit.row.key, id: edit.row.id, before: edit.before, after })
+    closeEditor()
     success.value = t('databaseBrowser.saved')
-  } catch (e) { error.value = apiError(e) }
-  finally { busy.value = false }
-  if (!editor.value) await load(src, offset.value, true)
+  } catch (e) {
+    if ((e as { statusCode?: number }).statusCode === 409) conflict.value = 'awaiting'
+    else editorError.value = apiError(e)
+  } finally { busy.value = false }
+  if (active && !editor.value) await load(src, offset.value, true)
 }
 </script>
 
@@ -218,12 +260,35 @@ async function save() {
 
       <UModal v-model:open="editorOpen" :dismissible="!busy" :title="t('databaseBrowser.editField', { field: editor?.field ?? '' })">
         <template #body>
-          <form v-if="editor" class="space-y-4" @submit.prevent="save">
-            <UAlert v-if="error" color="error" variant="subtle" :title="error" />
-            <UFormField :label="t('databaseBrowser.value')" :help="t('databaseBrowser.valueHint')">
-              <UTextarea v-model="draft" :rows="4" :maxlength="4096" class="w-full font-mono" />
+          <form v-if="editor && draft" class="space-y-4" @submit.prevent="save">
+            <UAlert v-if="editorError" color="error" variant="subtle" :title="editorError" />
+
+            <div v-if="conflict" class="space-y-3 rounded-xl border border-warning/40 bg-warning/5 p-3 text-sm">
+              <p class="font-semibold">{{ t('databaseBrowser.editor.conflictTitle') }}</p>
+              <p class="text-muted">{{ t('databaseBrowser.editor.conflictHint') }}</p>
+              <p v-if="conflict === 'missing'" class="font-medium">{{ t('databaseBrowser.editor.missing') }}</p>
+              <div v-if="conflict === 'loaded'">
+                <p class="text-xs font-medium text-muted">{{ t('databaseBrowser.editor.current') }}</p>
+                <pre class="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere] rounded-lg border border-default p-2 text-xs" v-text="currentValue" />
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <UButton type="button" size="sm" color="neutral" variant="outline" :loading="busy" :label="t('databaseBrowser.editor.reload')" @click="reloadCurrent" />
+                <UButton v-if="conflict === 'loaded'" type="button" size="sm" color="warning" variant="subtle" :disabled="busy" :label="t('databaseBrowser.editor.baseline')" @click="acceptBaseline" />
+              </div>
+            </div>
+
+            <UFormField v-if="draft.mode === 'text'" :label="t('databaseBrowser.editor.text')" :help="t('databaseBrowser.editor.textHint')">
+              <UTextarea v-model="draft.text" :rows="4" :maxlength="4096" class="w-full" :disabled="busy" />
             </UFormField>
-            <UButton type="submit" :loading="busy" :disabled="!atomic(draft) || draft === editor.before" :label="t('databaseBrowser.save')" />
+            <USwitch v-else-if="draft.mode === 'boolean'" v-model="draft.checked" :label="t('databaseBrowser.editor.boolean')" :description="t(draft.checked ? 'databaseBrowser.editor.on' : 'databaseBrowser.editor.off')" :disabled="busy" />
+            <UFormField v-else :label="t('databaseBrowser.value')" :help="t('databaseBrowser.valueHint')">
+              <UTextarea v-model="draft.text" :rows="4" :maxlength="4096" class="w-full font-mono" :disabled="busy" />
+            </UFormField>
+            <p v-if="encoded === null" class="text-sm text-error">{{ t('databaseBrowser.editor.invalid') }}</p>
+            <div class="flex flex-wrap justify-end gap-2">
+              <UButton type="button" variant="ghost" color="neutral" :label="t('common.cancel')" :disabled="busy" @click="closeEditor" />
+              <UButton type="submit" :loading="busy" :disabled="!!conflict || !changed" :label="t('databaseBrowser.save')" />
+            </div>
           </form>
         </template>
       </UModal>

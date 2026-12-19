@@ -40,7 +40,7 @@ jobs:
         with: { node-version: 22, cache: pnpm, cache-dependency-path: panel/pnpm-lock.yaml }
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
-      - run: node --test tests/hubHeartbeat.test.mjs tests/storage.test.mjs tests/machineTimeline.test.mjs
+      - run: node --test tests/*.test.mjs test/*.test.mjs
       - run: pnpm build
 
   # Nexus must stay far smaller than what it replaces: fails when the binary, the panel or the

@@ -1,0 +1,18 @@
+{
+  "jellyfin": {
+    "title": "Jellyfin playback",
+    "description": "Streams playing now. No user names or media titles. Read only on request.",
+    "measure": "Measure streams",
+    "busy": "Measuring…",
+    "notMeasured": "Playback has not been measured.",
+    "unavailable": "Playback statistics unavailable. The health monitor status is separate.",
+    "wait": "Wait a moment before measuring again.",
+    "paused": "Resume the monitor to measure playback.",
+    "measuredAt": "Snapshot at {time}",
+    "active": "Active streams",
+    "direct_play": "Direct Play",
+    "direct_stream": "Direct Stream",
+    "transcode": "Transcoding",
+    "unknown": "Playback method unknown for {n} streams."
+  }
+}

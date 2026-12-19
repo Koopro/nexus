@@ -1,0 +1,14 @@
+{
+  "supportSummary": {
+    "title": "Export diagnostic summary",
+    "button": "Diagnostics export",
+    "intro": "Review the contents before downloading. Nexus does not send or share anything.",
+    "included": "Included: reachability, Nexus and Docker versions, machine architecture, and enabled features.",
+    "excluded": "Not included: names, addresses, credentials, environment variables, or raw logs.",
+    "preview": "JSON file preview",
+    "download": "Download JSON",
+    "unavailable": "Machine unavailable",
+    "partial": "The summary marks missing details as unknown.",
+    "retry": "Retry"
+  }
+}

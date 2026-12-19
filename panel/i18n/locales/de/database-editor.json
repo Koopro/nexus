@@ -1,0 +1,18 @@
+{
+  "databaseBrowser": {
+    "editor": {
+      "conflictTitle": "Wert wurde inzwischen geändert",
+      "conflictHint": "Dein Entwurf bleibt erhalten. Lade den aktuellen Wert und prüfe ihn vor einem neuen Speicherversuch.",
+      "reload": "Aktuellen Wert laden",
+      "current": "Aktueller Wert in der Datenbank (JSON)",
+      "baseline": "Aktuellen Wert als Basis verwenden",
+      "missing": "Das Feld ist auf dieser Seite nicht mehr verfügbar oder nicht mehr bearbeitbar. Es wurde nichts gespeichert.",
+      "text": "Neuer Text",
+      "textHint": "Schreib den Text direkt, ohne Anführungszeichen.",
+      "boolean": "Neuer Ja/Nein-Wert",
+      "on": "Ja (true)",
+      "off": "Nein (false)",
+      "invalid": "Der Wert ist ungültig oder überschreitet 4.096 Byte im JSON-Format."
+    }
+  }
+}

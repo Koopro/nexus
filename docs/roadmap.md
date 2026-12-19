@@ -36,16 +36,16 @@ The optional product-level restore drill (N02) remains a separate idea.
 | N01 | Change timeline | What changed just before this went down? | Implemented · bounded first pass |
 | N02 | Restore drill | Can I actually recover from this backup? | Draft · after G0 |
 | N03 | [Storage overview](storage.md) | Where am I running out of space? | v1 implemented; history and SMART remain ideas |
-| N04 | Update preflight | What might be affected before I update? | Draft |
-| N05 | Service dependencies | What else depends on this machine or service? | Draft |
-| N06 | Database editor polish | Can I edit a value without thinking about JSON syntax? | Draft |
-| N07 | Jellyfin health card | Is Jellyfin up, and is transcoding adding load? | Draft |
-| N08 | Redacted support export | What can I safely send when something breaks? | Draft |
-| N09 | Service passport | Where does this service run, and how do I recover it? | Draft |
-| N10 | Compose change review | What will the new Compose config actually change? | Draft |
+| N04 | Update preflight | What might be affected before I update? | Implemented · manual Docker update review |
+| N05 | Service dependencies | What else depends on this machine or service? | Implemented · direct manual links |
+| N06 | Database editor polish | Can I edit a value without thinking about JSON syntax? | Implemented · typed fields and conflict review |
+| N07 | Jellyfin health card | Is Jellyfin up, and is transcoding adding load? | Implemented · optional admin-only playback counts |
+| N08 | Redacted support export | What can I safely send when something breaks? | Implemented · local allowlisted export |
+| N09 | Service passport | Where does this service run, and how do I recover it? | Implemented · service info tab |
+| N10 | Compose change review | What will the new Compose config actually change? | Pilot · supported visual draft changes |
 | N11 | Independent Nexus heartbeat | Who notices when the hub itself goes offline? | Pilot · opt-in monitor preset |
-| N12 | Visual Compose configurator | Can I configure and start a real stack without writing YAML from scratch? | Draft |
-| N13 | Image discovery | Which Docker Hub image should I use for this service? | Draft |
+| N12 | Visual Compose configurator | Can I configure and start a real stack without writing YAML from scratch? | Implemented · initial visual draft builder |
+| N13 | Image discovery | Which Docker Hub image should I use for this service? | Implemented · optional public Hub metadata |
 
 ## First-pass designs
 

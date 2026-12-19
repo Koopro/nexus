@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
+import type { UpdateScope } from '~/utils/updatePreflight'
 import type { ContainerStats } from '~/composables/types'
 
 const route = useRoute()
@@ -9,7 +10,12 @@ const id = computed(() => String(route.params.id))
 const { info: nodeInfo } = useNodeInfo(node)
 const toast = useToast()
 const { t } = useI18n()
+const { can } = useMe()
 const canManage = useCanManage(node)
+const { can } = useMe()
+const updateScope = shallowRef<UpdateScope | null>(null)
+const canUpdate = computed(() => canManage.value && can('operator') && !!c.value)
+
 const runner = useJobRunner(node)
 
 // Docker inspect output; only the fields shown below are read.
@@ -21,7 +27,7 @@ interface Inspect {
   State: { Status: string; Running: boolean; StartedAt: string; ExitCode: number; Health?: { Status: string } }
   HostConfig: { RestartPolicy?: { Name: string } }
   RestartCount: number
-  Mounts?: { Type: string; Source: string; Destination: string; RW: boolean }[]
+  Mounts?: { Type: string; Name?: string; Source: string; Destination: string; RW: boolean }[]
   NetworkSettings: { Networks?: Record<string, { IPAddress: string }>; Ports?: Record<string, { HostIp: string; HostPort: string }[] | null> }
 }
 
@@ -54,6 +60,7 @@ const tabs = computed(() => [
   { label: t('docker.detail.tabs.logs'), value: 'logs', icon: 'i-lucide-scroll-text' },
   { label: t('docker.detail.tabs.console'), value: 'console', icon: 'i-lucide-square-terminal' },
   { label: t('docker.detail.tabs.details'), value: 'details', icon: 'i-lucide-info' },
+  ...(can('viewer') ? [{ label: t('passport.tab'), value: 'passport', icon: 'i-lucide-file-text' }] : []),
 ])
 const tab = computed({
   get: () => (typeof route.query.tab === 'string' ? route.query.tab : 'logs'),
@@ -85,6 +92,8 @@ async function act(action: string) {
 }
 
 const stack = computed(() => c.value?.Config.Labels?.['com.docker.compose.project'] ?? null)
+const service = computed(() => c.value ? serviceKey(c.value.Id, stack.value, c.value.Config.Labels?.['com.docker.compose.service']) : null)
+const volumes = computed(() => (c.value?.Mounts ?? []).flatMap(m => m.Type === 'volume' && m.Name ? [{ name: m.Name, destination: m.Destination }] : []))
 const removeOpen = ref(false)
 const removeVolumes = ref(false)
 const renameOpen = ref(false)
@@ -94,13 +103,16 @@ const menu = computed<DropdownMenuItem[][]>(() => [
   [
     { label: t('docker.containers.edit'), icon: 'i-lucide-pencil', to: `/nodes/${node.value}/containers/new?edit=${fullId.value}` },
     { label: t('docker.containers.duplicate'), icon: 'i-lucide-copy-plus', to: `/nodes/${node.value}/containers/new?copy=${fullId.value}` },
-    { label: t('docker.containers.update'), icon: 'i-lucide-arrow-up-circle', onSelect: update },
+    { label: t('docker.containers.update'), icon: 'i-lucide-arrow-up-circle', disabled: !canUpdate.value, onSelect: () => { updateScope.value = { kind: 'container', id: fullId.value } } },
     { label: t('docker.containers.rename'), icon: 'i-lucide-text-cursor-input', onSelect: () => { newName.value = name.value; renameOpen.value = true } },
   ],
   ...(stack.value ? [[{ label: t('docker.containers.openStack'), icon: 'i-lucide-layers', to: `/nodes/${node.value}/stacks/${stack.value}` }]] : []),
   [{ label: t('docker.remove'), icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => { removeVolumes.value = false; removeOpen.value = true } }],
 ])
 function update() {
+  const scope = updateScope.value
+  updateScope.value = null
+  if (!canUpdate.value || scope?.kind !== 'container' || scope.id !== fullId.value) return
   runner.start(`containers/${fullId.value}/recreate`, { pull: true }, (j) => {
     const id = j.result?.id as string | undefined
     if (j.state === 'ok' && id && id !== fullId.value) navigateTo(`/nodes/${node.value}/containers/${id}`, { replace: true })
@@ -181,8 +193,8 @@ const ports = computed(() =>
           </template>
         </template>
       </UDashboardNavbar>
-      <UDashboardToolbar class="py-0">
-        <UTabs v-model="tab" :items="tabs" :content="false" variant="link" color="neutral" class="-mb-px" :ui="{ trigger: 'py-3' }" />
+      <UDashboardToolbar class="overflow-x-auto overflow-y-hidden py-0">
+        <UTabs v-model="tab" :items="tabs" :content="false" variant="link" color="neutral" class="-mb-px" :ui="{ trigger: 'px-2 py-3 sm:px-2.5', leadingIcon: 'hidden sm:inline-block' }" />
       </UDashboardToolbar>
     </template>
 
@@ -250,6 +262,12 @@ const ports = computed(() =>
         </div>
       </template>
 
+      <template v-else-if="tab === 'passport' && can('viewer')">
+        <LazyServicePassport v-if="service && c && !inspect.error.value" :key="`${node}:${service}`" :node="node" :service="service" :stack="stack" :volumes="volumes" :mounts-known="Array.isArray(c.Mounts)" />
+        <USkeleton v-else-if="inspect.loading.value" class="h-28 rounded-xl" />
+        <UAlert v-else-if="!inspect.error.value" color="warning" variant="subtle" icon="i-lucide-triangle-alert" :title="t('passport.loadFailed')" />
+      </template>
+
       <UCard v-else-if="tab === 'details' && c" :ui="{ root: 'rounded-xl' }">
         <dl class="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[10rem_1fr]">
           <dt class="text-muted">{{ t('docker.detail.id') }}</dt>
@@ -293,6 +311,7 @@ const ports = computed(() =>
         </dl>
       </UCard>
       </div>
+      <UpdatePreflight :node="node" :scope="updateScope" :enabled="canUpdate" @close="updateScope = null" @confirm="update" />
       <JobModal v-model:open="runner.open.value" :node="node" :job="runner.job.value" @finished="runner.finished" />
       <UModal v-model:open="removeOpen" :title="t('docker.containers.removeTitle', { name })">
         <template #body>

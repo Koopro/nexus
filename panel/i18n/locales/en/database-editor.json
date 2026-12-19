@@ -1,0 +1,18 @@
+{
+  "databaseBrowser": {
+    "editor": {
+      "conflictTitle": "The value changed in the meantime",
+      "conflictHint": "Your draft is preserved. Reload the current value and review it before trying to save again.",
+      "reload": "Reload current value",
+      "current": "Current database value (JSON)",
+      "baseline": "Use current value as the baseline",
+      "missing": "The field is no longer available on this page or is no longer editable. Nothing was saved.",
+      "text": "New text",
+      "textHint": "Enter the text directly, without quotation marks.",
+      "boolean": "New true/false value",
+      "on": "True",
+      "off": "False",
+      "invalid": "The value is invalid or exceeds 4,096 bytes in JSON format."
+    }
+  }
+}

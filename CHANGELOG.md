@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0-alpha.11 (2026-12-19)
+
+- Preview affected containers, known volume backup records and Docker monitor state before manual container updates.
+- Edit text or boolean database fields directly and preserve the draft when a value changes concurrently.
+- Preview and download a local, redacted Nexus machine diagnostic summary.
+- Optionally show on-demand, administrator-only Jellyfin playback counts alongside an existing health monitor.
+- Show a service passport with explicitly declared dependencies, exact named-volume backup matches and an optional operator note.
+- Add optional visual Compose drafts and a limited review for their changes, plus on-demand Docker Hub image discovery.
+
 ## 1.0.0-alpha.10 (2026-12-19)
 
 - Add a fleet-wide storage view with filesystem pressure and on-demand Docker usage.

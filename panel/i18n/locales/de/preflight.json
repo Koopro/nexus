@@ -1,0 +1,40 @@
+{
+  "preflight": {
+    "title": "Update-Auswirkungen prüfen",
+    "intro": "Momentaufnahme dieser Maschine. Das Update beginnt erst nach deiner Bestätigung.",
+    "stack": "Stack",
+    "requested": "Angeforderte Image-Referenzen",
+    "rollback": "Image-Rollback ist kein Daten-Rollback",
+    "rollbackNote": "Eine Datenbankmigration kann bestehen bleiben, auch wenn du das vorige Image wieder startest.",
+    "loading": "Container, Volumes und Monitore werden abgefragt …",
+    "inventoryUnknown": "Docker-Bestand nicht verfügbar. Betroffene Dienste sind unbekannt.",
+    "noTargets": "Keine passenden vorhandenen Container gefunden. Compose kann dennoch neue Dienste starten.",
+    "targets": "Potenziell betroffene Container",
+    "running": "Läuft derzeit",
+    "stopped": "Läuft derzeit nicht",
+    "related": "Gleicher Stack · möglicherweise betroffen",
+    "current": "Aktuelles Image:",
+    "volumes": "Backups für Docker-Volumes",
+    "volumesUnknown": "Volumes nicht verfügbar",
+    "noVolumes": "Keine Docker-Volumes zugeordnet. Bind-Mounts sind hier nicht geprüft.",
+    "unavailable": "Backup-Status nicht verfügbar",
+    "unlinked": "Kein passender Backup-Plan",
+    "noSuccess": "Kein erfolgreicher Lauf verzeichnet",
+    "recorded": "Letzter Erfolg: {at}",
+    "monitors": "Zugeordnete Docker-Monitore",
+    "monitorsUnknown": "Monitor-Status nicht verfügbar",
+    "noMonitors": "Kein passender Docker-Monitor",
+    "more": "+ {count} weitere",
+    "limited": "Weitere Container sind nicht in dieser Vorschau sichtbar.",
+    "limits": "Der neue Image-Digest steht erst beim Pull fest. Ein verzeichneter Backup-Erfolg ist kein Wiederherstellungstest. Docker kann sich seit der Abfrage geändert haben.",
+    "apply": "Update starten",
+    "status": {
+      "up": "Erreichbar",
+      "down": "Ausgefallen",
+      "pending": "Ausstehend",
+      "maintenance": "Wartung",
+      "paused": "Pausiert",
+      "unknown": "Unbekannt"
+    }
+  }
+}

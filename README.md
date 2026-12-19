@@ -200,7 +200,9 @@ Downloads are checked against `SHA256SUMS`.
   the hub. Open a PostgreSQL table to see columns and rows, or a MongoDB collection to inspect
   documents and their fields. Filter the current page and edit individual scalar fields. PostgreSQL
   editing requires a single-column primary key; MongoDB edits keep `_id` intact. If a field
-  changed after it was loaded, Nexus rejects the save instead of overwriting it.
+  changed after it was loaded, Nexus rejects the save instead of overwriting it. The editor keeps
+  the draft while you check the current value. Text fields do not need JSON quotes; booleans
+  use a switch.
 
 The record browser is **off by default**. Set `database_browser = true` in the hub's existing
 `[features]` section of `nexus.toml`, then restart the hub. Sign in as a Nexus admin over HTTPS
@@ -228,6 +230,33 @@ does not delete data. See the [storage guide](docs/storage.md).
 Open a machine's **Timeline** to see the sequence of recorded alerts, container
 updates and recent backup outcomes. Filter by time range and source, or switch to UTC
 for comparison. Source retention can leave gaps; event order does not prove causation.
+
+## Service passports and optional Docker tools
+
+Open **Docker → Containers → Service info** to see a service's machine, stack, named volumes and
+matching backup plans. Operators can add a short note and declare direct dependencies. The view
+does not infer causes, verify archives or trigger actions. See the [service passport guide](docs/service-passport.md).
+
+Under **Docker → Stacks → New stack**, the optional visual configurator can assemble multiple
+services, save a no-start draft, and show a change review before deploying a supported visual draft.
+Compose YAML remains available. Optional Docker Hub discovery shows official and popular public
+images, tags and reported platforms; selecting one fills the draft or pull field without pulling.
+See [Compose setup, review limits and image discovery](docs/compose-workspace.md).
+
+## Manual update review and diagnostic export
+
+Before a manual Docker update, review the running containers that may be affected, explicitly
+linked Docker monitors, and the last recorded backup for matching Docker volumes. Missing
+evidence is labelled; switching an image back does not undo a database migration.
+See the [update preflight guide](docs/update-preflight.md).
+
+On a machine dashboard, **Diagnostic export** previews a small allowlisted JSON file and
+downloads those exact bytes locally. It excludes hostnames, addresses, tokens, raw output
+and account details. See [what is included](docs/diagnostic-summary.md).
+
+An existing Jellyfin health monitor can optionally show on-demand playback counts (Direct Play,
+Direct Stream and Transcoding) to hub administrators. Playback details and the separately configured
+API key are never sent to the panel. See the [Jellyfin setup and limitations](docs/jellyfin.md).
 
 ## Light on purpose
 
@@ -275,8 +304,13 @@ and every setting are in [docs/configuration.md](docs/configuration.md).
 | [Configuration and security](docs/configuration.md) | every setting in `nexus.toml`, hardening |
 | [Users, roles and 2FA](docs/users.md) | accounts, roles, two-factor sign-in, audit log |
 | [Docker](docs/docker.md) | stacks, images, networks, moving off Portainer |
+| [Compose workspace](docs/compose-workspace.md) | optional visual drafts, scoped review and image discovery |
+| [Service passports](docs/service-passport.md) | direct service dependencies, volume backup plans and operator notes |
 | [Databases](docs/databases.md) | private PostgreSQL and MongoDB stacks, inventory, browsing and record editing |
 | [Container updates](docs/updates.md) | update policies, schedules, rollback |
+| [Manual update review](docs/update-preflight.md) | affected containers, backup and monitor evidence |
+| [Diagnostic export](docs/diagnostic-summary.md) | exact local preview and redacted download |
+| [Jellyfin](docs/jellyfin.md) | optional on-demand aggregate playback counts |
 | [Uptime monitoring](docs/monitoring.md) | checks, notifications, maintenance, status pages |
 | [Device alerts](docs/alerts.md) | CPU, memory, disk, temperature, offline rules |
 | [Storage](docs/storage.md) | machine filesystems, disk pressure and on-demand Docker usage |

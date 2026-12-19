@@ -1,0 +1,37 @@
+name: Compose workspace
+on:
+  push:
+    paths:
+      - 'agent/src/manage/compose.rs'
+      - 'agent/src/manage/stacks.rs'
+      - 'panel/app/utils/composeVisual.ts'
+      - 'panel/tests/composeVisual.test.mjs'
+      - 'scripts/smoke-compose-workspace.sh'
+      - '.github/workflows/compose-workspace.yml'
+  pull_request:
+    paths:
+      - 'agent/src/manage/compose.rs'
+      - 'agent/src/manage/stacks.rs'
+      - 'panel/app/utils/composeVisual.ts'
+      - 'panel/tests/composeVisual.test.mjs'
+      - 'scripts/smoke-compose-workspace.sh'
+      - '.github/workflows/compose-workspace.yml'
+permissions:
+  contents: read
+jobs:
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: agent }
+      - run: node --test panel/tests/composeVisual.test.mjs
+      - run: cargo build --locked --manifest-path agent/Cargo.toml
+      - run: NEXUS_DISPOSABLE_DOCKER=1 bash scripts/smoke-compose-workspace.sh

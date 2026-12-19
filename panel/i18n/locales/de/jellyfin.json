@@ -1,0 +1,18 @@
+{
+  "jellyfin": {
+    "title": "Jellyfin-Wiedergabe",
+    "description": "Laufende Streams, ohne Nutzernamen oder Titel. Abfrage nur auf Wunsch.",
+    "measure": "Streams messen",
+    "busy": "Messung läuft…",
+    "notMeasured": "Wiedergabe noch nicht gemessen.",
+    "unavailable": "Wiedergabedaten nicht verfügbar. Der Monitorstatus wird getrennt geprüft.",
+    "wait": "Bitte warte einen Moment bis zur nächsten Messung.",
+    "paused": "Setze den Monitor fort, um die Wiedergabe zu messen.",
+    "measuredAt": "Momentaufnahme um {time}",
+    "active": "Aktive Streams",
+    "direct_play": "Direct Play",
+    "direct_stream": "Direct Stream",
+    "transcode": "Transcoding",
+    "unknown": "Bei {n} Streams ist die Wiedergabeart unbekannt."
+  }
+}

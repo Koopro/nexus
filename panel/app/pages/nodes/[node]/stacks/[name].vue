@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
+import type { UpdateScope } from '~/utils/updatePreflight'
 import type { StackDetail } from '~/composables/docker'
+import { readVisual } from '~/utils/composeVisual'
 
 const route = useRoute()
 const node = computed(() => String(route.params.node))
@@ -8,6 +10,14 @@ const name = computed(() => String(route.params.name))
 const { t } = useI18n()
 const toast = useToast()
 const canManage = useCanManage(node)
+const { can } = useMe()
+const updateScope = shallowRef<UpdateScope | null>(null)
+const canUpdate = computed(() => canManage.value && can('operator') && stack.value?.managed === true)
+function updateStack() {
+  const scope = updateScope.value
+  updateScope.value = null
+  if (canUpdate.value && scope?.kind === 'stack' && scope.name === name.value) act('update')
+}
 
 const stack = ref<StackDetail | null>(null)
 const loadError = ref<string | null>(null)
@@ -69,6 +79,43 @@ function act(action: string, pull = false) {
   runner.start(`stacks/${name.value}/${action}`, { pull }, () => load())
 }
 
+// Compare only the supported Compose form. The running project may differ; raw YAML keeps
+// the existing path and is explicitly not evaluated in the optional review.
+const reviewOpen = ref(false)
+const reviewIntent = ref<'inspect' | 'apply' | 'saveApply'>('inspect')
+const proposal = ref({ compose: '', env: '' })
+const reviewBase = ref({ compose: '', env: '' })
+const reviewBefore = ref<{ compose: string; env: string } | null>(null)
+const known = computed(() => readVisual(compose.value, env.value) !== null)
+const knownBefore = computed(() => readVisual(saved.value.compose, saved.value.env) !== null)
+function review(intent: 'inspect' | 'apply' | 'saveApply') {
+  reviewIntent.value = intent
+  proposal.value = { compose: compose.value, env: env.value }
+  reviewBase.value = { ...saved.value }
+  reviewBefore.value = intent !== 'apply' && dirty.value && managed.value ? { ...saved.value } : null
+  reviewOpen.value = true
+}
+function deploySaved() {
+  if (!canManage.value || !managed.value || dirty.value) return
+  if (known.value) review('apply')
+  else act('deploy')
+}
+function deployEdits() {
+  if (!canManage.value || !compose.value.trim()) return
+  if (known.value && dirty.value && knownBefore.value) review('saveApply')
+  else save(true)
+}
+function reviewed() {
+  if (!canManage.value || !known.value) return
+  if (compose.value !== proposal.value.compose || env.value !== proposal.value.env
+    || saved.value.compose !== reviewBase.value.compose || saved.value.env !== reviewBase.value.env) {
+    toast.add({ title: t('composeBuilder.review.stale'), color: 'warning' })
+    return
+  }
+  if (reviewIntent.value === 'apply' && !dirty.value) act('deploy')
+  if (reviewIntent.value === 'saveApply' && dirty.value && knownBefore.value) save(true)
+}
+
 const adopting = ref(false)
 async function adopt() {
   adopting.value = true
@@ -99,7 +146,7 @@ function remove() {
 
 const menu = computed<DropdownMenuItem[][]>(() => [
   [
-    { label: t('docker.stacks.update'), icon: 'i-lucide-download', disabled: !managed.value, onSelect: () => act('update') },
+    { label: t('docker.stacks.update'), icon: 'i-lucide-download', disabled: !canUpdate.value, onSelect: () => { updateScope.value = { kind: 'stack', name: name.value } } },
     { label: t('docker.stacks.restart'), icon: 'i-lucide-rotate-cw', disabled: !stack.value?.containers.length, onSelect: () => act('restart') },
     running.value
       ? { label: t('docker.stacks.stop'), icon: 'i-lucide-square', onSelect: () => act('stop') }
@@ -129,7 +176,7 @@ function dot(state: string) {
         </template>
         <template #right>
           <template v-if="stack && canManage">
-            <UButton v-if="managed" icon="i-lucide-rocket" :label="t('docker.stacks.deploy')" :disabled="dirty" @click="act('deploy')" />
+            <UButton v-if="managed" icon="i-lucide-rocket" :label="t('docker.stacks.deploy')" :disabled="dirty" @click="deploySaved" />
             <UDropdownMenu :items="menu" :content="{ align: 'end' }">
               <UButton icon="i-lucide-ellipsis" color="neutral" variant="outline" :aria-label="t('docker.containers.more')" />
             </UDropdownMenu>
@@ -187,13 +234,16 @@ function dot(state: string) {
             <StackEditor v-model:compose="compose" v-model:env="env" :readonly="!canManage || (!managed && readable)" />
             <UAlert v-if="saveError" color="error" variant="subtle" icon="i-lucide-circle-alert" :description="saveError" class="whitespace-pre-wrap" />
             <div v-if="canManage && (managed || !readable)" class="flex flex-wrap gap-2">
-              <UButton icon="i-lucide-rocket" :label="t('docker.stacks.saveDeploy')" :loading="saving" :disabled="!compose.trim() || (!dirty && managed)" @click="save(true)" />
+              <UButton icon="i-lucide-rocket" :label="t('docker.stacks.saveDeploy')" :loading="saving" :disabled="!compose.trim() || (!dirty && managed)" @click="deployEdits" />
               <UButton color="neutral" variant="outline" :label="t('docker.stacks.save')" :disabled="!compose.trim() || (!dirty && managed)" @click="save(false)" />
+              <UButton icon="i-lucide-list-checks" color="neutral" variant="ghost" :label="t('composeBuilder.review.open')" :disabled="!compose.trim()" @click="review('inspect')" />
             </div>
           </section>
         </template>
       </div>
 
+      <UpdatePreflight :node="node" :scope="updateScope" :enabled="canUpdate" @close="updateScope = null" @confirm="updateStack" />
+      <LazyStackChangeReview v-if="reviewOpen" v-model:open="reviewOpen" :before="reviewBefore" :proposed="proposal" :proceeding="reviewIntent !== 'inspect'" @proceed="reviewed" />
       <JobModal v-model:open="runner.open.value" :node="node" :job="runner.job.value" @finished="runner.finished" />
 
       <UModal v-model:open="removeOpen" :title="t('docker.stacks.removeTitle', { name })">

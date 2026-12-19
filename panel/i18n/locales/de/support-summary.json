@@ -1,0 +1,14 @@
+{
+  "supportSummary": {
+    "title": "Diagnosezusammenfassung exportieren",
+    "button": "Diagnoseexport",
+    "intro": "Prüfe den Inhalt vor dem Download. Nexus teilt oder versendet nichts.",
+    "included": "Enthalten: Erreichbarkeit, Nexus- und Docker-Version, Rechnerarchitektur und aktivierte Funktionen.",
+    "excluded": "Nicht enthalten: Namen, Adressen, Zugangsdaten, Umgebungsvariablen oder Rohprotokolle.",
+    "preview": "Vorschau der JSON-Datei",
+    "download": "JSON herunterladen",
+    "unavailable": "Maschine nicht erreichbar",
+    "partial": "Die Zusammenfassung markiert fehlende Angaben als unbekannt.",
+    "retry": "Erneut versuchen"
+  }
+}
