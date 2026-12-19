@@ -1,0 +1,43 @@
+{
+  "storage": {
+    "title": "Storage",
+    "overview": "Storage overview",
+    "subtitle": "Available space across your machines, with Docker usage on demand.",
+    "views": "Storage view",
+    "mounts": "Filesystems",
+    "docker": "Docker usage",
+    "backupTargets": "Backup targets",
+    "allMachines": "All machines",
+    "machineFilter": "Select machine",
+    "onlyAttention": "Only 80% or higher",
+    "stats": {
+      "count": "Filesystems",
+      "warning": "Nearly full",
+      "critical": "Critical"
+    },
+    "level": {
+      "normal": "Healthy",
+      "warning": "Nearly full",
+      "critical": "Critical"
+    },
+    "unavailableCount": "Storage data unavailable for {n} machine | Storage data unavailable for {n} machines",
+    "ofTotal": "{used} of {total} used",
+    "free": "{bytes} available",
+    "noPressure": "No filesystems at 80% usage or higher.",
+    "noMounts": "No current filesystems in this selection.",
+    "mountNote": "Shows reported filesystems. One device may have several mount points. Unreachable machines are not counted as free space.",
+    "measureTitle": "Measure Docker storage",
+    "measureHint": "Nexus only asks Docker when you select Measure. It never deletes anything here.",
+    "measure": "Measure",
+    "noDocker": "No reachable machine is currently reporting Docker data.",
+    "measureFailed": "Could not read Docker disk usage.",
+    "measuredAt": "Measured at {time}",
+    "parts": {
+      "images": "Images",
+      "containers": "Containers",
+      "volumes": "Volumes",
+      "build_cache": "Build cache"
+    },
+    "reclaimable": "Docker estimates {bytes} reclaimable"
+  }
+}

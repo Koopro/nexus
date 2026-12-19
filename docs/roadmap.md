@@ -33,7 +33,7 @@ Docker, including a restore to a fresh volume. This is a reliability gate, not a
 | --- | --- | --- | --- |
 | N01 | Change timeline | What changed just before this went down? | Draft · first design candidate |
 | N02 | Restore drill | Can I actually recover from this backup? | Draft · after G0 |
-| N03 | Storage overview | Where am I running out of space? | Draft |
+| N03 | [Storage overview](storage.md) | Where am I running out of space? | v1 implemented; history and SMART remain ideas |
 | N04 | Update preflight | What might be affected before I update? | Draft |
 | N05 | Service dependencies | What else depends on this machine or service? | Draft |
 | N06 | Database editor polish | Can I edit a value without thinking about JSON syntax? | Draft |

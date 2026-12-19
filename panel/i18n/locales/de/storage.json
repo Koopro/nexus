@@ -1,0 +1,43 @@
+{
+  "storage": {
+    "title": "Speicher",
+    "overview": "Speicherübersicht",
+    "subtitle": "Freier Platz auf deinen Maschinen und Docker-Belegung auf Abruf.",
+    "views": "Speicheransicht",
+    "mounts": "Datenträger",
+    "docker": "Docker-Belegung",
+    "backupTargets": "Backup-Ziele",
+    "allMachines": "Alle Maschinen",
+    "machineFilter": "Maschine auswählen",
+    "onlyAttention": "Nur knapp ab 80 %",
+    "stats": {
+      "count": "Datenträger",
+      "warning": "Bald voll",
+      "critical": "Kritisch"
+    },
+    "level": {
+      "normal": "In Ordnung",
+      "warning": "Bald voll",
+      "critical": "Kritisch"
+    },
+    "unavailableCount": "Speicherdaten für {n} Maschine nicht verfügbar | Speicherdaten für {n} Maschinen nicht verfügbar",
+    "ofTotal": "{used} von {total} belegt",
+    "free": "{bytes} verfügbar",
+    "noPressure": "Keine Datenträger ab 80 % Belegung.",
+    "noMounts": "Keine aktuellen Datenträger in dieser Auswahl.",
+    "mountNote": "Zeigt gemeldete Dateisysteme. Ein Datenträger kann mehrere Mountpunkte haben. Nicht erreichbare Maschinen werden nicht als frei gezählt.",
+    "measureTitle": "Docker-Speicher messen",
+    "measureHint": "Nexus fragt Docker erst ab, wenn du auf Messen klickst. Es wird nichts gelöscht.",
+    "measure": "Messen",
+    "noDocker": "Derzeit meldet keine erreichbare Maschine Docker-Daten.",
+    "measureFailed": "Docker-Belegung konnte nicht gelesen werden.",
+    "measuredAt": "Stand: {time}",
+    "parts": {
+      "images": "Images",
+      "containers": "Container",
+      "volumes": "Volumes",
+      "build_cache": "Build-Cache"
+    },
+    "reclaimable": "Laut Docker freigebbar: {bytes}"
+  }
+}

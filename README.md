@@ -117,7 +117,7 @@ machine and a web panel on one of them, and it needs less memory than any one of
 </p>
 
 The sidebar is grouped by what you do: the overview and start page on top, then *Monitoring*
-(monitors, alerts), *Tools* (databases, backups, network map, Wake-on-LAN, Home Assistant) and your
+(monitors, alerts), *Tools* (databases, storage, backups, network map, Wake-on-LAN, Home Assistant) and your
 machines. Admin pages fold into *Administration*; your account, look, language and sign-out sit
 behind your name at the bottom. <kbd>Ctrl</kbd> <kbd>K</kbd> jumps anywhere.
 
@@ -269,6 +269,7 @@ and every setting are in [docs/configuration.md](docs/configuration.md).
 | [Container updates](docs/updates.md) | update policies, schedules, rollback |
 | [Uptime monitoring](docs/monitoring.md) | checks, notifications, maintenance, status pages |
 | [Device alerts](docs/alerts.md) | CPU, memory, disk, temperature, offline rules |
+| [Storage](docs/storage.md) | machine filesystems, disk pressure and on-demand Docker usage |
 | [Backups](docs/backups.md) | plans, destinations, backup freshness, and a review before restoring |
 | [Home Assistant](docs/homeassistant.md) | what works with and without a token |
 | [Wake-on-LAN](docs/wake-on-lan.md) | devices, schedules, waking across networks |
