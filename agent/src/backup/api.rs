@@ -2,22 +2,25 @@
 //! restore archives (`/api/v1/backup/...`, agent token).
 
 use axum::{
-    Json, Router,
-    extract::{Path, State},
+    Extension, Json, Router,
+    extract::{DefaultBodyLimit, Path, State},
+    http::{HeaderMap, StatusCode},
     routing::{get, post},
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::{
-    engine, last_success,
+    drill, engine, last_success,
     model::{Destination, Plan, RestoreItem, RestoreSpec, Spec},
     node_call, now, start_restore, start_run,
 };
 use crate::{
     AppState,
+    auth::Principal,
     error::{AppError, AppResult},
     nodes::LOCAL,
+    users::Role,
 };
 
 pub fn hub_routes() -> Router<AppState> {
@@ -28,6 +31,10 @@ pub fn hub_routes() -> Router<AppState> {
         .route("/api/backups/{id}/run", post(run_now))
         .route("/api/backups/{id}/archives", get(archives))
         .route("/api/backups/{id}/restore", post(restore))
+        .route(
+            "/api/backups/{id}/restore-drill",
+            post(restore_drill).layer(DefaultBodyLimit::max(4096)),
+        )
 }
 
 pub fn agent_routes() -> Router<AppState> {
@@ -82,6 +89,7 @@ async fn detail(State(st): State<AppState>, Path(id): Path<String>) -> AppResult
     history.reverse();
     history.truncate(100);
     v["history"] = json!(history);
+    v["restore_drill"] = json!(drill_available(&st, p));
     Ok(Json(v))
 }
 
@@ -224,7 +232,29 @@ async fn archives(State(st): State<AppState>, Path(id): Path<String>) -> AppResu
                 .find(|r| r.file == name)
                 .map(|r| r.items.clone())
                 .unwrap_or_else(|| p.items.clone());
+            let eligible = if drill_available(&st, &p) {
+                history
+                    .iter()
+                    .rev()
+                    .find(|r| r.file == name && r.ok && r.freshness_scope == p.freshness_scope)
+                    .filter(|r| {
+                        r.size == a["size"].as_u64().unwrap_or_default() && (1..=drill::MAX_ARCHIVE).contains(&r.size)
+                    })
+                    .map(|r| {
+                        r.items
+                            .iter()
+                            .filter_map(|item| match item {
+                                super::model::Item::Volume { name } if p.items.contains(item) => Some(name),
+                                _ => None,
+                            })
+                            .collect::<Vec<_>>()
+                    })
+                    .unwrap_or_default()
+            } else {
+                vec![]
+            };
             a["items"] = json!(items);
+            a["drill_volumes"] = json!(eligible);
         }
     }
     Ok(Json(v))
@@ -264,6 +294,73 @@ async fn restore(
     };
     tracing::warn!(plan = %p.id, file = %spec.file, %node, "restore started");
     Ok(Json(json!({ "job": start_restore(&st, &p, &node, spec) })))
+}
+
+fn drill_available(st: &AppState, plan: &Plan) -> bool {
+    st.cfg.features.restore_drill
+        && st.cfg.features.backup
+        && st.cfg.features.docker
+        && st.cfg.features.docker_manage
+        && st.docker.is_some()
+        && plan.node == LOCAL
+        && matches!(plan.destination, Destination::Local { .. })
+}
+
+async fn restore_drill(
+    State(st): State<AppState>,
+    Extension(who): Extension<Principal>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+    Json(req): Json<drill::Request>,
+) -> AppResult<Json<Value>> {
+    if !matches!(who, Principal::User(u) if u.role == Role::Admin)
+        || !crate::database_browser::is_secure_origin(&headers)
+    {
+        return Err(AppError::forbidden(
+            "Use an administrator session over HTTPS or local loopback.",
+        ));
+    }
+    let p = plan(&st, &id).await?;
+    if !drill_available(&st, &p) {
+        return Err(AppError::forbidden("This plan does not support a local restore drill."));
+    }
+    if !req.valid() || super::model::archive_time(&p.prefix, &req.file).is_none() {
+        return Err(AppError::bad_request("Invalid restore drill selection."));
+    }
+    let history = st.backups.history(&id);
+    let volume = super::model::Item::Volume {
+        name: req.volume.clone(),
+    };
+    let run = history
+        .iter()
+        .rev()
+        .find(|r| {
+            r.ok && r.file == req.file
+                && r.freshness_scope == p.freshness_scope
+                && (1..=drill::MAX_ARCHIVE).contains(&r.size)
+                && p.items.contains(&volume)
+                && r.items.contains(&volume)
+        })
+        .ok_or_else(|| AppError::bad_request("The recorded archive or volume is not eligible for a drill."))?;
+    let Destination::Local { path } = p.destination else {
+        return Err(AppError::bad_request("A folder archive is required."));
+    };
+    busy(&st, &p.id)?;
+    let slot = drill::SLOT
+        .try_acquire()
+        .map_err(|_| AppError::new(StatusCode::CONFLICT, "A restore drill is already running."))?;
+    let size = run.size;
+    let state = st.clone();
+    let job = st.manage.jobs.spawn(
+        "restore-drill",
+        "Restore drill",
+        format!("restore-drill:{}", p.id),
+        move |log| async move {
+            let _slot = slot;
+            drill::run(&state, req, path.into(), size, &log).await
+        },
+    );
+    Ok(Json(json!({ "job": job })))
 }
 
 #[derive(Deserialize)]

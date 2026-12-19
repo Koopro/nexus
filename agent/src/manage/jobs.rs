@@ -80,6 +80,11 @@ impl JobLog {
         }
     }
 
+    /// Keep a safe partial outcome when a job returns an error after some steps succeeded.
+    pub fn record_result(&self, value: Value) {
+        self.0.lock().unwrap().result = Some(value);
+    }
+
     /// A log no job owns, for running job code outside a job (checks, tests).
     pub fn sink() -> Self {
         Self(Arc::new(Mutex::new(new_job("test", "test", ""))))

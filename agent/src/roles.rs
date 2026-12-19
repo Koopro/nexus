@@ -154,6 +154,7 @@ mod tests {
         assert_eq!(r(Method::GET, "/api/backups/x/archives"), Some(Viewer));
         assert_eq!(r(Method::POST, "/api/backups/x/run"), Some(Operator));
         assert_eq!(r(Method::POST, "/api/backups/x/restore"), Some(Admin));
+        assert_eq!(r(Method::POST, "/api/backups/x/restore-drill"), Some(Admin));
         assert_eq!(r(Method::POST, "/api/backups/test"), Some(Admin));
         assert_eq!(r(Method::POST, "/api/nodes/pi/backup/restore"), Some(Admin));
         assert_eq!(r(Method::GET, "/api/update"), Some(Viewer));

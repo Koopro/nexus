@@ -26,8 +26,10 @@ use crate::{
     users::Role,
 };
 
-const PG_IMAGE: &str = "postgres:17-bookworm@sha256:b05ed042e6779f57c6a9b67eb475035c254a7ac8b6dfb1280491aa5bd83da3b8";
-const MONGO_IMAGE: &str = "mongo:8.0-noble@sha256:6fe1fa3359df93c70add59458a3b799dfb9bed3354909ce77d8026227986248e";
+pub(crate) const PG_IMAGE: &str =
+    "postgres:17-bookworm@sha256:b05ed042e6779f57c6a9b67eb475035c254a7ac8b6dfb1280491aa5bd83da3b8";
+pub(crate) const MONGO_IMAGE: &str =
+    "mongo:8.0-noble@sha256:6fe1fa3359df93c70add59458a3b799dfb9bed3354909ce77d8026227986248e";
 const OUTPUT_LIMIT: usize = 262_144;
 const PAGE: usize = 25;
 static SLOTS: Semaphore = Semaphore::const_new(2);
@@ -161,7 +163,7 @@ fn credential_and_scope(req: &Request) -> AppResult<()> {
     Ok(())
 }
 
-fn is_secure_origin(headers: &HeaderMap) -> bool {
+pub(crate) fn is_secure_origin(headers: &HeaderMap) -> bool {
     headers
         .get(header::ORIGIN)
         .and_then(|v| v.to_str().ok())

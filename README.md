@@ -221,6 +221,10 @@ integrity or a successful test restore. When container shutdown is requested, Ne
 operation rather than continuing without a verified stop. Before restoring, review the target
 machine and destination paths and explicitly confirm. See the [backup and restore guide](docs/backups.md).
 
+The optional [database restore drill](docs/restore-drill.md) tests a supported local PostgreSQL
+or MongoDB volume in an isolated copy without touching the live database. It is off by default
+and does not change backup freshness.
+
 ## Storage and change timeline
 
 Open **Tools → Storage** to see available space across connected machines and flag

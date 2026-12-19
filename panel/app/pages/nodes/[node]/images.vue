@@ -185,7 +185,7 @@ async function removeRegistry(r: RegistryRow) {
             <UInput v-model="pullName" icon="i-lucide-download" :placeholder="t('docker.images.pullPlaceholder')" class="w-56 font-mono" />
             <UButton type="submit" color="neutral" variant="outline" :label="t('docker.images.pull')" :disabled="!pullName.trim()" />
           </form>
-          <UButton v-if="canManage" icon="i-lucide-search" color="neutral" variant="outline" :label="t('composeBuilder.discovery.open')" @click="showDiscovery" />
+          <UButton v-if="canUpdate" icon="i-lucide-search" color="neutral" variant="outline" :label="t('composeBuilder.discovery.open')" @click="showDiscovery" />
           <div class="ml-auto flex items-center gap-2">
             <span v-if="updates.data.value?.length" class="text-sm" :class="available.length ? 'font-medium text-warning' : 'text-muted'">
               {{ available.length ? t('docker.images.updatesFound', available.length) : t('docker.images.upToDate') }}
@@ -238,7 +238,7 @@ async function removeRegistry(r: RegistryRow) {
         </ul>
       </div>
 
-      <LazyHubImagePicker v-if="canManage && discoveryMounted" v-model:open="discoveryOpen" :node="node" @choose="v => pullName = v" />
+      <LazyHubImagePicker v-if="canUpdate && discoveryMounted" v-model:open="discoveryOpen" :node="node" @choose="v => pullName = v" />
       <JobModal v-model:open="runner.open.value" :node="node" :job="runner.job.value" @finished="runner.finished" />
 
       <UpdatePreflight :node="node" :scope="updateScope" :enabled="canUpdate" @close="updateScope = null" @confirm="runUpdate" />

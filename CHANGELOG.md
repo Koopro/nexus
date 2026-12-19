@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.0-alpha.12 (2026-12-19)
+
+- Add an optional isolated restore drill for supported local PostgreSQL and MongoDB volume backups.
+
 ## 1.0.0-alpha.11 (2026-12-19)
 
 - Preview affected containers, known volume backup records and Docker monitor state before manual container updates.

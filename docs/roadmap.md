@@ -27,14 +27,14 @@ job and report restart failures separately. A failed stop must not advance backu
 Prove the happy path and failure cases with synthetic PostgreSQL and MongoDB data on isolated
 Docker, including a restore to a fresh volume. This reliability gate was implemented in
 Alpha 9 and [verified with both database presets](https://github.com/Koopro/nexus/actions/runs/50493727434).
-The optional product-level restore drill (N02) remains a separate idea.
+The optional product-level restore drill (N02) is a separate, manual product feature.
 
 ## Feature shortlist
 
 | ID | Idea | What it helps answer | Status |
 | --- | --- | --- | --- |
 | N01 | Change timeline | What changed just before this went down? | Implemented · bounded first pass |
-| N02 | Restore drill | Can I actually recover from this backup? | Draft · after G0 |
+| N02 | [Restore drill](restore-drill.md) | Can I actually recover from this backup? | Pilot · local database presets |
 | N03 | [Storage overview](storage.md) | Where am I running out of space? | v1 implemented; history and SMART remain ideas |
 | N04 | Update preflight | What might be affected before I update? | Implemented · manual Docker update review |
 | N05 | Service dependencies | What else depends on this machine or service? | Implemented · direct manual links |

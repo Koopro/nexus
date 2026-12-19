@@ -33,4 +33,6 @@ jobs:
           workspaces: agent
           cache-on-failure: true
       - run: cargo build --locked --manifest-path agent/Cargo.toml
-      - run: bash scripts/smoke-database-recovery.sh
+      # The opt-in drill refuses to write when the Docker volume filesystem cannot
+      # be measured; the disposable runner's Docker directory is root-only.
+      - run: sudo -n env PATH="$PATH" bash scripts/smoke-database-recovery.sh

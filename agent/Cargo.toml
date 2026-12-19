@@ -1,6 +1,6 @@
 [package]
 name = "nexus"
-version = "1.0.0-alpha.11"
+version = "1.0.0-alpha.12"
 license = "MIT"
 edition = "2024"
 
