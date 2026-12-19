@@ -22,6 +22,7 @@ function blank(): BackupPlanConfig {
     notifiers: props.notifiers.filter((n) => n.default_on).map((n) => n.id!),
     notify_success: false,
     paused: false,
+    max_age_hours: 0,
   }
 }
 const start = props.plan ? (JSON.parse(JSON.stringify(props.plan)) as BackupPlanConfig) : blank()
@@ -108,7 +109,7 @@ function payload(): Record<string, unknown> {
     if (useKey.value) d.password = ''
     else d.private_key = ''
   }
-  return { ...form, destination: d, items: form.items }
+  return { ...form, destination: d, items: form.items, max_age_hours: form.max_age_hours || 0 }
 }
 
 const testing = ref(false)
@@ -307,6 +308,9 @@ async function save() {
           <UInputNumber v-model="form.retention.keep_days" :min="0" :max="3650" class="w-full" />
         </UFormField>
       </div>
+      <UFormField :label="t('backups.freshness.maxAge')" :help="t('backups.freshness.maxAgeHelp')">
+        <UInputNumber v-model="form.max_age_hours" :min="0" :max="8760" class="w-full" />
+      </UFormField>
       <USwitch v-model="form.stop_containers" :label="t('backups.form.stop')" :description="t('backups.form.stopHelp')" />
     </fieldset>
 

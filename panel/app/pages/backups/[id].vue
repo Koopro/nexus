@@ -5,6 +5,7 @@ const toast = useToast()
 const id = computed(() => String(route.params.id))
 const { refresh: refreshList } = useBackups()
 const { can } = useMe()
+const freshness = useBackupFreshness()
 
 const { data: p, error, refresh } = usePolling(() => api<BackupDetail>(`/api/backups/${id.value}`), 5000)
 
@@ -136,6 +137,12 @@ const menu = computed(() => [
             <p class="mt-1 text-muted">
               {{ p.paused ? t('backups.paused') : t('backups.nextAt', { when: nextRunText(p.next_run) }) }}
             </p>
+          </section>
+
+          <section v-if="p.max_age_hours" class="rounded-xl border border-default p-4">
+            <h2 class="mb-1 font-semibold">{{ t('backups.freshness.title') }}</h2>
+            <BackupFreshness :status="freshness(p, !error)" :last-success="p.last_success" />
+            <p class="mt-1 text-xs text-muted">{{ t('backups.freshness.notVerified') }}</p>
           </section>
 
           <section class="grid gap-3 sm:grid-cols-3">

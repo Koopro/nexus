@@ -5,6 +5,7 @@ import type { AppWidget, DashboardDoc, Widget, WidgetType } from '~/composables/
 const { t } = useI18n()
 const toast = useToast()
 const { doc, load, save } = useDashboard()
+const { attention: backupAttention } = useBackups()
 
 const loadError = ref<string | null>(null)
 onMounted(async () => {
@@ -132,6 +133,7 @@ const greeting = computed(() => {
 
     <template #body>
       <div class="mx-auto w-full max-w-7xl py-2">
+        <UButton v-if="backupAttention" class="mb-3" to="/backups" color="warning" variant="subtle" icon="i-lucide-archive" :label="t('backups.freshness.attention', backupAttention)" />
         <UAlert v-if="loadError" color="error" variant="subtle" icon="i-lucide-circle-alert" :title="t('dashboard.loadFailed')" :description="loadError" />
         <div v-else-if="!board" class="nx-board">
           <USkeleton v-for="i in 6" :key="i" class="rounded-xl" style="--w: 2; --h: 1" />

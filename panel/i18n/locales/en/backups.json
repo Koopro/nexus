@@ -4,6 +4,18 @@
     "add": "Add backup",
     "edit": "Edit backup",
     "count": "{n} backup plan | {n} backup plans",
+    "freshness": {
+      "title": "Backup freshness",
+      "maxAge": "Maximum backup age (hours)",
+      "maxAgeHelp": "0 turns monitoring off. This does not change when backups run.",
+      "current": "Backup up to date",
+      "overdue": "Backup overdue",
+      "noSuccess": "No successful backup recorded",
+      "unknown": "Backup status unknown",
+      "last": "Last success: {when}",
+      "attention": "{n} backup plan needs attention | {n} backup plans need attention",
+      "notVerified": "Based on recorded runs only. The archive and its ability to restore have not been verified."
+    },
     "headline": {
       "none": "No backups yet",
       "ok": "All backups are fine",

@@ -51,6 +51,8 @@ pub struct Run {
     pub started: i64,
     pub finished: i64,
     pub ok: bool,
+    #[serde(default, skip_serializing_if = "is_legacy_scope")]
+    pub freshness_scope: u64,
     /// "schedule" or "manual".
     pub trigger: String,
     #[serde(default)]
@@ -63,6 +65,18 @@ pub struct Run {
     pub warnings: Vec<String>,
     #[serde(default)]
     pub items: Vec<model::Item>,
+}
+
+fn is_legacy_scope(scope: &u64) -> bool {
+    *scope == 0
+}
+
+fn last_success(history: &[Run], scope: u64) -> Option<i64> {
+    history
+        .iter()
+        .rev()
+        .find(|r| r.ok && r.freshness_scope == scope)
+        .map(|r| r.finished)
 }
 
 pub fn now() -> i64 {
@@ -207,6 +221,7 @@ async fn finish(st: &AppState, plan: &Plan, trigger: &str, started: i64, res: &a
             started,
             finished: now(),
             ok: true,
+            freshness_scope: plan.freshness_scope,
             trigger: trigger.into(),
             file: v["file"].as_str().unwrap_or_default().into(),
             size: v["size"].as_u64().unwrap_or(0),
@@ -218,6 +233,7 @@ async fn finish(st: &AppState, plan: &Plan, trigger: &str, started: i64, res: &a
             started,
             finished: now(),
             ok: false,
+            freshness_scope: plan.freshness_scope,
             trigger: trigger.into(),
             file: String::new(),
             size: 0,
@@ -406,4 +422,31 @@ pub async fn node_call(
         bail!("{}: {}", n.name, v["error"].as_str().unwrap_or(status.as_str()));
     }
     Ok(v)
+}
+
+#[cfg(test)]
+mod freshness_tests {
+    use super::*;
+
+    #[test]
+    fn search_retained_successes_for_current_target_only() {
+        let run = |t, ok, scope| Run {
+            started: t - 1,
+            finished: t,
+            ok,
+            freshness_scope: scope,
+            trigger: "manual".into(),
+            file: String::new(),
+            size: 0,
+            error: String::new(),
+            warnings: vec![],
+            items: vec![],
+        };
+        let history = [run(10, true, 0), run(20, true, 1), run(30, true, 0), run(40, false, 1)];
+        assert_eq!(last_success(&history, 1), Some(20));
+        assert_eq!(last_success(&history, 0), Some(30));
+        assert_eq!(last_success(&history, 2), None);
+        let old: Run = serde_json::from_str(r#"{"started":1,"finished":2,"ok":true,"trigger":"manual"}"#).unwrap();
+        assert_eq!(last_success(&[old], 0), Some(2));
+    }
 }

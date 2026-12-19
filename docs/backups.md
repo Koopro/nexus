@@ -95,3 +95,13 @@ Hub (panel session): `GET`/`POST /api/backups`, `GET`/`PUT`/`DELETE /api/backups
 `/api/nodes/local/jobs/{job}`.
 
 Every machine (agent token): `POST /api/v1/backup/{run,restore,archives,test}`, used by the hub.
+
+## Backup freshness
+
+Set a maximum age in hours on a backup plan (zero disables it). Backups lists the
+last recorded success and flags overdue, missing or unknown freshness; plans
+that need attention are linked from Dashboard. An unreachable machine reports
+unknown. Changing the source machine, protected items or destination requires a
+new success; renaming, pausing and scheduling changes do not reset freshness.
+This reads existing run history, not the archives or their destinations, and
+does not send new notifications. Test restores separately.

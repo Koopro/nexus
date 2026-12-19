@@ -10,7 +10,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::{
-    engine,
+    engine, last_success,
     model::{Destination, Plan, RestoreItem, RestoreSpec, Spec},
     node_call, now, start_restore, start_run,
 };
@@ -56,11 +56,12 @@ fn slug(name: &str) -> String {
 }
 
 fn view(st: &AppState, p: &Plan) -> Value {
-    let last = st.backups.history(&p.id).pop();
+    let history = st.backups.history(&p.id);
     let mut v = serde_json::to_value(p.redacted()).unwrap_or_default();
     v["next_run"] = json!(st.backups.next_run(p));
     v["running"] = json!(st.backups.running_job(&p.id));
-    v["last"] = json!(last);
+    v["last"] = json!(history.last());
+    v["last_success"] = json!(last_success(&history, p.freshness_scope));
     v["target"] = json!(p.destination.describe());
     v
 }
@@ -95,6 +96,7 @@ async fn create(State(st): State<AppState>, Json(mut p): Json<Plan>) -> AppResul
     p.id = new_id();
     p.prefix = format!("{}-{}", slug(&p.name), p.id);
     p.updated = now();
+    p.freshness_scope = 0;
     p.destination.keep_secrets(None);
     p.validate().map_err(AppError::bad_request)?;
     check_node(&st, &p.node).await?;
@@ -129,6 +131,8 @@ async fn update(State(st): State<AppState>, Path(id): Path<String>, Json(mut p):
     };
     p.validate().map_err(AppError::bad_request)?;
     check_node(&st, &p.node).await?;
+    p.freshness_scope =
+        old.freshness_scope + u64::from(p.node != old.node || p.items != old.items || p.destination != old.destination);
     let mut next = plans.clone();
     next[pos] = p.clone();
     st.backups.save(&next).await?;

@@ -1,24 +1,27 @@
 <script setup lang="ts">
 const { t } = useI18n()
 const toast = useToast()
-const { plans, refresh, failing } = useBackups()
+const { plans, refresh, failing, attention, freshness, available } = useBackups()
 const { can } = useMe()
 const { error, loading, refresh: poll } = usePolling(refresh, 10000)
 
 const list = computed(() => plans.value ?? [])
 // Failed first, then running, then by name.
+const statusById = computed(() => Object.fromEntries(list.value.map(p => [p.id, freshness(p, available.value)] as const)))
+const attentionRank = (p: BackupPlan) => Number(['overdue', 'noSuccess', 'unknown'].includes(statusById.value[p.id] ?? 'off'))
 const sorted = computed(() =>
-  [...list.value].sort((a, b) => Number(!!b.last && !b.last.ok) - Number(!!a.last && !a.last.ok) || Number(!!b.running) - Number(!!a.running) || a.name.localeCompare(b.name)),
+  [...list.value].sort((a, b) => Number(!!b.last && !b.last.ok) - Number(!!a.last && !a.last.ok) || attentionRank(b) - attentionRank(a) || Number(!!b.running) - Number(!!a.running) || a.name.localeCompare(b.name)),
 )
 const headline = computed(() => {
   if (!plans.value) return t('common.loading')
   if (!list.value.length) return t('backups.headline.none')
   if (failing.value) return t('backups.headline.failing', failing.value)
+  if (attention.value) return t('backups.freshness.attention', attention.value)
   if (list.value.some((p) => p.running)) return t('backups.headline.running')
   if (list.value.every((p) => !p.last)) return t('backups.headline.waiting')
   return t('backups.headline.ok')
 })
-const tone = computed(() => (!plans.value ? 'loading' : failing.value ? 'error' : list.value.length && list.value.every((p) => p.last?.ok) ? 'ok' : 'idle'))
+const tone = computed(() => (!plans.value ? 'loading' : failing.value ? 'error' : attention.value ? 'warning' : list.value.length && list.value.every((p) => p.last?.ok) ? 'ok' : 'idle'))
 
 const open = ref(false)
 const notifiers = ref<Notifier[]>([])
@@ -78,6 +81,7 @@ async function runNow(p: BackupPlan) {
                   {{ p.name }}
                   <UBadge v-if="p.paused" color="neutral" variant="subtle" size="sm">{{ t('backups.paused') }}</UBadge>
                 </p>
+                <BackupFreshness v-if="p.max_age_hours" :status="statusById[p.id] ?? 'unknown'" :last-success="p.last_success" />
                 <p class="flex items-center gap-1 truncate text-xs text-muted">
                   <UIcon :name="destIcon(p.destination.type)" class="size-3 shrink-0" />
                   <span v-if="p.last && !p.last.ok" class="truncate text-error">{{ p.last.error }}</span>

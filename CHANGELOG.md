@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.0-alpha.5 (2026-12-19)
+
+- Optionally flag backups whose last recorded success is too old or unknown, without polling archives or changing backup schedules.
+
 ## 1.0.0-alpha.4 (2026-12-19)
 
 - Review the target machine and destinations before starting a restore, and explicitly confirm even when restoring to another location.

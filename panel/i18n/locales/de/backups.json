@@ -4,6 +4,18 @@
     "add": "Backup hinzufügen",
     "edit": "Backup bearbeiten",
     "count": "{n} Backup-Plan | {n} Backup-Pläne",
+    "freshness": {
+      "title": "Backup-Wächter",
+      "maxAge": "Maximales Backup-Alter (Stunden)",
+      "maxAgeHelp": "0 schaltet den Wächter aus. Der Zeitplan bleibt unverändert.",
+      "current": "Backup aktuell",
+      "overdue": "Backup überfällig",
+      "noSuccess": "Kein erfolgreiches Backup erfasst",
+      "unknown": "Backup-Status unbekannt",
+      "last": "Letzter Erfolg: {when}",
+      "attention": "{n} Backup-Plan braucht Aufmerksamkeit | {n} Backup-Pläne brauchen Aufmerksamkeit",
+      "notVerified": "Basiert auf erfassten Läufen. Das Archiv und die Wiederherstellung wurden nicht geprüft."
+    },
     "headline": {
       "none": "Noch keine Backups",
       "ok": "Alle Backups sind in Ordnung",

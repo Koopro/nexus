@@ -55,6 +55,7 @@ export interface BackupPlanConfig {
   notifiers: string[]
   notify_success: boolean
   paused: boolean
+  max_age_hours: number
 }
 
 export interface BackupPlan extends BackupPlanConfig {
@@ -64,6 +65,7 @@ export interface BackupPlan extends BackupPlanConfig {
   next_run: number | null
   running: string | null
   last: BackupRun | null
+  last_success: number | null
 }
 
 export interface BackupDetail extends BackupPlan {
@@ -77,14 +79,43 @@ export interface BackupArchive {
   items: BackupItem[]
 }
 
+export function backupFreshness(p: BackupPlan, available: boolean, now = Date.now()) {
+  if (!p.max_age_hours) return 'off'
+  if (!available || p.last_success === undefined) return 'unknown'
+  if (p.last_success === null) return 'noSuccess'
+  const age = now - p.last_success * 1000
+  if (age < 0) return 'unknown'
+  return age >= p.max_age_hours * 3600000 ? 'overdue' : 'current'
+}
+
+export function useBackupFreshness() {
+  const { states } = useFleet()
+  return (p: BackupPlan, hubAvailable: boolean) => {
+    const node = states.value[p.node]
+    return backupFreshness(p, hubAvailable && (p.node === 'local' || !!(node?.system && !node.error)))
+  }
+}
+
 export function useBackups() {
   const plans = useState<BackupPlan[] | null>('backups', () => null)
+  const available = useState('backups-available', () => false)
+  const freshness = useBackupFreshness()
   async function refresh() {
-    plans.value = await api<BackupPlan[]>('/api/backups')
-    return plans.value
+    try {
+      plans.value = await api<BackupPlan[]>('/api/backups')
+      available.value = true
+      return plans.value
+    } catch (e) {
+      available.value = false
+      throw e
+    }
   }
   const failing = computed(() => (plans.value ?? []).filter((p) => p.last && !p.last.ok).length)
-  return { plans, refresh, failing }
+  const attention = computed(() => (plans.value ?? []).filter((p) => {
+    const status = freshness(p, available.value)
+    return status === 'overdue' || status === 'noSuccess' || status === 'unknown'
+  }).length)
+  return { plans, refresh, failing, attention, freshness, available }
 }
 
 export function itemKey(i: BackupItem): string {

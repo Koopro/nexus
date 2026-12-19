@@ -31,6 +31,12 @@ pub struct Plan {
     pub notify_success: bool,
     #[serde(default)]
     pub paused: bool,
+    /// Maximum age of a successful run. Zero leaves freshness monitoring disabled.
+    #[serde(default)]
+    pub max_age_hours: u32,
+    /// Hub-managed generation of the data being backed up and its destination.
+    #[serde(default)]
+    pub freshness_scope: u64,
     /// Start of every archive file name. Fixed when the plan is made, so renaming the plan
     /// keeps its archives together.
     #[serde(default)]
@@ -88,7 +94,7 @@ impl Item {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
 pub enum Destination {
     /// A folder on the machine (or a share already mounted there).
@@ -476,6 +482,9 @@ impl Plan {
         self.items.dedup();
         self.destination.validate()?;
         self.schedule.validate()?;
+        if self.max_age_hours > 8760 {
+            return Err("maximum backup age must be 0 to 8760 hours".into());
+        }
         if self.node.trim().is_empty() {
             self.node = local();
         }
