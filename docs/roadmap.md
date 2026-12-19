@@ -4,6 +4,20 @@ A working list for discussing features, not a release commitment. **Draft** mean
 version is sketched below. It does not mean it is approved for development. Add more ideas at
 the bottom, compare them, then pick one to design and test.
 
+## Product rule: optional, not a required workflow
+
+Nexus must still work with the existing screens, tools and permissions. New features are
+independent additions: do not make an onboarding step, extra service, registry connection,
+data scan or background check mandatory. Setup for anything that needs extra access or
+ongoing work is explicit opt-in. Read-only conveniences can be skipped.
+
+For Docker, keep the direct paths: type an image name without opening discovery, edit
+Compose YAML without opening the visual editor, and use existing stack actions without
+setting up a service passport or heartbeat. Search, visual editing and previews should be
+discoverable, but not a chain of required screens. This does not bypass permission checks,
+backup fail-closed behavior or safeguards for actions that explicitly change data or expose
+services.
+
 ## Before the next release
 
 **G0 · Confirm requested container shutdown before making or restoring a volume backup.**
