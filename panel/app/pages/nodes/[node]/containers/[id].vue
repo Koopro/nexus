@@ -12,7 +12,6 @@ const toast = useToast()
 const { t } = useI18n()
 const { can } = useMe()
 const canManage = useCanManage(node)
-const { can } = useMe()
 const updateScope = shallowRef<UpdateScope | null>(null)
 const canUpdate = computed(() => canManage.value && can('operator') && !!c.value)
 
