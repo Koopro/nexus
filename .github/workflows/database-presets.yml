@@ -1,0 +1,29 @@
+name: Database presets
+on:
+  push:
+    paths:
+      - 'panel/app/utils/databaseTemplates.ts'
+      - 'scripts/smoke-database-presets.sh'
+      - '.github/workflows/database-presets.yml'
+  pull_request:
+    paths:
+      - 'panel/app/utils/databaseTemplates.ts'
+      - 'scripts/smoke-database-presets.sh'
+      - '.github/workflows/database-presets.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  database-presets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test panel/tests/databaseTemplates.test.mjs
+      - run: bash scripts/smoke-database-presets.sh

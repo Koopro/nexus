@@ -1,0 +1,13 @@
+{
+  "databases": {
+    "templateLabel": "Stack-Vorlage",
+    "databaseTemplates": {
+      "custom": "Eigenes Compose",
+      "postgresql": "PostgreSQL · SQL",
+      "mongodb": "MongoDB · NoSQL"
+    },
+    "databasePrivate": "Private Datenbank",
+    "databasePrivateHint": "Keine Ports werden veröffentlicht. Das Admin-Passwort wird im Datenbank-Container erzeugt und bleibt in dessen persistentem Volume. Nexus zeigt es nicht an und überträgt es nicht. Lege für deine Anwendung ein eigenes Konto mit wenigen Rechten an.",
+    "databaseMongoArch": "MongoDB benötigt einen unterstützten 64-Bit-x86- oder ARM-Host, keine 32-Bit-Raspberry-Pi-Installation."
+  }
+}

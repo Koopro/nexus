@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import { databaseCompose, type DatabaseEngine } from '~/utils/databaseTemplates'
+
+definePageMeta({ role: 'operator' })
+
 const route = useRoute()
 const node = computed(() => String(route.params.node))
 const { t } = useI18n()
@@ -7,6 +11,10 @@ const toast = useToast()
 const name = ref('')
 const compose = ref('')
 const env = ref('')
+const template = ref<DatabaseEngine | 'custom'>('custom')
+const templates = ['custom', 'postgresql', 'mongodb'] as const
+const generated = computed(() => template.value === 'custom' ? null : databaseCompose(template.value))
+const payload = computed(() => generated.value ?? compose.value)
 const deploy = ref(true)
 const busy = ref(false)
 const error = ref<string | null>(null)
@@ -16,13 +24,13 @@ const created = ref<string | null>(null)
 const nameOk = computed(() => /^[a-z0-9][a-z0-9_-]{0,62}$/.test(name.value))
 
 async function submit() {
-  if (busy.value) return
+  if (busy.value || !nameOk.value || !payload.value.trim()) return
   busy.value = true
   error.value = null
   try {
     const res = await api<{ name: string; job: string | null }>(nodePath(node.value, 'stacks'), {
       method: 'POST',
-      body: { name: name.value, compose: compose.value, env: env.value, deploy: deploy.value },
+      body: { name: name.value, compose: payload.value, env: generated.value === null ? env.value : '', deploy: deploy.value },
     })
     created.value = res.name
     if (res.job) {
@@ -62,10 +70,31 @@ watch(runner.open, (o) => {
         <UFormField :label="t('docker.stacks.name')" :help="t('docker.stacks.nameHint')" required class="max-w-sm">
           <UInput v-model="name" autofocus placeholder="media" class="w-full font-mono" @update:model-value="(v: string) => (name = String(v).toLowerCase())" />
         </UFormField>
-        <StackEditor v-model:compose="compose" v-model:env="env" />
+        <UFormField :label="t('databases.templateLabel')">
+          <div class="flex flex-wrap gap-2">
+            <UButton
+              v-for="choice in templates"
+              :key="choice"
+              type="button"
+              :variant="template === choice ? 'solid' : 'outline'"
+              :color="template === choice ? 'primary' : 'neutral'"
+              :aria-pressed="template === choice"
+              :label="t(`databases.databaseTemplates.${choice}`)"
+              @click="template = choice"
+            />
+          </div>
+        </UFormField>
+        <template v-if="generated !== null">
+          <UAlert icon="i-lucide-shield-check" color="neutral" variant="subtle" :title="t('databases.databasePrivate')" :description="t('databases.databasePrivateHint')" />
+          <UAlert v-if="template === 'mongodb'" icon="i-lucide-info" color="neutral" variant="subtle" :description="t('databases.databaseMongoArch')" />
+          <UFormField :label="t('docker.stacks.composeFile')">
+            <UTextarea :model-value="generated" readonly :rows="12" class="w-full font-mono" />
+          </UFormField>
+        </template>
+        <StackEditor v-else v-model:compose="compose" v-model:env="env" />
         <UAlert v-if="error" color="error" variant="subtle" icon="i-lucide-circle-alert" :description="error" class="whitespace-pre-wrap" />
         <div class="flex flex-wrap items-center gap-4">
-          <UButton type="submit" icon="i-lucide-rocket" :label="t('docker.stacks.createBtn')" :loading="busy" :disabled="!nameOk || !compose.trim()" />
+          <UButton type="submit" icon="i-lucide-rocket" :label="t('docker.stacks.createBtn')" :loading="busy" :disabled="!nameOk || !payload.trim()" />
           <UCheckbox v-model="deploy" :label="t('docker.stacks.deployNow')" />
         </div>
       </form>

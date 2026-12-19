@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.0-alpha.6 (2026-12-19)
+
+- Offer private PostgreSQL and MongoDB stacks with persistent data and a generated admin credential.
+
 ## 1.0.0-alpha.5 (2026-12-19)
 
 - Optionally flag backups whose last recorded success is too old or unknown, without polling archives or changing backup schedules.
