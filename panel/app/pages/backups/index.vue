@@ -9,6 +9,14 @@ const list = computed(() => plans.value ?? [])
 // Failed first, then running, then by name.
 const statusById = computed(() => Object.fromEntries(list.value.map(p => [p.id, freshness(p, available.value)] as const)))
 const attentionRank = (p: BackupPlan) => Number(['overdue', 'noSuccess', 'unknown'].includes(statusById.value[p.id] ?? 'off'))
+function rowStatus(p: BackupPlan) {
+  const status = statusById.value[p.id] ?? 'off'
+  if (status === 'off') {
+    return { tone: planTone(p), label: p.running ? t('backups.running') : p.last ? t(p.last.ok ? 'backups.ok' : 'backups.failed') : t('backups.never') }
+  }
+  const tone = status === 'unknown' ? 'idle' : status !== 'current' ? 'warning' : p.last?.ok === false ? 'error' : 'ok'
+  return { tone, label: t(`backups.freshness.${status}`) } as const
+}
 const sorted = computed(() =>
   [...list.value].sort((a, b) => Number(!!b.last && !b.last.ok) - Number(!!a.last && !a.last.ok) || attentionRank(b) - attentionRank(a) || Number(!!b.running) - Number(!!a.running) || a.name.localeCompare(b.name)),
 )
@@ -75,7 +83,7 @@ async function runNow(p: BackupPlan) {
         <ul v-if="list.length" class="mt-6 divide-y divide-default overflow-hidden rounded-xl border border-default">
           <li v-for="p in sorted" :key="p.id" class="flex items-center gap-2 pr-3 transition-colors hover:bg-elevated/50">
             <NuxtLink :to="`/backups/${p.id}`" class="grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-1 py-3 pl-4 focus-visible:outline-none md:grid-cols-[auto_minmax(0,1fr)_11rem_11rem]">
-              <StatusDot :status="planTone(p)" :label="p.running ? t('backups.running') : p.last ? (p.last.ok ? t('backups.ok') : t('backups.failed')) : t('backups.never')" />
+              <StatusDot :status="rowStatus(p).tone" :label="rowStatus(p).label" />
               <div class="min-w-0">
                 <p class="flex items-center gap-1.5 truncate font-medium">
                   {{ p.name }}
