@@ -26,6 +26,7 @@ use crate::{
     error::{AppError, AppResult},
 };
 
+pub(crate) use containers::own_container_id;
 pub use jobs::JobLog;
 
 pub struct Manager {

@@ -107,7 +107,7 @@
       "keepDays": "Nach Tagen löschen",
       "keepDaysHelp": "0 schaltet es ab. Das neueste Archiv bleibt immer.",
       "stop": "Container beim Kopieren anhalten",
-      "stopHelp": "Container, die ein gesichertes Volume oder einen Stack nutzen, pausieren für die Kopie. So werden Datenbanken sauber gesichert.",
+      "stopHelp": "Stoppt Docker-Container für die Kopie und startet sie danach wieder. Ohne bestätigten sauberen Stopp wird weder gesichert noch wiederhergestellt.",
       "notify": "Benachrichtigen",
       "notifyNone": "Niemanden",
       "noChannels": "Fehlgeschlagene Backups können dich per ntfy, Telegram, Discord, E-Mail und mehr warnen.",

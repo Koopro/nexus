@@ -107,7 +107,7 @@
       "keepDays": "Delete after days",
       "keepDaysHelp": "0 turns it off. The newest archive always stays.",
       "stop": "Stop containers while copying",
-      "stopHelp": "Containers that use a saved volume or stack pause for the copy, so databases are saved in a clean state.",
+      "stopHelp": "Stops Docker containers during the copy and starts them again. If Nexus cannot confirm a clean stop, it does not copy or restore the data.",
       "notify": "Tell me",
       "notifyNone": "Nobody",
       "noChannels": "Failed backups can alert you on ntfy, Telegram, Discord, email and more.",

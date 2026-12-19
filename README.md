@@ -214,8 +214,9 @@ See [database setup, account permissions and limitations](docs/databases.md) for
 
 Set a maximum age per backup plan to flag overdue backups or plans without a recorded success.
 An unreachable machine is shown as unknown. Freshness describes recorded runs, not archive
-integrity or a successful test restore. Before restoring, review the target machine and
-destination paths and explicitly confirm. See the [backup and restore guide](docs/backups.md).
+integrity or a successful test restore. When container shutdown is requested, Nexus fails the
+operation rather than continuing without a verified stop. Before restoring, review the target
+machine and destination paths and explicitly confirm. See the [backup and restore guide](docs/backups.md).
 
 ## Light on purpose
 

@@ -10,6 +10,7 @@ pub mod api;
 mod dest;
 mod engine;
 pub mod model;
+mod quiesce;
 
 use std::{
     collections::HashMap,

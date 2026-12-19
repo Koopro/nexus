@@ -16,7 +16,7 @@ Open **Backups** in the sidebar and choose **Add backup**.
 | Where to | A folder, an SMB share, an NFS export or an SFTP server. **Test connection** writes and deletes a small file there. |
 | When | Daily or weekly at a time, every few hours, or only by hand. The time zone is the browser's when the plan is saved. A run missed while the hub was off happens right after it starts again. |
 | Keep | The newest *n* archives, and/or none older than *n* days. The newest archive is never deleted. Old archives are only cleaned up after a successful run. |
-| Stop containers | Stops containers that use a saved volume or stack during the copy and starts them again afterwards, so databases are saved in a consistent state. Nexus never stops itself. |
+| Stop containers | Requests a clean Docker stop before copying a volume or stack, and restarts only the containers Nexus stopped. If discovery, shutdown or restart cannot be confirmed, the job reports a failure. Nexus never stops itself. |
 | Tell me | Notification channels from **Monitors → Notifications**. They hear about failures, and with "also when a backup worked" about every run. |
 
 Each run writes one file, `<plan>-<id>_<YYYY-MM-DD_HHMMSS>.tar.gz` (UTC), laid out like this:
@@ -105,3 +105,17 @@ unknown. Changing the source machine, protected items or destination requires a
 new success; renaming, pausing and scheduling changes do not reset freshness.
 This reads existing run history, not the archives or their destinations, and
 does not send new notifications. Test restores separately.
+
+### Requested container shutdown
+
+With **Stop containers while copying** enabled for Docker data, Nexus checks the
+relevant containers before writing. A discovery error, paused/restarting container,
+failed stop, or non-zero exit from a requested stop aborts the operation. Containers
+already stopped by this job are restarted, and restart failures are reported. A
+failed backup does not advance backup freshness; if restart fails after a restore,
+files may already have changed.
+
+Nexus serializes its own stop windows on the node; it does not prevent another tool
+from starting or replacing containers. Use a maintenance window, and verify database
+recovery to a separate volume. This does not certify that previously stopped
+containers shut down cleanly or that an older backup is restorable.

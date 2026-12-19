@@ -28,7 +28,7 @@ use bollard::{
     models::{ContainerCreateBody, HostConfig, VolumeCreateRequest},
     query_parameters::{
         CreateContainerOptions, DownloadFromContainerOptions, ListContainersOptions, ListImagesOptions,
-        RemoveContainerOptions, StartContainerOptions, StopContainerOptions, UploadToContainerOptions,
+        RemoveContainerOptions, UploadToContainerOptions,
     },
 };
 use flate2::{Compression, read::GzDecoder, write::GzEncoder};
@@ -38,6 +38,7 @@ use serde_json::{Value, json};
 use super::{
     dest,
     model::{Archive, Destination, Item, RestoreSpec, Spec, archive_name, valid_archive_name},
+    quiesce,
 };
 use crate::{AppState, manage::JobLog};
 
@@ -67,14 +68,15 @@ pub async fn run(state: &AppState, spec: &Spec, log: &JobLog) -> anyhow::Result<
     let (session, host_key) = dest::open(&spec.destination, &dir, log).await?;
     let result = async {
         let mut warnings = Vec::new();
-        let stopped = if spec.stop_containers {
-            stop_users(state, &spec.items, log).await
-        } else {
-            Vec::new()
-        };
-        let built = build(state, spec, &path, &mut warnings, log).await;
-        start_again(state, &stopped, log).await;
-        built?;
+        quiesce::run(
+            state,
+            &spec.items,
+            spec.stop_containers,
+            false,
+            log,
+            build(state, spec, &path, &mut warnings, log),
+        )
+        .await?;
 
         let size = tokio::fs::metadata(&path).await?.len();
         if let Some(free) = session.free_space().await
@@ -268,87 +270,6 @@ fn docker(state: &AppState) -> anyhow::Result<&Docker> {
         .ok_or_else(|| anyhow!("Docker is not reachable on this machine"))
 }
 
-/// Containers that use one of the items (by volume or compose project).
-async fn users(d: &Docker, items: &[Item]) -> anyhow::Result<Vec<(String, String, bool)>> {
-    let mut out: Vec<(String, String, bool)> = Vec::new();
-    for item in items {
-        let filter = match item {
-            Item::Volume { name } => ("volume", name.clone()),
-            Item::Stack { name } => ("label", format!("com.docker.compose.project={name}")),
-            _ => continue,
-        };
-        let list = d
-            .list_containers(Some(ListContainersOptions {
-                all: true,
-                filters: Some(HashMap::from([(filter.0.to_string(), vec![filter.1])])),
-                ..Default::default()
-            }))
-            .await?;
-        for c in list {
-            let id = c.id.unwrap_or_default();
-            if out.iter().any(|(i, _, _)| *i == id) {
-                continue;
-            }
-            let name = c
-                .names
-                .and_then(|n| n.first().cloned())
-                .unwrap_or_default()
-                .trim_start_matches('/')
-                .to_string();
-            let running = c.state.map(|s| s.to_string() == "running").unwrap_or(false);
-            out.push((id, name, running));
-        }
-    }
-    Ok(out)
-}
-
-/// Stops running containers that use the items. Never stops Nexus itself.
-async fn stop_users(state: &AppState, items: &[Item], log: &JobLog) -> Vec<String> {
-    let Some(d) = state.docker.as_ref() else {
-        return vec![];
-    };
-    let own = std::env::var("HOSTNAME").unwrap_or_default();
-    let mut stopped = Vec::new();
-    for (id, name, running) in users(d, items).await.unwrap_or_default() {
-        if !running || (!own.is_empty() && id.starts_with(&own)) {
-            continue;
-        }
-        log.line(format!("Stopping {name}"));
-        match d
-            .stop_container(
-                &id,
-                Some(StopContainerOptions {
-                    t: Some(30),
-                    signal: None,
-                }),
-            )
-            .await
-        {
-            Ok(_) => stopped.push(id),
-            Err(e) => log.line(format!("Could not stop {name}: {e}")),
-        }
-    }
-    state.docker_cache.invalidate_list().await;
-    stopped
-}
-
-async fn start_again(state: &AppState, ids: &[String], log: &JobLog) {
-    let Some(d) = state.docker.as_ref() else {
-        return;
-    };
-    for id in ids {
-        if let Err(e) = d.start_container(id, None::<StartContainerOptions>).await {
-            log.line(format!("Could not start {} again: {e}", &id[..12.min(id.len())]));
-        }
-    }
-    if !ids.is_empty() {
-        log.line(format!("Started {} container(s) again", ids.len()));
-        state.docker_cache.invalidate_list().await;
-    }
-}
-
-/// Any local image will do for a helper that is never started; prefer one already used with
-/// the volume.
 async fn helper_image(d: &Docker, volume: &str) -> anyhow::Result<String> {
     let users = d
         .list_containers(Some(ListContainersOptions {
@@ -583,48 +504,50 @@ pub async fn restore(state: &AppState, spec: &RestoreSpec, log: &JobLog) -> anyh
     }
     let dir = scratch(state);
     tokio::fs::create_dir_all(&dir).await?;
-    let local = dir.join(format!("restore-{}", spec.file));
+    let local = dir.join(format!("restore-{}.tar.gz", uuid::Uuid::new_v4()));
     let (session, _) = dest::open(&spec.destination, &dir, log).await?;
     log.line(format!("Downloading {}", spec.file));
     let got = session.get(&spec.file, &local).await;
     session.close().await;
-    got?;
-    let res = restore_from(state, spec, &local, log).await;
+    let res = match got {
+        Ok(()) => restore_from(state, spec, &local, log).await,
+        Err(err) => Err(err),
+    };
     let _ = tokio::fs::remove_file(&local).await;
     res?;
     log.line("Restore finished");
     Ok(json!({ "ok": true }))
 }
 
-async fn restore_from(state: &AppState, spec: &RestoreSpec, archive: &Path, log: &JobLog) -> anyhow::Result<()> {
-    let volumes: Vec<Item> = spec
-        .items
-        .iter()
-        .filter(|r| matches!(r.item, Item::Volume { .. } | Item::Stack { .. }))
-        .map(|r| match (&r.item, r.target.is_empty()) {
-            (Item::Volume { .. }, false) => Item::Volume { name: r.target.clone() },
-            (i, _) => i.clone(),
-        })
-        .collect();
-    let stopped = if spec.stop_containers {
-        stop_users(state, &volumes, log).await
-    } else {
-        Vec::new()
+fn volume_target<'a>(name: &'a str, requested: &'a str) -> anyhow::Result<&'a str> {
+    let target = match requested.trim() {
+        "" => name,
+        target => target,
     };
-    let res = async {
+    if target.is_empty() || target.contains('/') || target.starts_with('.') {
+        bail!("invalid volume name {target}");
+    }
+    Ok(target)
+}
+
+async fn restore_from(state: &AppState, spec: &RestoreSpec, archive: &Path, log: &JobLog) -> anyhow::Result<()> {
+    let mut volumes = Vec::new();
+    for r in &spec.items {
+        match &r.item {
+            Item::Volume { name } => volumes.push(Item::Volume {
+                name: volume_target(name, &r.target)?.to_owned(),
+            }),
+            Item::Stack { .. } => volumes.push(r.item.clone()),
+            _ => {}
+        }
+    }
+    quiesce::run(state, &volumes, spec.stop_containers, true, log, async {
         for r in &spec.items {
             match &r.item {
                 Item::Volume { name } => {
-                    let target = if r.target.is_empty() {
-                        name.clone()
-                    } else {
-                        r.target.trim().to_string()
-                    };
-                    if target.is_empty() || target.contains('/') {
-                        bail!("invalid volume name {target}");
-                    }
+                    let target = volume_target(name, &r.target)?;
                     log.line(format!("Restoring volume {name} into {target}"));
-                    restore_volume(state, archive, name, &target).await?;
+                    restore_volume(state, archive, name, target).await?;
                 }
                 Item::Stack { name } => {
                     let to = match r.target.trim() {
@@ -660,10 +583,8 @@ async fn restore_from(state: &AppState, spec: &RestoreSpec, archive: &Path, log:
             }
         }
         anyhow::Ok(())
-    }
-    .await;
-    start_again(state, &stopped, log).await;
-    res
+    })
+    .await
 }
 
 /// Configuration may contain secrets. Stage only a regular file, in a private directory on the
