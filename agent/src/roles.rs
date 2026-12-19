@@ -29,6 +29,9 @@ pub fn required(method: &Method, path: &str) -> Option<Role> {
     if path.starts_with("/api/users") || path.starts_with("/api/audit") || path == "/api/setup/guide" {
         return Some(Role::Admin);
     }
+    if path == "/api/database-browser" || path.starts_with("/api/database-browser/") {
+        return Some(Role::Admin);
+    }
     // Adding and removing machines (the routes without a forwarded path).
     if path == "/api/nodes" || (path.starts_with("/api/nodes/") && agent_path(path).is_none()) {
         return Some(if is_read(method) { Role::Viewer } else { Role::Admin });

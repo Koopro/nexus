@@ -8,6 +8,7 @@ mod auth;
 mod backup;
 mod config;
 mod dashboard;
+mod database_browser;
 mod discovery;
 mod docker;
 mod error;
@@ -467,6 +468,7 @@ pub fn build_app(state: AppState) -> Router {
             .merge(wake::routes())
             .merge(alerts::routes())
             .merge(backup::api::hub_routes())
+            .merge(database_browser::routes())
             .merge(manage::hub_routes())
             .merge(selfupdate::hub_routes())
             .route("/api/dashboard", get(dashboard::get).put(dashboard::put))

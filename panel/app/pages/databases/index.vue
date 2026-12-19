@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { databaseEngine, databaseLinks, databaseState } from '~/utils/databaseInventory'
-import type { DatabaseEngine } from '~/utils/databaseTemplates'
+import { isBrowserPreset, type DatabaseEngine } from '~/utils/databaseTemplates'
 
 const { t } = useI18n()
 const { can } = useMe()
@@ -38,6 +38,7 @@ const rows = computed(() => list.value.flatMap((s) => (s.containers ?? []).flatM
     engine,
     state,
     links,
+    browse: s.node.local && isBrowserPreset(container.image) ? `/databases/${container.id}?engine=${engine}` : null,
   }]
 })).sort((a, b) => a.node.localeCompare(b.node) || a.name.localeCompare(b.name)))
 
@@ -108,6 +109,7 @@ function create(engine: DatabaseEngine) {
                 <span v-if="r.state === 'unknown'" class="text-xs text-muted">{{ t('databases.portsUnknown') }}</span>
                 <span v-else-if="r.ports.length" class="break-all text-xs text-warning" :title="r.ports.join(', ')">{{ t('databases.hostPorts') }}: {{ r.ports.join(', ') }}</span>
                 <span v-else class="text-xs text-muted">{{ t('databases.noHostPorts') }}</span>
+                <UButton v-if="r.browse && can('admin')" :to="r.browse" variant="subtle" color="primary" size="xs" icon="i-lucide-table" :label="t('databaseBrowser.open')" />
                 <UButton v-if="r.links.stack" :to="r.links.stack" variant="ghost" color="neutral" size="xs" icon="i-lucide-layers" :label="t('databases.stack')" />
               </div>
             </li>

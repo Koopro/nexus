@@ -1,0 +1,33 @@
+name: Database browser
+on:
+  push:
+    paths:
+      - 'agent/src/database_browser*'
+      - 'scripts/smoke-database-browser.sh'
+      - 'panel/app/utils/databaseTemplates.ts'
+      - '.github/workflows/database-browser.yml'
+  pull_request:
+    paths:
+      - 'agent/src/database_browser*'
+      - 'scripts/smoke-database-browser.sh'
+      - 'panel/app/utils/databaseTemplates.ts'
+      - '.github/workflows/database-browser.yml'
+permissions:
+  contents: read
+jobs:
+  database-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: agent
+      - run: cargo build --locked --manifest-path agent/Cargo.toml
+      - run: bash scripts/smoke-database-browser.sh

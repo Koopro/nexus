@@ -189,7 +189,7 @@ Downloads are checked against `SHA256SUMS`.
 
 Under **Docker → Stacks → New stack**, choose PostgreSQL or MongoDB for a private database
 with a persistent volume and no published port. The **Databases** page lists instances across your machines.
-[Database setup and credentials](docs/databases.md).
+[Database setup, credentials and optional record browser](docs/databases.md).
 
 ## Light on purpose
 

@@ -98,6 +98,9 @@ pub struct Features {
     /// Open interactive consoles inside containers.
     #[serde(default = "yes")]
     pub container_exec: bool,
+    /// Opt in to the local, session-admin database record browser.
+    #[serde(default)]
+    pub database_browser: bool,
     /// Open a shell on the host itself, as the user Nexus runs as.
     #[serde(default)]
     pub host_shell: bool,
@@ -118,6 +121,7 @@ impl Default for Features {
             docker: true,
             docker_manage: true,
             container_exec: true,
+            database_browser: false,
             host_shell: false,
             power: false,
             homeassistant: true,

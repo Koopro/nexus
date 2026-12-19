@@ -1,0 +1,28 @@
+{
+  "databaseBrowser": {
+    "open": "Daten öffnen",
+    "title": "Datenbrowser",
+    "httpsRequired": "Öffne Nexus über HTTPS oder direkt auf demselben Rechner.",
+    "disabled": "Der Datenbrowser ist auf diesem Hub deaktiviert.",
+    "connect": "Verbinden",
+    "disconnect": "Trennen",
+    "accountHint": "Verwende ein eigenes Konto mit Lese- und gezielten Schreibrechten. Das Passwort wird nicht gespeichert und beim Trennen aus dem Formular entfernt.",
+    "database": "Datenbank",
+    "username": "Datenbankkonto",
+    "password": "Passwort",
+    "collections": "Collections",
+    "tables": "Tabellen",
+    "empty": "Keine sichtbaren Objekte gefunden.",
+    "filter": "Diese Seite filtern",
+    "noRows": "Keine Einträge auf dieser Seite.",
+    "previous": "Zurück",
+    "next": "Weiter",
+    "page": "Seite {page}",
+    "document": "Dokument",
+    "editField": "Feld {field} bearbeiten",
+    "value": "Neuer Wert (JSON)",
+    "valueHint": "Text in Anführungszeichen. Zahlen, true, false und null ohne Anführungszeichen. Schlüssel und verschachtelte Felder bleiben unverändert.",
+    "save": "Feld speichern",
+    "saved": "Änderung gespeichert."
+  }
+}

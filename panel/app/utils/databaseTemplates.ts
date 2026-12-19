@@ -31,6 +31,10 @@ const engines = {
   },
 } as const
 
+export function isBrowserPreset(image: string): boolean {
+  return image === engines.postgresql.image || image === engines.mongodb.image
+}
+
 export function databaseCompose(engine: DatabaseEngine): string {
   const c = engines[engine]
   const passwordFile = `${c.directory}/.nexus-admin-password`

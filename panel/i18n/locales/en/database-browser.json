@@ -1,0 +1,28 @@
+{
+  "databaseBrowser": {
+    "open": "Browse data",
+    "title": "Record browser",
+    "httpsRequired": "Open Nexus over HTTPS or from loopback.",
+    "disabled": "The record browser is disabled on this hub.",
+    "connect": "Connect",
+    "disconnect": "Disconnect",
+    "accountHint": "Use a dedicated account with read and scoped update privileges. Nexus does not store the password and clears it when you disconnect.",
+    "database": "Database",
+    "username": "Database account",
+    "password": "Password",
+    "collections": "Collections",
+    "tables": "Tables",
+    "empty": "No visible objects found.",
+    "filter": "Filter this page",
+    "noRows": "No records on this page.",
+    "previous": "Previous",
+    "next": "Next",
+    "page": "Page {page}",
+    "document": "Document",
+    "editField": "Edit field {field}",
+    "value": "New value (JSON)",
+    "valueHint": "Quote text. Enter numbers, true, false and null without quotes. Keys and nested fields are not editable.",
+    "save": "Save field",
+    "saved": "Change saved."
+  }
+}

@@ -4,8 +4,8 @@ The **Databases** page shows containers from the official PostgreSQL and MongoDB
 repositories, including ones created outside Nexus. It uses the existing Docker inventory
 polling. Filter by SQL/NoSQL or search by container, stack or machine; follow the existing
 container/stack links for management. Unavailable Docker results are not shown as healthy.
-Host ports are what Docker reported, not a network reachability or security test. The dashboard
-does not open a database connection, handle credentials or show database tables and documents.
+Host ports are what Docker reported, not a network reachability or security test. The overview does not connect to databases by itself. A separate opt-in **Browse data** view
+is available for supported local preset containers.
 
 Use **New database** there, or on a Linux machine with Docker and Compose go to
 **Docker → Stacks → New stack**. Choose
@@ -65,3 +65,26 @@ For a disposable Docker host, `scripts/smoke-database-presets.sh` (Node.js 22.18
 Compose v2) validates both rendered templates, checks that a client needs authentication,
 and makes sure synthetic data survives container removal and recreation. It removes only its
 own unique projects and their volumes.
+
+## Record browser (opt-in)
+
+On the hub, set `database_browser = true` under `[features]` in `nexus.toml` to enable it.
+It is off by default. Open Nexus over HTTPS or loopback, sign in as Nexus administrator,
+then use **Databases → Browse data** on a running, unchanged PostgreSQL or MongoDB preset
+on that hub. Remote agents, custom images, IP addresses, raw SQL and raw MongoDB commands
+are not accepted. The hub uses the clients already inside the database images; it does not
+publish ports, install a driver, or add a background service. Only use trusted Docker
+hosts and images. Docker host administrators are already able to see the running containers.
+
+Use a separate application database account. PostgreSQL needs CONNECT on the application
+database, USAGE on the intended schema, SELECT on the table and UPDATE only on the editable
+columns. The table must have one primary-key column to edit. MongoDB needs a custom role in
+the selected database, granting only find and update on intended collections (and optionally
+listCollections). The browser rejects bootstrap/admin accounts. It uses the entered password
+for the current page; Nexus does not store it in configuration or log it. Disconnect when done.
+
+You can view tables and documents, filter the current page and save one existing scalar
+field at a time. Keys, nested fields, inserts, deletes and schema changes are not exposed.
+An intervening change to the same field causes a conflict instead of silently overwriting it.
+There are per-request limits on page size, result bytes and execution time. If a save times
+out, reload the row before retrying; the database might already have accepted the write.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.0-alpha.8 (2026-12-19)
+
+- Add an optional local record browser for PostgreSQL and MongoDB presets, with bounded reads and scoped single-field edits without storing credentials.
+
 ## 1.0.0-alpha.7 (2026-12-19)
 
 - Add a Databases page with a fleet-wide PostgreSQL and MongoDB inventory, Docker status and host-port visibility, plus a shortcut to private stack templates.
