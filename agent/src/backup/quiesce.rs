@@ -37,6 +37,7 @@ struct User {
 
 trait Controller: Sync {
     fn discover(&self, items: &[Item]) -> impl Future<Output = anyhow::Result<Vec<User>>> + Send;
+    fn preflight(&self, id: &str) -> impl Future<Output = anyhow::Result<()>> + Send;
     fn stop(&self, id: &str) -> impl Future<Output = anyhow::Result<()>> + Send;
     fn clean_exit(&self, id: &str) -> impl Future<Output = anyhow::Result<bool>> + Send;
     fn start(&self, id: &str) -> impl Future<Output = anyhow::Result<()>> + Send;
@@ -79,6 +80,27 @@ impl Controller for Docker {
         let mut users: Vec<_> = users.into_values().collect();
         users.sort_by(|a, b| a.name.cmp(&b.name));
         Ok(users)
+    }
+
+    async fn preflight(&self, id: &str) -> anyhow::Result<()> {
+        let c = self.inspect_container(id, None).await?;
+        if c.host_config.as_ref().and_then(|cfg| cfg.auto_remove) != Some(false) {
+            bail!("the container may be automatically removed on stop");
+        }
+        if c.config
+            .as_ref()
+            .and_then(|cfg| cfg.labels.as_ref())
+            .is_some_and(|labels| labels.contains_key("com.docker.swarm.service.id"))
+        {
+            bail!("Docker Swarm manages this container; quiesce the service separately");
+        }
+        if !c
+            .state
+            .is_some_and(|s| s.status == Some(ContainerStateStatusEnum::RUNNING))
+        {
+            bail!("Docker no longer reports a stable running state");
+        }
+        Ok(())
     }
 
     async fn stop(&self, id: &str) -> anyhow::Result<()> {
@@ -193,6 +215,12 @@ async fn guarded<T>(
                 );
             }
         }
+        for user in users.iter().filter(|c| c.activity == Activity::Running) {
+            docker
+                .preflight(&user.id)
+                .await
+                .with_context(|| format!("cannot safely stop {}", user.name))?;
+        }
         for user in users.into_iter().filter(|c| c.activity == Activity::Running) {
             log.line(format!("Stopping {}", user.name));
             docker
@@ -271,6 +299,7 @@ mod tests {
         active: SyncMutex<BTreeMap<String, Activity>>,
         calls: SyncMutex<Vec<String>>,
         fail_discover: bool,
+        blocked: Option<&'static str>,
         fail_stop: Option<&'static str>,
         forced: Option<&'static str>,
         fail_start: Option<&'static str>,
@@ -311,6 +340,12 @@ mod tests {
                     activity: *activity,
                 })
                 .collect())
+        }
+        async fn preflight(&self, id: &str) -> anyhow::Result<()> {
+            if self.blocked == Some(id) {
+                bail!("test auto-remove");
+            }
+            Ok(())
         }
         async fn stop(&self, id: &str) -> anyhow::Result<()> {
             self.note("stop", id);
@@ -367,6 +402,24 @@ mod tests {
         assert!(!ran.get());
         assert_eq!(fake.actions(), ["stop:db-a", "stop:db-b", "start:db-a"]);
         assert!(format!("{err:#}").contains("could not stop db-b"));
+    }
+
+    #[tokio::test]
+    async fn rejects_auto_removed_container_before_stopping_any() {
+        let fake = Fake {
+            blocked: Some("db-b"),
+            ..Fake::running()
+        };
+        let ran = Cell::new(false);
+        let err = guarded(&fake, &[], None, false, &JobLog::sink(), async {
+            ran.set(true);
+            Ok(())
+        })
+        .await
+        .unwrap_err();
+        assert!(!ran.get());
+        assert!(format!("{err:#}").contains("test auto-remove"));
+        assert!(fake.actions().is_empty());
     }
 
     #[tokio::test]

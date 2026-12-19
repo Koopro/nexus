@@ -110,6 +110,7 @@ does not send new notifications. Test restores separately.
 
 With **Stop containers while copying** enabled for Docker data, Nexus checks the
 relevant containers before writing. A discovery error, paused/restarting container,
+container that would be removed on stop, Swarm-managed task,
 failed stop, or non-zero exit from a requested stop aborts the operation. Containers
 already stopped by this job are restarted, and restart failures are reported. A
 failed backup does not advance backup freshness; if restart fails after a restore,
