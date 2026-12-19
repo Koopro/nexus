@@ -323,8 +323,13 @@ def exercise(args, workspace, record):
                       f'sudo -n env NEXUS_FROM={hub.guest_url} NEXUS_AGENT_TOKEN={shlex.quote(agent_token)} '
                       'sh /tmp/install.sh agent', name='stock agent installer from hub')
             agent_config = agent.configure(release.guest_url, config_key)
-            agent.fetch('/api/v1/info', expected=401)
-            assert agent.api('/api/v1/info', token=agent_token)['version'] == base.version
+            # Type=simple only means that systemd executed the daemon. The new
+            # listener may not have bound yet, even if systemctl restart succeeded.
+            def agent_ready():
+                agent.fetch('/api/v1/info', expected=401)
+                return agent.api('/api/v1/info', token=agent_token)['version'] == base.version
+
+            until('restarted agent rejects anonymous requests and reports the baseline with its token', agent_ready, 45)
             node = hub.api('/api/nodes', method='POST',
                            value={'name': 'Smoke agent', 'url': agent.guest_url, 'token': agent_token})['id']
             dashboard = {'title': 'fixture layout retained across package transitions', 'widgets': []}
