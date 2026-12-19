@@ -280,8 +280,10 @@ Contributions are welcome; the house rules are in [CONTRIBUTING.md](CONTRIBUTING
 
 ## Roadmap
 
-- NAS and media server integrations: storage pools, SMART, Jellyfin and Plex status
-- Plugins: integrations by others as separate programs with scoped permissions
+See the [feature backlog](docs/roadmap.md) for ideas, first-pass UI and behavior, and the next
+release gate. Entries there are proposals, not shipped features.
+
+Longer-term directions also include Plex and a scoped plugin model.
 
 ## Built with
 
