@@ -292,5 +292,5 @@ Icons from [Lucide](https://lucide.dev), app icons from
 
 Nexus is released under the [MIT license](LICENSE).
 
-The first, never-released version of Nexus (TypeScript, Next.js and PostgreSQL) is on the
-[`legacy-ts`](https://github.com/Koopro/nexus/tree/legacy-ts) branch.
+The first, never-released Nexus prototype (TypeScript, Next.js and PostgreSQL) was archived.
+The current project is maintained on `main` and `dev`.
