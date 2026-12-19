@@ -13,6 +13,7 @@ const confirm = ref('')
 const reviewing = ref(false)
 const nodeItems = computed(() => nodes.value.map((n) => ({ value: n.id, label: n.name })))
 const picked = computed(() => rows.filter((r) => r.on))
+const canPause = computed(() => picked.value.some((r) => r.item.kind === 'volume' || r.item.kind === 'stack'))
 // Putting files back where they came from replaces what is there now.
 const overwrites = computed(() => picked.value.some((r) => !r.target.trim()))
 const confirmed = computed(() => confirm.value.trim().toLowerCase() === t('backups.restore.word').toLowerCase())
@@ -26,6 +27,14 @@ function review() {
 function edit() {
   confirm.value = ''
   reviewing.value = false
+}
+
+function previewTarget(item: BackupItem, value: string) {
+  const target = value.trim()
+  if (!target) return placeholder(item.kind)
+  if (item.kind === 'path') return [target.replace(/\/+$/, ''), item.path.replace(/^\/+/, '')].join('/')
+  if (item.kind === 'nexus') return `${target} (nexus.toml, data/)`
+  return target
 }
 
 function placeholder(kind: BackupItem['kind']) {
@@ -42,7 +51,7 @@ async function start() {
       body: {
         file: props.archive.name,
         node: node.value,
-        stop_containers: stop.value,
+        stop_containers: canPause.value && stop.value,
         items: picked.value.map((r) => ({ ...r.item, target: r.target.trim() })),
       },
     })
@@ -76,7 +85,7 @@ async function start() {
         <UFormField :label="t('backups.restore.onMachine')">
           <USelect v-model="node" :items="nodeItems" class="w-full" />
         </UFormField>
-        <USwitch v-model="stop" :label="t('backups.restore.stop')" />
+        <USwitch v-if="canPause" v-model="stop" :label="t('backups.restore.stop')" />
       </div>
 
       <div class="flex justify-end gap-2 pt-2">
@@ -88,10 +97,10 @@ async function start() {
     <template v-else>
       <div class="space-y-2 rounded-lg border border-default p-3 text-sm">
         <p><strong>{{ t('backups.restore.onMachine') }}:</strong> {{ selectedNode?.label }} <code v-if="selectedNode">({{ selectedNode.value }})</code></p>
-        <p v-if="stop">{{ t('backups.restore.stop') }}</p>
+        <p v-if="canPause && stop">{{ t('backups.restore.stop') }}</p>
         <ul class="list-disc space-y-1 pl-5">
           <li v-for="r in picked" :key="itemKey(r.item)" class="break-all">
-            {{ itemLabel(r.item) }} → <code>{{ r.target.trim() || placeholder(r.item.kind) }}</code>
+            {{ itemLabel(r.item) }} → <code>{{ previewTarget(r.item, r.target) }}</code>
           </li>
         </ul>
       </div>
