@@ -5,13 +5,17 @@ definePageMeta({ role: 'operator' })
 
 const route = useRoute()
 const node = computed(() => String(route.params.node))
+const canManage = useCanManage(node)
 const { t } = useI18n()
 const toast = useToast()
 
 const name = ref('')
 const compose = ref('')
 const env = ref('')
-const template = ref<DatabaseEngine | 'custom'>('custom')
+const requested = route.query.template
+const template = ref<DatabaseEngine | 'custom'>(requested === 'postgresql' || requested === 'mongodb' ? requested : 'custom')
+const fromDatabases = route.query.from === 'databases'
+const back = computed(() => fromDatabases ? '/databases' : `/nodes/${node.value}/stacks`)
 const templates = ['custom', 'postgresql', 'mongodb'] as const
 const generated = computed(() => template.value === 'custom' ? null : databaseCompose(template.value))
 const payload = computed(() => generated.value ?? compose.value)
@@ -24,7 +28,7 @@ const created = ref<string | null>(null)
 const nameOk = computed(() => /^[a-z0-9][a-z0-9_-]{0,62}$/.test(name.value))
 
 async function submit() {
-  if (busy.value || !nameOk.value || !payload.value.trim()) return
+  if (!canManage.value || busy.value || !nameOk.value || !payload.value.trim()) return
   busy.value = true
   error.value = null
   try {
@@ -57,8 +61,8 @@ watch(runner.open, (o) => {
         <template #leading><UDashboardSidebarCollapse /></template>
         <template #title>
           <!-- Phones: a back arrow instead of the full trail, so the name has room. -->
-          <UButton :to="`/nodes/${node}/stacks`" icon="i-lucide-arrow-left" color="neutral" variant="ghost" size="sm" class="-ml-1.5 sm:hidden" :aria-label="t('docker.stacks.title')" />
-          <NuxtLink :to="`/nodes/${node}/stacks`" class="font-normal text-muted hover:text-default max-sm:hidden">{{ t('docker.stacks.title') }}</NuxtLink>
+          <UButton :to="back" icon="i-lucide-arrow-left" color="neutral" variant="ghost" size="sm" class="-ml-1.5 sm:hidden" :aria-label="t(fromDatabases ? 'databases.title' : 'docker.stacks.title')" />
+          <NuxtLink :to="back" class="font-normal text-muted hover:text-default max-sm:hidden">{{ t(fromDatabases ? 'databases.title' : 'docker.stacks.title') }}</NuxtLink>
           <UIcon name="i-lucide-chevron-right" class="size-4 text-dimmed max-sm:hidden" />
           <span>{{ t('docker.stacks.new') }}</span>
         </template>
@@ -94,7 +98,7 @@ watch(runner.open, (o) => {
         <StackEditor v-else v-model:compose="compose" v-model:env="env" />
         <UAlert v-if="error" color="error" variant="subtle" icon="i-lucide-circle-alert" :description="error" class="whitespace-pre-wrap" />
         <div class="flex flex-wrap items-center gap-4">
-          <UButton type="submit" icon="i-lucide-rocket" :label="t('docker.stacks.createBtn')" :loading="busy" :disabled="!nameOk || !payload.trim()" />
+          <UButton type="submit" icon="i-lucide-rocket" :label="t('docker.stacks.createBtn')" :loading="busy" :disabled="!canManage || !nameOk || !payload.trim()" />
           <UCheckbox v-model="deploy" :label="t('docker.stacks.deployNow')" />
         </div>
       </form>

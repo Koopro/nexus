@@ -3,11 +3,17 @@ on:
   push:
     paths:
       - 'panel/app/utils/databaseTemplates.ts'
+      - 'panel/app/utils/databaseInventory.ts'
+      - 'panel/tests/databaseInventory.test.mjs'
+      - 'panel/tests/databaseTemplates.test.mjs'
       - 'scripts/smoke-database-presets.sh'
       - '.github/workflows/database-presets.yml'
   pull_request:
     paths:
       - 'panel/app/utils/databaseTemplates.ts'
+      - 'panel/app/utils/databaseInventory.ts'
+      - 'panel/tests/databaseInventory.test.mjs'
+      - 'panel/tests/databaseTemplates.test.mjs'
       - 'scripts/smoke-database-presets.sh'
       - '.github/workflows/database-presets.yml'
 
@@ -25,5 +31,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test panel/tests/databaseTemplates.test.mjs
+      - run: node --test panel/tests/databaseTemplates.test.mjs panel/tests/databaseInventory.test.mjs
       - run: bash scripts/smoke-database-presets.sh

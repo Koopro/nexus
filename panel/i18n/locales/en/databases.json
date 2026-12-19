@@ -1,5 +1,38 @@
 {
   "databases": {
+    "title": "Databases",
+    "inventory": "Database overview",
+    "subtitle": "PostgreSQL and MongoDB across your Docker machines.",
+    "create": "New database",
+    "chooseMachine": "Choose a machine and database template.",
+    "machine": "Machine",
+    "noMachines": "No reachable machine is currently returning a Docker inventory.",
+    "counts": {
+      "total": "Detected",
+      "running": "Running",
+      "notRunning": "Not ready"
+    },
+    "search": "Name, stack or machine",
+    "searchPlaceholder": "Search …",
+    "type": "Database type",
+    "allTypes": "SQL and NoSQL",
+    "status": {
+      "running": "Running",
+      "starting": "Starting",
+      "unhealthy": "Unhealthy",
+      "stopped": "Stopped",
+      "paused": "Paused",
+      "unknown": "Unknown"
+    },
+    "sourcesUnavailable": "Docker status unavailable on {n} machine | Docker status unavailable on {n} machines",
+    "portsUnknown": "Host ports unknown",
+    "hostPorts": "Host ports",
+    "noHostPorts": "No host ports reported",
+    "stack": "Open stack",
+    "empty": "No database containers detected",
+    "emptyHint": "Running and stopped containers based on the official PostgreSQL and MongoDB images appear here.",
+    "noResults": "No database matches the filter",
+    "statusNote": "Status comes from Docker. Nexus does not query the databases here. Port reporting does not verify external reachability.",
     "templateLabel": "Stack template",
     "databaseTemplates": {
       "custom": "Custom Compose",

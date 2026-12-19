@@ -1,6 +1,14 @@
 # Private database stacks
 
-On a Linux machine with Docker and Compose, go to **Docker → Stacks → New stack**. Choose
+The **Databases** page shows containers from the official PostgreSQL and MongoDB image
+repositories, including ones created outside Nexus. It uses the existing Docker inventory
+polling. Filter by SQL/NoSQL or search by container, stack or machine; follow the existing
+container/stack links for management. Unavailable Docker results are not shown as healthy.
+Host ports are what Docker reported, not a network reachability or security test. The dashboard
+does not open a database connection, handle credentials or show database tables and documents.
+
+Use **New database** there, or on a Linux machine with Docker and Compose go to
+**Docker → Stacks → New stack**. Choose
 **PostgreSQL · SQL** or **MongoDB · NoSQL**, give it a unique stack name, and choose whether
 to deploy it now. These are presets in the existing Stack workflow, not a second Nexus service.
 Nexus does not need a database server to run.

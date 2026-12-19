@@ -57,6 +57,7 @@ const watching = computed<NavigationMenuItem[]>(() => [
   { label: t('alerts.title'), icon: 'i-lucide-bell-ring', to: '/alerts', badge: badge(alertsActive.value) },
 ])
 const tools = computed<NavigationMenuItem[]>(() => [
+  { label: t('databases.title'), icon: 'i-lucide-database', to: '/databases' },
   { label: t('backups.title'), icon: 'i-lucide-archive', to: '/backups', badge: badge(backupsFailing.value) },
   { label: t('nav.networkMap'), icon: 'i-lucide-network', to: '/network' },
   { label: t('wake.nav'), icon: 'i-lucide-sunrise', to: '/wake' },

@@ -4,6 +4,8 @@ export interface NodeState {
   node: NodeEntry
   system: Snapshot | null
   containers: Container[] | null
+  /** Keep cached rows but mark them unknown if the Docker list fails. */
+  containersUnavailable?: boolean
   error: string | null
   /** Time of the last successful system read, ms. */
   seenAt: number | null
@@ -118,8 +120,11 @@ export function useFleetPoller() {
         }),
       withContainers
         ? api<Container[]>(nodePath(n.id, 'containers'))
-            .then((c) => (next.containers = c))
-            .catch(() => {})
+            .then((c) => {
+              next.containers = c
+              next.containersUnavailable = false
+            })
+            .catch(() => { next.containersUnavailable = true })
         : Promise.resolve(),
     ])
     next.loading = false

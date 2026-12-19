@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.0-alpha.7 (2026-12-19)
+
+- Add a Databases page with a fleet-wide PostgreSQL and MongoDB inventory, Docker status and host-port visibility, plus a shortcut to private stack templates.
+
 ## 1.0.0-alpha.6 (2026-12-19)
 
 - Offer private PostgreSQL and MongoDB stacks with persistent data and a generated admin credential.

@@ -1,5 +1,38 @@
 {
   "databases": {
+    "title": "Datenbanken",
+    "inventory": "Datenbank-Übersicht",
+    "subtitle": "PostgreSQL und MongoDB auf deinen Docker-Maschinen.",
+    "create": "Neue Datenbank",
+    "chooseMachine": "Wähle die Maschine und die Datenbank-Vorlage.",
+    "machine": "Maschine",
+    "noMachines": "Derzeit liefert keine erreichbare Maschine eine Docker-Liste.",
+    "counts": {
+      "total": "Erkannt",
+      "running": "Laufen",
+      "notRunning": "Nicht bereit"
+    },
+    "search": "Name, Stack oder Maschine",
+    "searchPlaceholder": "Suchen …",
+    "type": "Datenbanktyp",
+    "allTypes": "SQL und NoSQL",
+    "status": {
+      "running": "Läuft",
+      "starting": "Startet",
+      "unhealthy": "Fehler",
+      "stopped": "Gestoppt",
+      "paused": "Pausiert",
+      "unknown": "Unbekannt"
+    },
+    "sourcesUnavailable": "Docker-Status auf {n} Maschine nicht verfügbar | Docker-Status auf {n} Maschinen nicht verfügbar",
+    "portsUnknown": "Host-Ports unbekannt",
+    "hostPorts": "Host-Ports",
+    "noHostPorts": "Keine Host-Ports gemeldet",
+    "stack": "Stack öffnen",
+    "empty": "Keine Datenbank-Container erkannt",
+    "emptyHint": "Hier erscheinen gestartete oder gestoppte Container der offiziellen PostgreSQL- und MongoDB-Images.",
+    "noResults": "Keine Datenbank passt zum Filter",
+    "statusNote": "Status aus Docker. Nexus führt hier keine Datenbankabfragen aus. Die Port-Anzeige prüft nicht, ob die Datenbank von außen erreichbar ist.",
     "templateLabel": "Stack-Vorlage",
     "databaseTemplates": {
       "custom": "Eigenes Compose",
