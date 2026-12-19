@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.0-alpha.13
+
+- Roll back the native Nexus binary, panel, served install bundle and local installer together.
+
 ## 1.0.0-alpha.12 (2026-12-19)
 
 - Add an optional isolated restore drill for supported local PostgreSQL and MongoDB volume backups.

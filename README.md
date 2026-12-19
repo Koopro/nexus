@@ -157,8 +157,8 @@ reports disk usage more accurately.
 <summary><b>Updating and removing</b></summary>
 
 **Nexus updates** in the panel updates the hub and every machine with one button. Each machine
-checks the release's signature with its own key first and goes back to the old version by itself
-if the new one fails ([docs/updating.md](docs/updating.md)).
+checks the release's signature with its own key first. If the new one keeps failing, native rollback also restores
+the hub panel and download bundle, once both versions support it ([docs/updating.md](docs/updating.md)).
 
 The installer also stays on each machine as `nexusctl`:
 

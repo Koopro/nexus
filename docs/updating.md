@@ -18,7 +18,18 @@ updates** in the sidebar shows *New* (admins only). Open it and press **Update a
    machines being added, then restarts. Signed-in people stay signed in; the page reloads itself.
 
 If a new version does not stay up for a minute three starts in a row, the machine puts
-`nexus.prev` back by itself and the update page says so.
+`nexus.prev` back by itself. The hub also restores the previous panel, served archives, checksums
+and installer; the node restores its previous local `nexusctl`. Backups of these companion
+files are kept only during probation. An agent-only rollout leaves the hub's download bundle
+unchanged. This is per-machine recovery: rolling back the hub does not roll back an agent that
+successfully updated.
+
+The **installed** version prepares the rollback. If it predates transactional package updates,
+the first update still has the old binary-only behavior. Use the normal native installer
+(`sudo nexusctl update`) to establish the new version before relying on automatic full-package
+rollback. Container installations still update by replacing the image. Native remote updates
+require separate, writable install directories for the panel and served downloads, outside the
+data directory.
 
 Only admins can start an update. Machines that can't update themselves keep working and show why:
 

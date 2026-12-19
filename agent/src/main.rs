@@ -253,7 +253,7 @@ async fn serve(config_path: PathBuf) -> anyhow::Result<()> {
     let cfg = Config::load(&config_path)?;
     std::fs::create_dir_all(&cfg.data_dir).with_context(|| format!("creating data_dir {}", cfg.data_dir.display()))?;
     // Right after an update: counts starts and goes back to the old version if this one fails.
-    let update_pending = selfupdate::install::on_start(&cfg.data_dir);
+    let update_pending = selfupdate::install::on_start(&cfg.data_dir)?;
 
     let docker = if cfg.features.docker {
         match bollard::Docker::connect_with_local_defaults() {

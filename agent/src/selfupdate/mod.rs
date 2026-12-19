@@ -413,6 +413,12 @@ async fn receive(State(state): State<AppState>, headers: HeaderMap, body: Body) 
     if let Some((_, why)) = install::blocker(state.cfg.update.allow_remote) {
         return Err(AppError::forbidden(format!("this machine can't update itself: {why}")));
     }
+    if state.cfg.panel.enabled {
+        return Err(AppError::bad_request("update the hub through the Nexus update page"));
+    }
+    if install::update_pending(&state.cfg.data_dir) {
+        return Err(AppError::new(StatusCode::CONFLICT, "an update is still pending"));
+    }
     let key = state.selfupdate.key.clone().ok_or_else(|| {
         AppError::forbidden("this build has no update key, so it cannot check that a release is genuine")
     })?;
@@ -459,11 +465,8 @@ async fn receive(State(state): State<AppState>, headers: HeaderMap, body: Body) 
             &install::Target {
                 config: &target_state.selfupdate.config_path,
                 data_dir: &target_state.cfg.data_dir,
-                panel_dir: target_state
-                    .cfg
-                    .panel
-                    .enabled
-                    .then_some(target_state.cfg.panel.dir.as_path()),
+                panel_dir: None,
+                distribution: None,
             },
         )
     })
@@ -656,6 +659,10 @@ async fn apply(State(state): State<AppState>, Json(body): Json<ApplyBody>) -> Ap
         return Err(AppError::new(StatusCode::CONFLICT, "an update is already running"));
     };
 
+    if install::update_pending(&state.cfg.data_dir) {
+        return Err(AppError::new(StatusCode::CONFLICT, "an update is still pending"));
+    }
+
     let nodes = state.registry.all().await;
     let views = machines(&state).await;
     let targets: Vec<MachineView> = views
@@ -838,13 +845,6 @@ async fn run_rollout(
         }
     }
 
-    // New machines added from now on get the new version too.
-    if state.cfg.panel.enabled
-        && let Err(e) = refresh_dist(state, release, &signed).await
-    {
-        tracing::warn!("could not refresh {}: {e}", state.cfg.panel.dist_dir.display());
-    }
-
     if !local {
         return finish(state).await;
     }
@@ -852,18 +852,28 @@ async fn run_rollout(
     let result = async {
         let arch = install::release_arch().ok_or("no build for this CPU type")?;
         let path = fetch_archive(state, release, &signed, &format!("nexus-linux-{arch}.tar.gz")).await?;
+        let dist = if state.cfg.panel.enabled {
+            Some(prepare_dist(state, release, &signed, arch).await?)
+        } else {
+            None
+        };
         let st = state.clone();
         let v = release.version.clone();
         tokio::task::spawn_blocking(move || {
-            install::install(
+            let result = install::install(
                 &path,
                 &v,
                 &install::Target {
                     config: &st.selfupdate.config_path,
                     data_dir: &st.cfg.data_dir,
                     panel_dir: st.cfg.panel.enabled.then_some(st.cfg.panel.dir.as_path()),
+                    distribution: dist.as_deref().map(|d| (d, st.cfg.panel.dist_dir.as_path())),
                 },
-            )
+            );
+            if let Some(dir) = dist {
+                let _ = std::fs::remove_dir_all(dir);
+            }
+            result
         })
         .await
         .map_err(|e| e.to_string())?
@@ -944,50 +954,67 @@ async fn update_node(
     }
 }
 
-/// Puts the new archives into the folder the hub hands out to machines being added, for each
-/// CPU type that is there now, and the installer from the new release.
-async fn refresh_dist(state: &AppState, release: &Release, signed: &Signed) -> Result<(), String> {
-    let dist = state.cfg.panel.dist_dir.clone();
-    let Ok(mut rd) = tokio::fs::read_dir(&dist).await else {
-        return Ok(());
-    };
-    let mut present = Vec::new();
-    while let Ok(Some(e)) = rd.next_entry().await {
-        let name = e.file_name().to_string_lossy().into_owned();
-        if name.starts_with("nexus-") && name.ends_with(".tar.gz") {
-            present.push(name);
+/// Prepare the full hub distribution without touching the HTTP download directory.
+async fn prepare_dist(state: &AppState, release: &Release, signed: &Signed, arch: &str) -> Result<PathBuf, String> {
+    let own = format!("nexus-linux-{arch}.tar.gz");
+    let mut names = vec![own.clone()];
+    match tokio::fs::read_dir(&state.cfg.panel.dist_dir).await {
+        Ok(mut entries) => {
+            while let Some(entry) = entries.next_entry().await.map_err(|e| e.to_string())? {
+                let name = entry
+                    .file_name()
+                    .into_string()
+                    .map_err(|_| "unexpected distribution entry")?;
+                let kind = entry.file_type().await.map_err(|e| e.to_string())?;
+                if !kind.is_file() {
+                    return Err(format!("unexpected distribution entry: {name}"));
+                }
+                match name.as_str() {
+                    "nexus-linux-amd64.tar.gz"
+                    | "nexus-linux-arm64.tar.gz"
+                    | "nexus-linux-armv7.tar.gz"
+                    | "nexus-src.tar.gz"
+                        if name != own =>
+                    {
+                        names.push(name)
+                    }
+                    "install.sh" | SUMS | SIG => {}
+                    _ if name == own => {}
+                    _ => return Err(format!("unexpected distribution entry: {name}")),
+                }
+            }
         }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => return Err(e.to_string()),
     }
-    let mut sums = String::new();
-    let mut installer: Option<PathBuf> = None;
-    for name in &present {
-        let Ok(path) = fetch_archive(state, release, signed, name).await else {
-            continue;
-        };
-        let to = dist.join(name);
-        let tmp = dist.join(format!("{name}.new"));
-        tokio::fs::copy(&path, &tmp).await.map_err(|e| e.to_string())?;
-        tokio::fs::rename(&tmp, &to).await.map_err(|e| e.to_string())?;
-        if let Some(h) = verify::sum_for(&String::from_utf8_lossy(&signed.sums), name) {
-            sums.push_str(&format!("{}  {name}\n", hex::encode(h)));
-        }
-        if installer.is_none() && name.starts_with("nexus-linux-") {
-            installer = Some(path);
-        }
+
+    let dir = install::work_dir(&state.cfg.data_dir).join("dist-staging");
+    match tokio::fs::remove_dir_all(&dir).await {
+        Ok(()) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => return Err(e.to_string()),
     }
-    if let Some(archive) = installer {
-        let dist = dist.clone();
-        tokio::task::spawn_blocking(move || extract_installer(&archive, &dist))
-            .await
-            .map_err(|e| e.to_string())?
-            .map_err(|e| format!("{e:#}"))?;
-    }
-    if !sums.is_empty() {
-        tokio::fs::write(dist.join("SHA256SUMS"), sums)
+    tokio::fs::create_dir_all(&dir).await.map_err(|e| e.to_string())?;
+    for name in names {
+        let path = fetch_archive(state, release, signed, &name).await?;
+        tokio::fs::copy(&path, dir.join(&name))
             .await
             .map_err(|e| e.to_string())?;
+        if name == own {
+            let dest = dir.clone();
+            tokio::task::spawn_blocking(move || extract_installer(&path, &dest))
+                .await
+                .map_err(|e| e.to_string())?
+                .map_err(|e| format!("{e:#}"))?;
+        }
     }
-    Ok(())
+    tokio::fs::write(dir.join(SUMS), &signed.sums)
+        .await
+        .map_err(|e| e.to_string())?;
+    tokio::fs::write(dir.join(SIG), &signed.sig)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(dir)
 }
 
 /// Copies `nexus/install.sh` out of a checked archive into the hub's download folder.
@@ -999,7 +1026,8 @@ fn extract_installer(archive: &Path, dist: &Path) -> anyhow::Result<()> {
         let mut entry = entry?;
         if entry.path()?.as_os_str() == "nexus/install.sh" && entry.header().entry_type().is_file() {
             let mut buf = Vec::new();
-            (&mut entry).take(1024 * 1024).read_to_end(&mut buf)?;
+            anyhow::ensure!(entry.size() <= 1024 * 1024, "release installer is too large");
+            entry.read_to_end(&mut buf)?;
             let tmp = dist.join("install.sh.new");
             std::fs::write(&tmp, &buf)?;
             #[cfg(unix)]
@@ -1011,7 +1039,7 @@ fn extract_installer(archive: &Path, dist: &Path) -> anyhow::Result<()> {
             return Ok(());
         }
     }
-    Ok(())
+    anyhow::bail!("the release archive has no installer")
 }
 
 #[cfg(test)]

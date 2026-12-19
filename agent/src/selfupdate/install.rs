@@ -1,16 +1,8 @@
 //! Installs a verified release archive on this machine and restarts into it.
 //!
-//! Steps, each of which leaves the old version running if it fails:
-//! 1. unpack into `data_dir/update/staging`, refusing anything outside `nexus/` and links;
-//! 2. run the new binary: `--version` must name the expected version and `check-config` must
-//!    accept this machine's nexus.toml;
-//! 3. keep the running binary as `nexus.prev`, then rename the new one over it (atomic);
-//! 4. swap the panel files (hub only) and `nexusctl`;
-//! 5. restart by exec'ing the new binary in the same process, so systemd, Docker or anything
-//!    else supervising Nexus sees no stop.
-//!
-//! A marker (`data_dir/update-pending.json`) lets the new version roll itself back: if it does
-//! not stay up for a minute three starts in a row, `nexus.prev` is put back.
+//! Prepares the signed package before publishing it. The private pending marker records the
+//! companion swaps before activation. The binary is installed last and restored last, so startup
+//! can finish recovery before it opens a listener. Older markers only cover the binary.
 
 use std::{
     io::Read,
@@ -37,6 +29,91 @@ struct Pending {
     exe: PathBuf,
     #[serde(default)]
     attempts: u32,
+    #[serde(default)]
+    companions: Vec<Companion>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct Companion {
+    dest: PathBuf,
+    work: PathBuf,
+    had_original: bool,
+}
+
+impl Companion {
+    fn prepare(src: &Path, dest: &Path) -> anyhow::Result<Self> {
+        let kind = std::fs::symlink_metadata(src)?.file_type();
+        let had_original = match std::fs::symlink_metadata(dest) {
+            Ok(m) => {
+                ensure!(
+                    (kind.is_dir() && m.is_dir()) || (kind.is_file() && m.is_file()),
+                    "unexpected file type at {}",
+                    dest.display()
+                );
+                true
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => false,
+            Err(e) => return Err(e.into()),
+        };
+        let work = sibling(dest, &format!("update-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir(&work)?;
+        let this = Self {
+            dest: dest.into(),
+            work,
+            had_original,
+        };
+        let new = this.work.join("new");
+        let copy = if kind.is_dir() {
+            copy_dir(src, &new)
+        } else {
+            replace_file(src, &new, 0o755)
+        };
+        if let Err(e) = copy {
+            this.cleanup();
+            return Err(e);
+        }
+        Ok(this)
+    }
+
+    fn activate(&self) -> anyhow::Result<()> {
+        if self.had_original {
+            std::fs::rename(&self.dest, self.work.join("old"))?;
+        }
+        std::fs::rename(self.work.join("new"), &self.dest)?;
+        Ok(())
+    }
+
+    fn restore(&self) -> anyhow::Result<()> {
+        let old = self.work.join("old");
+        if self.had_original {
+            // No backup means either activation never reached this path or it was already undone.
+            if old.try_exists()? {
+                remove_entry(&self.dest)?;
+                std::fs::rename(old, &self.dest)?;
+            }
+        } else if !self.work.join("new").try_exists()? {
+            remove_entry(&self.dest)?;
+        }
+        Ok(())
+    }
+
+    fn cleanup(&self) {
+        if let Err(e) = std::fs::remove_dir_all(&self.work)
+            && e.kind() != std::io::ErrorKind::NotFound
+        {
+            tracing::warn!("could not clean up {}: {e}", self.work.display());
+        }
+    }
+}
+
+fn remove_entry(path: &Path) -> anyhow::Result<()> {
+    match std::fs::symlink_metadata(path) {
+        Ok(m) if m.is_dir() => std::fs::remove_dir_all(path)?,
+        Ok(_) => std::fs::remove_file(path)?,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => return Err(e.into()),
+    }
+    Ok(())
 }
 
 /// Outcome of the last update on this machine, kept until the next one.
@@ -172,19 +249,26 @@ fn smoke_test(bin: &Path, version: &str, config: &Path) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Copies to `<dest>.new`, then renames over `dest`, so `dest` is never half-written.
+/// Writes to a fresh sibling, then renames over the destination.
 fn replace_file(src: &Path, dest: &Path, mode: u32) -> anyhow::Result<()> {
-    let tmp = sibling(dest, "new");
-    std::fs::copy(src, &tmp).with_context(|| format!("writing {}", tmp.display()))?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(mode))?;
+    let tmp = sibling(dest, &format!("new-{}", uuid::Uuid::new_v4()));
+    let mut output = std::fs::OpenOptions::new().write(true).create_new(true).open(&tmp)?;
+    let result = (|| {
+        std::io::copy(&mut std::fs::File::open(src)?, &mut output)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            output.set_permissions(std::fs::Permissions::from_mode(mode))?;
+        }
+        #[cfg(not(unix))]
+        let _ = mode;
+        output.sync_all()?;
+        std::fs::rename(&tmp, dest).with_context(|| format!("replacing {}", dest.display()))
+    })();
+    if result.is_err() {
+        let _ = std::fs::remove_file(tmp);
     }
-    #[cfg(not(unix))]
-    let _ = mode;
-    std::fs::rename(&tmp, dest).with_context(|| format!("replacing {}", dest.display()))?;
-    Ok(())
+    result
 }
 
 /// `/usr/local/bin/nexus` → `/usr/local/bin/nexus.<ext>`.
@@ -195,36 +279,18 @@ fn sibling(path: &Path, ext: &str) -> PathBuf {
     PathBuf::from(s)
 }
 
-/// Swaps a folder: new files into `<dir>.new`, then two renames.
-fn replace_dir(src: &Path, dest: &Path) -> anyhow::Result<()> {
-    let new = sibling(dest, "new");
-    let old = sibling(dest, "old");
-    for d in [&new, &old] {
-        if d.exists() {
-            std::fs::remove_dir_all(d)?;
-        }
-    }
-    copy_dir(src, &new)?;
-    if dest.exists() {
-        std::fs::rename(dest, &old)?;
-    }
-    if let Err(e) = std::fs::rename(&new, dest) {
-        let _ = std::fs::rename(&old, dest);
-        return Err(e.into());
-    }
-    let _ = std::fs::remove_dir_all(&old);
-    Ok(())
-}
-
 fn copy_dir(src: &Path, dest: &Path) -> anyhow::Result<()> {
     std::fs::create_dir_all(dest)?;
     for e in std::fs::read_dir(src)? {
         let e = e?;
         let to = dest.join(e.file_name());
-        if e.file_type()?.is_dir() {
+        let kind = e.file_type()?;
+        if kind.is_dir() {
             copy_dir(&e.path(), &to)?;
-        } else {
+        } else if kind.is_file() {
             std::fs::copy(e.path(), &to)?;
+        } else {
+            bail!("unexpected entry in staged package: {}", e.path().display());
         }
     }
     Ok(())
@@ -235,6 +301,7 @@ pub struct Target<'a> {
     pub data_dir: &'a Path,
     /// Panel folder to replace, on a hub.
     pub panel_dir: Option<&'a Path>,
+    pub distribution: Option<(&'a Path, &'a Path)>, // prepared release folder and live path
 }
 
 /// Installs an unpacked, verified release. The caller restarts afterwards with [`restart`].
@@ -248,45 +315,113 @@ pub fn install(archive: &Path, version: &str, t: &Target) -> anyhow::Result<()> 
     let exe = std::env::current_exe()
         .and_then(|p| p.canonicalize())
         .context("finding the running binary")?;
-    let prev = sibling(&exe, "prev");
-    std::fs::copy(&exe, &prev).with_context(|| {
-        format!(
-            "keeping the old version as {} (is that folder writable?)",
-            prev.display()
-        )
-    })?;
-    write_pending(
-        t.data_dir,
-        &Pending {
-            from: crate::VERSION.into(),
-            to: version.into(),
-            prev: prev.clone(),
-            exe: exe.clone(),
-            attempts: 0,
-        },
-    )?;
-    if let Err(e) = replace_file(&new_bin, &exe, 0o755) {
-        let _ = std::fs::remove_file(pending_path(t.data_dir));
+    ensure!(!pending_path(t.data_dir).try_exists()?, "an update is still pending");
+    let mut sources = Vec::new();
+    if let Some(dir) = t.panel_dir {
+        let panel = root.join("panel");
+        ensure!(panel.join("index.html").is_file(), "the archive has no panel");
+        sources.push((panel, absolute_target(dir)?));
+    }
+    if let Some((prepared, live)) = t.distribution {
+        sources.push((prepared.to_owned(), absolute_target(live)?));
+    }
+    let ctl = exe.with_file_name("nexusctl");
+    if ctl.try_exists()? {
+        let script = root.join("install.sh");
+        ensure!(script.is_file(), "the archive has no installer");
+        sources.push((script, ctl));
+    }
+    let data = t.data_dir.canonicalize()?;
+    for (i, (_, dest)) in sources.iter().enumerate() {
+        ensure!(
+            !paths_overlap(dest, &data)
+                && !paths_overlap(dest, &exe)
+                && sources[..i].iter().all(|(_, other)| !paths_overlap(dest, other)),
+            "update destinations overlap at {}",
+            dest.display()
+        );
+    }
+
+    let mut p = Pending {
+        from: crate::VERSION.into(),
+        to: version.into(),
+        prev: sibling(&exe, "prev"),
+        exe,
+        attempts: 0,
+        companions: Vec::new(),
+    };
+    let prepare = (|| {
+        for (src, dest) in sources {
+            p.companions.push(Companion::prepare(&src, &dest)?);
+        }
+        replace_file(&p.exe, &p.prev, 0o755).context("keeping the old Nexus binary")?;
+        write_pending(t.data_dir, &p)
+    })();
+    if let Err(e) = prepare {
+        cleanup_companions(&p);
         return Err(e);
     }
 
-    if let Some(dir) = t.panel_dir
-        && root.join("panel/index.html").is_file()
-        && let Err(e) = replace_dir(&root.join("panel"), dir)
-    {
-        // The old panel keeps working with the new binary; say so, don't undo the update.
-        tracing::warn!("could not replace the panel in {}: {e:#}", dir.display());
-    }
-    if let Some(ctl) = exe.parent().map(|d| d.join("nexusctl"))
-        && ctl.is_file()
-        && root.join("install.sh").is_file()
-        && let Err(e) = replace_file(&root.join("install.sh"), &ctl, 0o755)
-    {
-        tracing::warn!("could not update {}: {e:#}", ctl.display());
+    if let Err(e) = activate(&p, &new_bin) {
+        if let Err(recovery) = restore_companions(&p).and_then(|()| clear_pending(t.data_dir, &p)) {
+            tracing::error!("update failed: {e:#}; recovery will continue at startup: {recovery:#}");
+            // Do not keep serving a partially installed release.
+            std::process::exit(75);
+        }
+        return Err(e);
     }
     let _ = std::fs::remove_dir_all(&staging);
     tracing::info!("installed Nexus {version}; restarting into it");
     Ok(())
+}
+
+fn absolute_target(path: &Path) -> anyhow::Result<PathBuf> {
+    let name = path.file_name().context("missing update destination name")?;
+    let parent = path.parent().context("missing update destination parent")?;
+    let parent = if parent.as_os_str().is_empty() {
+        Path::new(".")
+    } else {
+        parent
+    };
+    Ok(parent.canonicalize()?.join(name))
+}
+
+fn paths_overlap(a: &Path, b: &Path) -> bool {
+    a.starts_with(b) || b.starts_with(a)
+}
+
+fn activate(p: &Pending, new_bin: &Path) -> anyhow::Result<()> {
+    for entry in &p.companions {
+        entry
+            .activate()
+            .with_context(|| format!("activating {}", entry.dest.display()))?;
+    }
+    replace_file(new_bin, &p.exe, 0o755)
+}
+
+fn restore_companions(p: &Pending) -> anyhow::Result<()> {
+    for entry in p.companions.iter().rev() {
+        entry
+            .restore()
+            .with_context(|| format!("restoring {}", entry.dest.display()))?;
+    }
+    Ok(())
+}
+
+fn cleanup_companions(p: &Pending) {
+    for entry in &p.companions {
+        entry.cleanup();
+    }
+}
+
+fn clear_pending(data_dir: &Path, p: &Pending) -> anyhow::Result<()> {
+    std::fs::remove_file(pending_path(data_dir))?;
+    cleanup_companions(p);
+    Ok(())
+}
+
+pub fn update_pending(data_dir: &Path) -> bool {
+    pending_path(data_dir).try_exists().unwrap_or(true)
 }
 
 fn pending_path(data_dir: &Path) -> PathBuf {
@@ -341,44 +476,53 @@ pub fn restart() -> ! {
 
 /// At startup, before anything else: counts starts of a freshly installed version and puts the
 /// old one back if it keeps failing. Returns true when an update is waiting to be confirmed.
-pub fn on_start(data_dir: &Path) -> bool {
+pub fn on_start(data_dir: &Path) -> anyhow::Result<bool> {
     let path = pending_path(data_dir);
-    let Ok(raw) = std::fs::read(&path) else { return false };
-    let Ok(mut p) = serde_json::from_slice::<Pending>(&raw) else {
-        let _ = std::fs::remove_file(&path);
-        return false;
+    let raw = match std::fs::read(&path) {
+        Ok(raw) => raw,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        Err(e) => return Err(e.into()),
     };
+    let mut p: Pending = serde_json::from_slice(&raw).context("reading the interrupted update marker")?;
     if p.to != crate::VERSION {
-        // Rolled back, or replaced by hand.
-        let _ = std::fs::remove_file(&path);
-        return false;
+        // An older binary may start if the process stopped before the last rename, or immediately
+        // after a completed binary rollback. Recovery can run again before serving requests.
+        if p.from == crate::VERSION {
+            restore_companions(&p)?;
+        }
+        clear_pending(data_dir, &p)?;
+        return Ok(false);
     }
-    p.attempts += 1;
+    p.attempts = p.attempts.saturating_add(1);
     if p.attempts > MAX_ATTEMPTS {
         tracing::error!(
             "Nexus {} did not stay up after {MAX_ATTEMPTS} starts; going back to {}",
             p.to,
             p.from
         );
-        let _ = std::fs::remove_file(&path);
-        write_result(
-            data_dir,
-            &LastResult {
-                from: p.from.clone(),
-                to: p.to.clone(),
-                ok: false,
-                message: format!("Nexus {} kept stopping, so {} was put back", p.to, p.from),
-                at: now(),
-            },
-        );
-        if std::fs::rename(&p.prev, &p.exe).is_ok() {
-            restart_into(&p.exe);
-        }
-        tracing::error!("could not put {} back", p.prev.display());
-        return false;
+        rollback(data_dir, &p)?;
+        restart_into(&p.exe);
     }
-    let _ = write_pending(data_dir, &p);
-    true
+    write_pending(data_dir, &p)?;
+    Ok(true)
+}
+
+fn rollback(data_dir: &Path, p: &Pending) -> anyhow::Result<()> {
+    restore_companions(p)?;
+    // Keep the old binary intact if recovery is interrupted. Remove the journal only after the
+    // old executable has been restored; its startup can finish cleanup if this process stops.
+    replace_file(&p.prev, &p.exe, 0o755).context("restoring the previous Nexus binary")?;
+    write_result(
+        data_dir,
+        &LastResult {
+            from: p.from.clone(),
+            to: p.to.clone(),
+            ok: false,
+            message: format!("Nexus {} kept stopping, so {} was put back", p.to, p.from),
+            at: now(),
+        },
+    );
+    clear_pending(data_dir, p)
 }
 
 /// Called once the new version has stayed up for [`CONFIRM_AFTER`].
@@ -390,8 +534,11 @@ pub fn confirm(data_dir: &Path) {
     else {
         return;
     };
-    let _ = std::fs::remove_file(&path);
     if p.to == crate::VERSION {
+        if let Err(e) = clear_pending(data_dir, &p) {
+            tracing::warn!("could not confirm the update: {e:#}");
+            return;
+        }
         tracing::info!("updated from Nexus {} to {}", p.from, p.to);
         write_result(
             data_dir,
@@ -467,6 +614,91 @@ mod tests {
     }
 
     #[test]
+    fn restores_binary_panel_distribution_and_cli() {
+        let d = tempfile_lite::TempDir::new();
+        let data = d.path().join("data");
+        let exe = d.path().join("nexus");
+        let prev = d.path().join("nexus.prev");
+        let new_bin = d.path().join("candidate");
+        std::fs::write(&exe, b"old binary").unwrap();
+        std::fs::write(&prev, b"old binary").unwrap();
+        std::fs::write(&new_bin, b"new binary").unwrap();
+        let mut companions = Vec::new();
+        for (dir, file) in [("panel", "index.html"), ("dist", "SHA256SUMS")] {
+            let live = d.path().join(dir);
+            let staged = sibling(&live, "fixture");
+            for (p, bytes) in [(&live, b"old contents"), (&staged, b"new contents")] {
+                std::fs::create_dir(p).unwrap();
+                std::fs::write(p.join(file), bytes).unwrap();
+            }
+            companions.push(Companion::prepare(&staged, &live).unwrap());
+        }
+        let ctl = d.path().join("nexusctl");
+        let new_ctl = sibling(&ctl, "fixture");
+        std::fs::write(&ctl, b"old cli").unwrap();
+        std::fs::write(&new_ctl, b"new cli").unwrap();
+        companions.push(Companion::prepare(&new_ctl, &ctl).unwrap());
+
+        let p = Pending {
+            from: "1.0.0-alpha.1".into(),
+            to: crate::VERSION.into(),
+            prev,
+            exe: exe.clone(),
+            attempts: MAX_ATTEMPTS,
+            companions,
+        };
+        write_pending(&data, &p).unwrap();
+        activate(&p, &new_bin).unwrap();
+        assert_eq!(std::fs::read(&exe).unwrap(), b"new binary");
+        assert_eq!(
+            std::fs::read(d.path().join("dist/SHA256SUMS")).unwrap(),
+            b"new contents"
+        );
+
+        rollback(&data, &p).unwrap();
+        assert_eq!(std::fs::read(exe).unwrap(), b"old binary");
+        assert_eq!(std::fs::read(ctl).unwrap(), b"old cli");
+        for file in ["panel/index.html", "dist/SHA256SUMS"] {
+            assert_eq!(std::fs::read(d.path().join(file)).unwrap(), b"old contents");
+        }
+        assert!(!update_pending(&data));
+        assert!(p.companions.iter().all(|c| !c.work.exists()));
+        assert!(!last_result(&data).unwrap().ok);
+    }
+
+    #[test]
+    fn recovers_interrupted_directory_swap_before_binary_change() {
+        let d = tempfile_lite::TempDir::new();
+        let old = d.path().join("live");
+        let new = d.path().join("fixture");
+        std::fs::create_dir(&old).unwrap();
+        std::fs::create_dir(&new).unwrap();
+        std::fs::write(old.join("old.txt"), b"keep").unwrap();
+        let just_created = d.path().join("not-yet-present");
+        let p = Pending {
+            from: crate::VERSION.into(),
+            to: "99.0.0".into(),
+            prev: d.path().join("prev"),
+            exe: d.path().join("nexus"),
+            attempts: 0,
+            companions: vec![
+                Companion::prepare(&new, &just_created).unwrap(),
+                Companion::prepare(&new, &old).unwrap(),
+            ],
+        };
+        write_pending(d.path(), &p).unwrap();
+        p.companions[0].activate().unwrap();
+        std::fs::rename(&old, p.companions[1].work.join("old")).unwrap();
+
+        // Run recovery twice, including a stop after companions were already restored.
+        restore_companions(&p).unwrap();
+        assert!(!on_start(d.path()).unwrap());
+        assert_eq!(std::fs::read(old.join("old.txt")).unwrap(), b"keep");
+        assert!(!just_created.exists());
+        assert!(!update_pending(d.path()));
+    }
+
+    #[test]
     fn rolls_back_after_failed_starts() {
         let d = tempfile_lite::TempDir::new();
         let exe = d.path().join("nexus");
@@ -478,10 +710,11 @@ mod tests {
             prev: prev.clone(),
             exe: exe.clone(),
             attempts: 0,
+            companions: Vec::new(),
         };
         // A marker for another version is stale and dropped.
         write_pending(d.path(), &p).unwrap();
-        assert!(!on_start(d.path()));
+        assert!(!on_start(d.path()).unwrap());
         assert!(!pending_path(d.path()).exists());
 
         let p = Pending {
@@ -490,7 +723,7 @@ mod tests {
         };
         write_pending(d.path(), &p).unwrap();
         for _ in 0..MAX_ATTEMPTS {
-            assert!(on_start(d.path()));
+            assert!(on_start(d.path()).unwrap());
         }
         confirm(d.path());
         assert!(!pending_path(d.path()).exists());
