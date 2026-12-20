@@ -74,3 +74,15 @@ minisign -S -s nexus-update.key -m SHA256SUMS -t "nexus 1.0.0-alpha.1"
 
 Changing the key later means every machine needs one manual `nexusctl update` (or the new
 `public_key` in its `nexus.toml`), so keep it.
+
+## Maintainer release-package smoke
+
+The **Packaged release smoke** workflow builds two fixture versions from the same commit and
+signs them with an ephemeral test key. Two disposable Ubuntu amd64 VMs running systemd exercise
+fresh install, agent enrollment, signed rollout, forced rollback, and a successful retry.
+The rollback check compares the executable, panel, served archives, checksums and installer,
+and verifies that the account, node link and settings survive.
+
+This test does not publish releases or verify a first upgrade from a legacy updater. It runs on
+relevant package and updater changes in `dev`; see `packaged-release-smoke-evidence/summary.txt`
+in the workflow artifacts.
