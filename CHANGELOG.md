@@ -1,6 +1,39 @@
 # Changelog
 
-## 1.0.0-alpha.14 (2026-12-20)
+## 1.0.0-alpha.4 (not released yet)
+
+Everything below is optional and off the main path: nothing changes for a machine until you use it.
+
+- **Databases:** private PostgreSQL and MongoDB stacks with a generated admin credential, a
+  fleet-wide database list, an opt-in record browser with single-field edits, and an opt-in
+  restore drill that tests a volume backup in an isolated copy.
+- **Backups:** flag backups that are overdue, see which Docker volumes are covered, review the
+  target before a restore, and fail instead of copying when a container stop can't be confirmed.
+- **Storage and timeline:** a storage page with disk pressure across all machines, and a change
+  timeline per machine built from alerts, updates and backups.
+- **Services:** a service passport (machine, stack, volumes, backup plans, dependencies, a note)
+  and optional runbooks with a checklist.
+- **Docker and Compose:** a visual Compose builder with a change review, a comparison of a saved
+  stack with what is running, live logs for selected containers, Docker Hub image search, and a
+  review of affected containers, monitors and backups before a manual update.
+- **Monitoring and alerts:** Cronjob check-ins, quick maintenance that only mutes notifications,
+  grouped alerts, saved alert views, acknowledging an incident, a preset to watch the hub from a
+  second hub, and optional Jellyfin playback counts.
+- **Start page:** import shortcuts from existing Homepage Docker labels.
+- **Nexus updates:** hold single machines back from a fleet rollout; rollback now restores the
+  whole native package (binary, panel, install bundle and installer); a redacted diagnostic
+  export per machine.
+- Fixed: Update failed with "the release has no SHA256SUMS" when the hub checked while a
+  release was still being built. The page now says the release is being built, the hub checks
+  again after ten minutes, Update checks once more before it starts, and *Check now* is always
+  shown.
+- Fixed: two schedule helpers in the panel were defined twice (build warning).
+
+What went into it on the `dev` branch, newest first. These builds were numbered 1.0.0-alpha.4
+to alpha.14 during development and were never released; the first public release with them is
+1.0.0-alpha.4.
+
+### Development build 11 (2026-12-20)
 
 - Use quick notification-only maintenance while retaining real uptime history.
 - Optionally group linked device alerts, save browser-local alert views, and acknowledge an active incident without muting it.
@@ -10,15 +43,15 @@
 - Compare supported saved Compose plans with running containers, and follow bounded logs for selected containers in a stack.
 - Import selected Homepage label shortcuts without link or favicon requests, and monitor private Cronjob completion signals.
 
-## 1.0.0-alpha.13
+### Development build 10 (2026-12-19)
 
 - Roll back the native Nexus binary, panel, served install bundle and local installer together.
 
-## 1.0.0-alpha.12 (2026-12-19)
+### Development build 9 (2026-12-19)
 
 - Add an optional isolated restore drill for supported local PostgreSQL and MongoDB volume backups.
 
-## 1.0.0-alpha.11 (2026-12-19)
+### Development build 8 (2026-12-19)
 
 - Preview affected containers, known volume backup records and Docker monitor state before manual container updates.
 - Edit text or boolean database fields directly and preserve the draft when a value changes concurrently.
@@ -27,33 +60,33 @@
 - Show a service passport with explicitly declared dependencies, exact named-volume backup matches and an optional operator note.
 - Add optional visual Compose drafts and a limited review for their changes, plus on-demand Docker Hub image discovery.
 
-## 1.0.0-alpha.10 (2026-12-19)
+### Development build 7 (2026-12-19)
 
 - Add a fleet-wide storage view with filesystem pressure and on-demand Docker usage.
 - Add a bounded machine change timeline reusing the existing alert, update and backup histories.
 
-## 1.0.0-alpha.9 (2026-12-19)
+### Development build 6 (2026-12-19)
 
 - Fail backups and restores before copying when a requested Docker stop cannot be confirmed; restart containers already stopped and report failures.
 - Add an optional independent Nexus hub monitor preset using existing Uptime checks and notifications.
 
-## 1.0.0-alpha.8 (2026-12-19)
+### Development build 5 (2026-12-19)
 
 - Add an optional local record browser for PostgreSQL and MongoDB presets, with bounded reads and scoped single-field edits without storing credentials.
 
-## 1.0.0-alpha.7 (2026-12-19)
+### Development build 4 (2026-12-19)
 
 - Add a Databases page with a fleet-wide PostgreSQL and MongoDB inventory, Docker status and host-port visibility, plus a shortcut to private stack templates.
 
-## 1.0.0-alpha.6 (2026-12-19)
+### Development build 3 (2026-12-19)
 
 - Offer private PostgreSQL and MongoDB stacks with persistent data and a generated admin credential.
 
-## 1.0.0-alpha.5 (2026-12-19)
+### Development build 2 (2026-12-19)
 
 - Optionally flag backups whose last recorded success is too old or unknown, without polling archives or changing backup schedules.
 
-## 1.0.0-alpha.4 (2026-12-19)
+### Development build 1 (2026-12-19)
 
 - Review the target machine and destinations before starting a restore, and explicitly confirm even when restoring to another location.
 - Report failure if Nexus settings cannot be restored; validate and privately stage the configuration before writing Nexus data.
