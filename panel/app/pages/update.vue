@@ -234,6 +234,7 @@ const published = computed(() => {
                     @click="openReview"
                   />
                   <UButton color="neutral" variant="link" trailing-icon="i-lucide-external-link" :label="t('selfupdate.releaseNotes')" :to="latest.url" target="_blank" rel="noopener noreferrer" />
+                  <UButton color="neutral" variant="link" icon="i-lucide-refresh-cw" :loading="checking" :label="t('selfupdate.checkNow')" @click="checkNow" />
                 </template>
               </div>
               <p v-if="!running && updatable.length" class="mt-2 text-xs text-muted">{{ t('selfupdate.how') }}</p>
@@ -242,11 +243,15 @@ const published = computed(() => {
 
             <template v-else>
               <div class="flex items-start gap-3">
-                <UIcon :name="state.error ? 'i-lucide-cloud-off' : 'i-lucide-circle-check'" class="mt-0.5 size-5 shrink-0" :class="state.error ? 'text-muted' : 'text-primary'" />
+                <UIcon :name="state.building ? 'i-lucide-hourglass' : state.error ? 'i-lucide-cloud-off' : 'i-lucide-circle-check'" class="mt-0.5 size-5 shrink-0" :class="state.error || state.building ? 'text-muted' : 'text-primary'" />
                 <div class="min-w-0 flex-1">
-                  <h2 class="font-semibold">{{ state.error && !latest ? t('selfupdate.unknown') : t('selfupdate.current', { version: state.current }) }}</h2>
+                  <h2 class="font-semibold">
+                    <template v-if="state.building && latest">{{ t('selfupdate.building', { version: latest.version }) }}</template>
+                    <template v-else>{{ state.error && !latest ? t('selfupdate.unknown') : t('selfupdate.current', { version: state.current }) }}</template>
+                  </h2>
                   <p class="mt-0.5 text-sm text-muted">
-                    <template v-if="state.error">{{ t('selfupdate.checkError', { error: state.error }) }}</template>
+                    <template v-if="state.building">{{ t('selfupdate.buildingHint', { version: state.current }) }}</template>
+                    <template v-else-if="state.error">{{ t('selfupdate.checkError', { error: state.error }) }}</template>
                     <template v-else-if="state.checked">{{ t('selfupdate.checked', { time: formatWhen(state.checked) }) }}</template>
                     <template v-else>{{ t('selfupdate.notChecked') }}</template>
                   </p>

@@ -144,6 +144,10 @@ pub struct Release {
     url: String,
     published: String,
     notes: String,
+    /// Published, but the signed checksums are not uploaded yet: the release workflow is
+    /// still running.
+    #[serde(default)]
+    building: bool,
     #[serde(skip_serializing)]
     assets: Vec<Asset>,
 }
@@ -241,7 +245,21 @@ impl SelfUpdate {
             tokio::time::sleep(Duration::from_secs(60)).await;
             loop {
                 check_now(&state).await;
-                tokio::time::sleep(Duration::from_secs(state.cfg.update.interval_hours * 3600)).await;
+                // A release whose files are still being built is looked at again soon.
+                let building = state
+                    .selfupdate
+                    .check
+                    .read()
+                    .await
+                    .latest
+                    .as_ref()
+                    .is_some_and(|l| l.building);
+                let wait = if building {
+                    600
+                } else {
+                    state.cfg.update.interval_hours * 3600
+                };
+                tokio::time::sleep(Duration::from_secs(wait)).await;
             }
         });
     }
@@ -329,11 +347,12 @@ async fn fetch_latest(state: &AppState) -> Result<Release, String> {
         notes.truncate(cut);
         notes.push('…');
     }
-    Ok(Release {
+    let mut release = Release {
         version: version.to_string(),
         url: gh.html_url,
         published: gh.published_at.unwrap_or_default(),
         notes,
+        building: false,
         assets: gh
             .assets
             .into_iter()
@@ -344,7 +363,9 @@ async fn fetch_latest(state: &AppState) -> Result<Release, String> {
                 size: a.size,
             })
             .collect(),
-    })
+    };
+    release.building = release.asset(SUMS).is_none() || release.asset(SIG).is_none();
+    Ok(release)
 }
 
 fn host_of(url: &str) -> String {
@@ -627,7 +648,7 @@ async fn machines(state: &AppState) -> Vec<MachineView> {
 
 async fn status_json(state: &AppState) -> Value {
     let check = state.selfupdate.check.read().await.clone();
-    let available = check
+    let newer = check
         .latest
         .as_ref()
         .is_some_and(|l| semver::Version::parse(&l.version).is_ok_and(|v| verify::is_newer(&v, VERSION)));
@@ -641,10 +662,12 @@ async fn status_json(state: &AppState) -> Value {
         }
         Holds::Unavailable => true,
     };
+    let building = newer && check.latest.as_ref().is_some_and(|l| l.building);
     json!({
         "current": VERSION,
         "latest": check.latest,
-        "available": available,
+        "available": newer && !building,
+        "building": building,
         "checked": check.checked,
         "error": check.error,
         "auto_check": state.cfg.update.check,
@@ -737,6 +760,18 @@ async fn apply(State(state): State<AppState>, Json(body): Json<ApplyBody>) -> Ap
             "this hub has no update key, so it cannot check that a release is genuine",
         ));
     }
+    // The last check may have seen the release before its files were uploaded: look again.
+    if state
+        .selfupdate
+        .check
+        .read()
+        .await
+        .latest
+        .as_ref()
+        .is_none_or(|l| l.building)
+    {
+        check_now(&state).await;
+    }
     let release = state
         .selfupdate
         .check
@@ -745,6 +780,12 @@ async fn apply(State(state): State<AppState>, Json(body): Json<ApplyBody>) -> Ap
         .latest
         .clone()
         .ok_or_else(|| AppError::bad_request("look for an update first"))?;
+    if release.building {
+        return Err(AppError::bad_request(format!(
+            "Nexus {} is still being built; try again in a few minutes",
+            release.version
+        )));
+    }
     if body
         .version
         .as_deref()

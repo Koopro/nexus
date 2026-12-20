@@ -18,8 +18,10 @@ export interface UpdateMachine {
 
 export interface NexusUpdateState {
   current: string
-  latest: { version: string; url: string; published: string; notes: string } | null
+  latest: { version: string; url: string; published: string; notes: string; building: boolean } | null
   available: boolean
+  /** A newer release is published but its files are still being built. */
+  building: boolean
   checked: number | null
   error: string | null
   auto_check: boolean

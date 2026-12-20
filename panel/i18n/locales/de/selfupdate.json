@@ -15,6 +15,8 @@
     "confirm": "{n} Gerät jetzt aktualisieren? | {n} Geräte jetzt aktualisieren?",
     "how": "Jedes Gerät prüft vor der Installation, dass die Version von den Nexus-Entwicklern signiert ist, und kehrt von selbst zur alten Version zurück, wenn die neue nicht läuft. Das Panel lädt neu, sobald der Hub fertig ist.",
     "current": "Nexus {version} ist aktuell",
+    "building": "Nexus {version} wird gerade gebaut",
+    "buildingHint": "Die Downloads kommen in ein paar Minuten, dann noch einmal suchen. Du hast {version}.",
     "unknown": "Konnte nicht nach Updates suchen",
     "checked": "Zuletzt geprüft {time}",
     "notChecked": "Noch nicht geprüft",
