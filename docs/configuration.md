@@ -13,11 +13,15 @@ Features that can change the machine are opt-in per node:
 
 ```toml
 [features]
-docker = true          # containers: list, start, stop, restart, logs
-container_exec = true  # consoles inside containers
-host_shell = false     # shell on the host
-power = false          # reboot / shutdown
-homeassistant = true   # Home Assistant: status, updates, backups, logs (see docs/homeassistant.md)
+docker = true             # containers: list, start, stop, restart, logs
+docker_manage = true      # create and edit containers, stacks, images, volumes, networks
+container_exec = true     # consoles inside containers
+host_shell = false        # shell on the host
+power = false             # reboot / shutdown
+homeassistant = true      # Home Assistant: status, updates, backups, logs (see homeassistant.md)
+backup = true             # backups and restores (see backups.md)
+database_browser = false  # hub only: PostgreSQL/MongoDB record browser (see databases.md)
+restore_drill = false     # hub only: isolated database restore drill (see restore-drill.md)
 ```
 
 ## Security
