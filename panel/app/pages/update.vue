@@ -5,11 +5,14 @@ definePageMeta({ role: 'admin' })
 
 const { t } = useI18n()
 const toast = useToast()
-const { state, running, refresh, check, apply } = useNexusUpdate()
+const { state, running, refresh, check, apply, setHold } = useNexusUpdate()
 
 const checking = ref(false)
 const starting = ref(false)
-const confirming = ref(false)
+const review = ref<{ ids: string[]; version: string; heldNames: string[] } | null>(null)
+const holdTarget = ref<UpdateMachine | null>(null)
+const holdOpen = ref(false)
+const savingHold = ref(false)
 const showNotes = ref(false)
 const loadError = ref<string | null>(null)
 
@@ -69,13 +72,21 @@ async function checkNow() {
 }
 
 async function start() {
+  const request = review.value
+  if (!request?.ids.length || running.value || state.value?.holds_unavailable) return
   starting.value = true
   try {
     startedOn.value = state.value?.current ?? null
-    await apply()
-    confirming.value = false
+    // A hold removed since opening this review must not add another target.
+    // The hub independently excludes any hold added since the review.
+    await apply(request.ids, request.version)
+    review.value = null
   } catch (e) {
     startedOn.value = null
+    if ((e as { statusCode?: number }).statusCode === 409) {
+      review.value = null
+      await load()
+    }
     toast.add({ title: t('selfupdate.startFailed'), description: apiError(e), color: 'error' })
   } finally {
     starting.value = false
@@ -84,8 +95,39 @@ async function start() {
 
 const latest = computed(() => state.value?.latest ?? null)
 const behind = (m: UpdateMachine) => versionBehind(m.version, latest.value?.version)
-const updatable = computed(() => (state.value?.machines ?? []).filter((m) => m.can_install && behind(m)))
-const stuck = computed(() => (state.value?.machines ?? []).filter((m) => !m.can_install && behind(m)))
+const held = computed(() => (state.value?.machines ?? []).filter((m) => m.on_hold))
+const updatable = computed(() => (state.value?.machines ?? []).filter((m) => !m.on_hold && m.can_install && behind(m)))
+const stuck = computed(() => (state.value?.machines ?? []).filter((m) => !m.on_hold && !m.can_install && behind(m)))
+const fleetNeedsUpdate = computed(() => !!latest.value && (state.value?.available || state.value?.machines.some(behind)))
+
+function openReview() {
+  if (!latest.value) return
+  review.value = {
+    ids: updatable.value.map((m) => m.id),
+    version: latest.value.version,
+    heldNames: held.value.filter(behind).map((m) => m.name),
+  }
+}
+
+function openHold(m: UpdateMachine) {
+  holdTarget.value = m
+  holdOpen.value = true
+}
+
+async function changeHold() {
+  const target = holdTarget.value
+  if (!target || savingHold.value || running.value || starting.value || state.value?.holds_unavailable) return
+  savingHold.value = true
+  try {
+    await setHold(target.id, !target.on_hold)
+    review.value = null
+    holdOpen.value = false
+  } catch (e) {
+    toast.add({ title: t('selfupdate.hold.saveFailed'), description: apiError(e), color: 'error' })
+  } finally {
+    savingHold.value = false
+  }
+}
 
 function progress(id: string) {
   return state.value?.rollout?.nodes.find((n) => n.id === id)
@@ -138,9 +180,18 @@ const published = computed(() => {
             :description="t('selfupdate.noKey')"
           />
 
-          <!-- What's there: the one thing this page is for. -->
+          <UAlert
+            v-if="state.holds_unavailable"
+            color="error"
+            variant="subtle"
+            icon="i-lucide-shield-alert"
+            :title="t('selfupdate.hold.unavailable')"
+            :description="t('selfupdate.hold.unavailableDetail')"
+          />
+
+          <!-- Release and rollout review. -->
           <section class="rounded-xl border border-default p-6">
-            <template v-if="state.available && latest">
+            <template v-if="fleetNeedsUpdate && latest">
               <div class="flex items-start gap-3">
                 <UIcon name="i-lucide-sparkles" class="mt-0.5 size-5 shrink-0 text-primary" />
                 <div class="min-w-0 flex-1">
@@ -165,22 +216,28 @@ const published = computed(() => {
               </div>
 
               <div v-if="!running" class="mt-5 flex flex-wrap items-center gap-2">
-                <template v-if="confirming">
-                  <span class="text-sm">{{ t('selfupdate.confirm', updatable.length) }}</span>
-                  <UButton :loading="starting" :label="t('selfupdate.updateNow')" @click="start" />
-                  <UButton color="neutral" variant="ghost" :label="t('common.cancel')" @click="confirming = false" />
+                <template v-if="review">
+                  <div class="w-full space-y-1">
+                    <p class="text-sm font-medium">{{ t('selfupdate.confirm', review.ids.length) }}</p>
+                    <p v-if="review.heldNames.length" class="break-words text-sm text-muted">
+                      {{ t('selfupdate.hold.skippedNames', { names: review.heldNames.join(', ') }) }}
+                    </p>
+                  </div>
+                  <UButton :loading="starting" :disabled="state.holds_unavailable" :label="t('selfupdate.updateNow')" @click="start" />
+                  <UButton color="neutral" variant="ghost" :disabled="starting" :label="t('common.cancel')" @click="review = null" />
                 </template>
                 <template v-else>
                   <UButton
                     icon="i-lucide-download"
-                    :disabled="!updatable.length || !state.verifies"
-                    :label="updatable.length > 1 ? t('selfupdate.updateAll', { n: updatable.length }) : t('selfupdate.update')"
-                    @click="confirming = true"
+                    :disabled="!updatable.length || !state.verifies || state.holds_unavailable"
+                    :label="updatable.length > 1 ? t('selfupdate.updateCount', { n: updatable.length }) : t('selfupdate.update')"
+                    @click="openReview"
                   />
                   <UButton color="neutral" variant="link" trailing-icon="i-lucide-external-link" :label="t('selfupdate.releaseNotes')" :to="latest.url" target="_blank" rel="noopener noreferrer" />
                 </template>
               </div>
               <p v-if="!running && updatable.length" class="mt-2 text-xs text-muted">{{ t('selfupdate.how') }}</p>
+              <p v-else-if="!running && held.some(behind)" class="mt-2 text-sm text-muted">{{ t('selfupdate.hold.notTargeted') }}</p>
             </template>
 
             <template v-else>
@@ -202,14 +259,22 @@ const published = computed(() => {
 
           <section>
             <h2 class="font-semibold">{{ t('nav.machines') }}</h2>
+            <p class="mt-1 text-sm text-muted">{{ t('selfupdate.hold.scope') }}</p>
+            <p v-if="state.rollout?.held?.length" class="mt-1 break-words text-sm text-muted">
+              {{ t('selfupdate.hold.skippedNames', { names: state.rollout.held.map(m => m.name).join(', ') }) }}
+            </p>
             <ul class="mt-3 divide-y divide-default rounded-xl border border-default">
               <li v-for="m in state.machines" :key="m.id" class="flex items-center gap-3 px-4 py-3">
                 <div class="min-w-0 flex-1">
-                  <p class="font-medium">
+                  <p class="break-words font-medium">
                     {{ m.name }}
                     <span v-if="m.local" class="ml-1 text-xs font-normal text-muted">{{ t('selfupdate.hub') }}</span>
                   </p>
-                  <template v-if="progress(m.id)">
+                  <div v-if="m.on_hold" class="mt-1">
+                    <UBadge color="warning" variant="subtle" size="sm" :label="t('selfupdate.hold.badge')" />
+                    <p class="mt-1 text-xs text-muted">{{ t('selfupdate.hold.reason') }}</p>
+                  </div>
+                  <template v-else-if="progress(m.id)">
                     <p class="text-sm" :class="progress(m.id)!.step === 'failed' ? 'text-error' : 'text-muted'">
                       {{ t(`selfupdate.step.${progress(m.id)!.step}`) }}<template v-if="progress(m.id)!.message">: {{ progress(m.id)!.message }}</template>
                     </p>
@@ -218,7 +283,7 @@ const published = computed(() => {
                 </div>
                 <span class="font-mono text-xs text-muted tabular-nums">{{ m.version ?? '–' }}</span>
                 <UIcon
-                  v-if="progress(m.id)"
+                  v-if="!m.on_hold && progress(m.id)"
                   :name="stepIcon[progress(m.id)!.step]"
                   class="size-5 shrink-0"
                   :class="[
@@ -226,6 +291,17 @@ const published = computed(() => {
                     ['installing', 'restarting'].includes(progress(m.id)!.step) ? 'animate-spin' : '',
                   ]"
                 />
+                <UTooltip :text="t(m.on_hold ? 'selfupdate.hold.remove' : 'selfupdate.hold.add')">
+                  <UButton
+                    color="neutral"
+                    variant="ghost"
+                    class="size-10 shrink-0 justify-center"
+                    :icon="m.on_hold ? 'i-lucide-lock-open' : 'i-lucide-lock'"
+                    :aria-label="t(m.on_hold ? 'selfupdate.hold.removeFor' : 'selfupdate.hold.addFor', { machine: m.name })"
+                    :disabled="running || starting || savingHold || state.holds_unavailable"
+                    @click="openHold(m)"
+                  />
+                </UTooltip>
               </li>
             </ul>
             <p v-if="stuck.length && !running" class="mt-2 text-xs text-muted">{{ t('selfupdate.stuckHint') }}</p>
@@ -236,6 +312,25 @@ const published = computed(() => {
           <USkeleton class="h-40 w-full rounded-xl" />
         </div>
       </div>
+
+      <UModal
+        v-model:open="holdOpen"
+        :title="t(holdTarget?.on_hold ? 'selfupdate.hold.remove' : 'selfupdate.hold.add')"
+        :description="t(holdTarget?.on_hold ? 'selfupdate.hold.removeDetail' : 'selfupdate.hold.addDetail', { machine: holdTarget?.name ?? '' })"
+      >
+        <template #footer>
+          <div class="flex flex-wrap justify-end gap-2">
+            <UButton color="neutral" variant="ghost" :disabled="savingHold" :label="t('common.cancel')" @click="holdOpen = false" />
+            <UButton
+              :color="holdTarget?.on_hold ? 'primary' : 'warning'"
+              :loading="savingHold"
+              :disabled="running || starting || state?.holds_unavailable"
+              :label="t(holdTarget?.on_hold ? 'selfupdate.hold.remove' : 'selfupdate.hold.add')"
+              @click="changeHold"
+            />
+          </div>
+        </template>
+      </UModal>
     </template>
   </UDashboardPanel>
 </template>

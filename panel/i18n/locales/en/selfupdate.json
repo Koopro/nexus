@@ -3,7 +3,7 @@
     "title": "Nexus updates",
     "nav": "Nexus updates",
     "new": "New",
-    "intro": "New versions of Nexus itself. One button updates every machine, one after another, with the hub last.",
+    "intro": "New versions of Nexus itself. Eligible machines are updated one at a time, with the hub last.",
     "available": "Nexus {version} is available",
     "youHave": "You have {version}",
     "released": "released {date}",
@@ -44,6 +44,23 @@
       "restarting": "Restarting",
       "done": "Updated",
       "failed": "Failed"
+    },
+    "updateCount": "Update {n} machines",
+    "hold": {
+      "scope": "Use the lock to exclude a machine from Nexus fleet updates. Docker updates are independent.",
+      "badge": "Update hold",
+      "reason": "Manually excluded from Nexus fleet updates",
+      "add": "Set update hold",
+      "remove": "Clear update hold",
+      "addFor": "Set update hold for {machine}",
+      "removeFor": "Clear update hold for {machine}",
+      "addDetail": "{machine} keeps its version during Nexus fleet updates until you clear the hold. It keeps running.",
+      "removeDetail": "{machine} can be selected in a future Nexus fleet update. This does not start an update.",
+      "saveFailed": "Could not change update hold",
+      "skippedNames": "Skipped because of an update hold: {names}",
+      "notTargeted": "Machines on hold will not update.",
+      "unavailable": "Nexus fleet updates are blocked",
+      "unavailableDetail": "Stored update holds could not be read. Check update-holds.json in the hub data directory and restart Nexus."
     }
   }
 }

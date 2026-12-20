@@ -1,7 +1,8 @@
 # Updating Nexus
 
 The hub looks for a new Nexus release on GitHub twice a day. When there is one, **Nexus
-updates** in the sidebar shows *New* (admins only). Open it and press **Update all machines**:
+updates** in the sidebar shows *New* (admins only). Open it, review the target count and press
+**Update now**:
 
 1. The hub downloads the release's `SHA256SUMS` and its signature `SHA256SUMS.minisig` and checks
    the signature against the key built into Nexus. Then it downloads one archive per CPU type it
@@ -39,6 +40,23 @@ Only admins can start an update. Machines that can't update themselves keep work
 | Built without the signing key | Builds from source have no key: `sudo nexusctl update` from a release, or set `public_key` |
 | Runs in Docker | `docker compose pull && docker compose up -d` |
 | Updates are off | `[update] allow_remote = false` in its `nexus.toml` |
+
+## Exclude a machine from a fleet update
+
+In **Nexus updates → Machines**, use the lock button to hold a machine back and confirm the
+change. The machine stays visible with its version and a badge. The rollout review lists held
+machines behind the available release, but does not select them. A newly set hold can remove a
+target from an already open review; clearing a hold does not add a target to that review. The
+hub excludes held IDs before dispatch and rejects hold changes while a rollout or hub restart
+is pending. No update starts when a hold is cleared. Review a new rollout to update the
+remaining machines even if the hub is already current.
+
+Holds are administrator-session only and stored privately by exact machine ID in the hub's
+`update-holds.json` data file. Unlinking and relinking the same ID keeps its hold; another ID is
+a separate machine. If the file cannot be read, Nexus refuses fleet updates until the original
+hold state is recovered and the hub is restarted. The file remains on disk across native
+rollback but a binary predating this feature does not enforce it. A hold only applies to this
+hub's **Nexus** fleet rollout, not Docker updates, manual installers or another hub.
 
 ## Settings
 

@@ -1,3 +1,5 @@
+import { LOCAL_LETTER_ICON } from '~/utils/homepageImport'
+
 /**
  * The start dashboard: tiles and widgets the user arranges, plus the panel's look (accent color,
  * gray tone, corners). Saved on the hub (PUT /api/dashboard) so every browser sees the same.
@@ -213,6 +215,7 @@ export function iconSlug(name: string): string {
 
 /** Icon sources to try in order: the chosen one, then a guess from the name, then the site's favicon. */
 export function iconCandidates(icon: string | undefined, name: string, url: string): string[] {
+  if (icon === LOCAL_LETTER_ICON) return []
   const out: string[] = []
   if (icon?.trim()) out.push(icon.trim())
   else {

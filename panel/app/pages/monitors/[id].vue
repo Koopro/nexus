@@ -114,7 +114,7 @@ const ranges = ['1h', '24h', '7d', '30d'] as const
               variant="subtle"
               icon="i-lucide-wrench"
               :title="w.title"
-              :description="w.ends_at ? t('uptime.maintenance.until', { time: fmtTime(w.ends_at) }) : undefined"
+              :description="[w.notify_only ? t('uptime.maintenance.notificationsOnly') : '', w.ends_at ? t('uptime.maintenance.until', { time: fmtTime(w.ends_at) }) : ''].filter(Boolean).join(' · ') || undefined"
             />
             <UAlert
               v-if="m.cert_days != null && m.cert_expiry_days && m.cert_days <= m.cert_expiry_days"

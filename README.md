@@ -48,20 +48,24 @@ machine and a web panel on one of them, and it needs less memory than any one of
   <tr>
     <td valign="top">
       <img src="docs/assets/icons/activity.svg" width="22" align="left">&nbsp;<b>Uptime monitors</b><br>
-      HTTP, TCP, ping, DNS and container checks, maintenance windows and public status pages. An optional
+      HTTP, TCP, ping, DNS and container checks, planned maintenance and public status pages. Optional
+      <a href="docs/monitoring.md#maintenance">quick maintenance</a> mutes selected outage notifications without hiding downtime. A
       <a href="docs/monitoring.md#watch-a-nexus-hub-from-a-second-hub">second-hub monitor</a> can watch the main hub over your LAN or VPN.
     </td>
     <td valign="top">
       <img src="docs/assets/icons/bell.svg" width="22" align="left">&nbsp;<b>Alerts</b><br>
       High CPU, full disks, hot Pis, machines that go offline, containers that stop. Sent via
-      ntfy, Discord, Telegram, Gotify, email or webhook.
+      ntfy, Discord, Telegram, Gotify, email or webhook. Use <a href="docs/alerts.md#saved-alert-views">saved browser filters</a>
+      or <a href="docs/alerts.md#acknowledge-an-active-alert">acknowledge an active incident</a> without muting it. An optional
+      <a href="docs/alerts.md#group-linked-alerts">grouped view</a> uses explicit service dependencies without muting alerts.
     </td>
   </tr>
   <tr>
     <td valign="top">
       <img src="docs/assets/icons/archive.svg" width="22" align="left">&nbsp;<b>Backups</b><br>
       Volumes, stacks, folders and the Nexus settings on a schedule, to a folder, an SMB or NFS
-      share or an SFTP server. Flag overdue backups and review restore targets before writing.
+      share or an SFTP server. Flag overdue backups, review volume backup coverage on demand,
+      and check restore targets before writing.
     </td>
     <td valign="top">
       <img src="docs/assets/icons/refresh-cw.svg" width="22" align="left">&nbsp;<b>Updates</b><br>
@@ -121,6 +125,9 @@ The sidebar is grouped by what you do: the overview and start page on top, then 
 machines. Admin pages fold into *Administration*; your account, look, language and sign-out sit
 behind your name at the bottom. <kbd>Ctrl</kbd> <kbd>K</kbd> jumps anywhere.
 
+Operators can optionally [import existing Homepage Docker labels](docs/homepage-import.md)
+into the dashboard editor. Links are previewed before selection and never opened during import.
+
 ## Install
 
 Nexus runs on Linux with systemd, on amd64, arm64 (Raspberry Pi 3, 4 and 5 with a 64-bit OS) and
@@ -156,8 +163,9 @@ reports disk usage more accurately.
 <details>
 <summary><b>Updating and removing</b></summary>
 
-**Nexus updates** in the panel updates the hub and every machine with one button. Each machine
-checks the release's signature with its own key first. If the new one keeps failing, native rollback also restores
+**Nexus updates** in the panel updates eligible machines with one button, the hub last. Admins can
+hold individual machines back from future Nexus fleet updates without stopping them or changing
+Docker updates. Each selected machine checks the release's signature with its own key first. If the new one keeps failing, native rollback also restores
 the hub panel and download bundle, once both versions support it ([docs/updating.md](docs/updating.md)).
 
 The installer also stays on each machine as `nexusctl`:
@@ -228,8 +236,9 @@ and does not change backup freshness.
 ## Storage and change timeline
 
 Open **Tools → Storage** to see available space across connected machines and flag
-nearly full filesystems. Docker disk usage is measured only on request, and the page
-does not delete data. See the [storage guide](docs/storage.md).
+nearly full filesystems. An optional in-tab trend compares recent readings without background
+recording. Docker disk usage is measured only on request, and the page does not delete data.
+See the [storage guide](docs/storage.md).
 
 Open a machine's **Timeline** to see the sequence of recorded alerts, container
 updates and recent backup outcomes. Filter by time range and source, or switch to UTC
@@ -239,7 +248,8 @@ for comparison. Source retention can leave gaps; event order does not prove caus
 
 Open **Docker → Containers → Service info** to see a service's machine, stack, named volumes and
 matching backup plans. Operators can add a short note and declare direct dependencies. The view
-does not infer causes, verify archives or trigger actions. See the [service passport guide](docs/service-passport.md).
+does not infer causes, verify archives or trigger actions. Optional service runbooks add plaintext
+troubleshooting, reference links and a checklist with tab-local progress. See the [service passport guide](docs/service-passport.md).
 
 Under **Docker → Stacks → New stack**, the optional visual configurator can assemble multiple
 services, save a no-start draft, and show a change review before deploying a supported visual draft.
@@ -307,18 +317,19 @@ and every setting are in [docs/configuration.md](docs/configuration.md).
 | --- | --- |
 | [Configuration and security](docs/configuration.md) | every setting in `nexus.toml`, hardening |
 | [Users, roles and 2FA](docs/users.md) | accounts, roles, two-factor sign-in, audit log |
-| [Docker](docs/docker.md) | stacks, images, networks, moving off Portainer |
-| [Compose workspace](docs/compose-workspace.md) | optional visual drafts, scoped review and image discovery |
-| [Service passports](docs/service-passport.md) | direct service dependencies, volume backup plans and operator notes |
+| [Docker](docs/docker.md) | stacks, images, networks, moving off Portainer, live stack logs |
+| [Compose workspace](docs/compose-workspace.md) | optional visual drafts, scoped review, read-only live comparison and image discovery |
+| [Service passports](docs/service-passport.md) | direct service dependencies, volume backup plans, operator notes and optional runbooks |
 | [Databases](docs/databases.md) | private PostgreSQL and MongoDB stacks, inventory, browsing and record editing |
 | [Container updates](docs/updates.md) | update policies, schedules, rollback |
 | [Manual update review](docs/update-preflight.md) | affected containers, backup and monitor evidence |
 | [Diagnostic export](docs/diagnostic-summary.md) | exact local preview and redacted download |
 | [Jellyfin](docs/jellyfin.md) | optional on-demand aggregate playback counts |
+| [Cronjob checks](docs/cron-checks.md) | optional authenticated completion signals and late-job alerts |
 | [Uptime monitoring](docs/monitoring.md) | checks, notifications, maintenance, status pages |
 | [Device alerts](docs/alerts.md) | CPU, memory, disk, temperature, offline rules |
 | [Storage](docs/storage.md) | machine filesystems, disk pressure and on-demand Docker usage |
-| [Backups](docs/backups.md) | plans, destinations, backup freshness, and a review before restoring |
+| [Backups](docs/backups.md) | plans, destinations, backup freshness, volume coverage, and a review before restoring |
 | [Home Assistant](docs/homeassistant.md) | what works with and without a token |
 | [Wake-on-LAN](docs/wake-on-lan.md) | devices, schedules, waking across networks |
 | [Network map](docs/network-map.md) | how devices and switch ports are found |

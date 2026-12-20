@@ -70,12 +70,15 @@ async function runNow(p: BackupPlan) {
 
     <template #body>
       <div class="mx-auto w-full max-w-5xl py-2">
-        <section>
-          <div class="flex items-center gap-2.5">
-            <StatusDot :status="tone" :live="true" />
-            <h1 class="text-2xl font-semibold tracking-tight">{{ headline }}</h1>
+        <section class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2.5">
+              <StatusDot :status="tone" :live="true" />
+              <h1 class="text-2xl font-semibold tracking-tight">{{ headline }}</h1>
+            </div>
+            <p v-if="list.length" class="mt-1 text-muted">{{ t('backups.count', list.length) }}</p>
           </div>
-          <p v-if="list.length" class="mt-1 text-muted">{{ t('backups.count', list.length) }}</p>
+          <UButton to="/backups/coverage" color="neutral" variant="outline" icon="i-lucide-shield-check" :label="t('backupCoverage.title')" />
         </section>
 
         <UAlert v-if="error && !loading" class="mt-5" color="error" variant="subtle" icon="i-lucide-circle-x" :title="t('backups.loadFailed')" :description="error" />

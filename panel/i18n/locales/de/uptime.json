@@ -144,7 +144,14 @@
       "lastError": "Letzte Meldung fehlgeschlagen {when}"
     },
     "maintenance": {
-      "intro": "Während einer Wartung gehen keine Meldungen raus und Ausfälle zählen nicht zur Verfügbarkeit.",
+      "intro": "Geplante Wartung nimmt Ausfälle zusätzlich aus der Verfügbarkeitsstatistik.",
+      "quickAdd": "Für Wartung stummschalten",
+      "quickIntro": "Meldepausen für ausgewählte Monitore, ohne Prüfungen oder den Verlauf zu ändern.",
+      "quickHint": "Nur Ausfall- und Entwarnungsmeldungen werden stummgeschaltet. Besteht ein neuer Ausfall danach weiter, meldet ihn die nächste Prüfung einmal.",
+      "quickStart": "Wartung starten",
+      "quickEnd": "Jetzt beenden",
+      "pickMonitors": "Monitore auswählen",
+      "notificationsOnly": "Ausfallmeldungen stumm",
       "add": "Wartung planen",
       "edit": "Wartung bearbeiten",
       "empty": "Keine Wartung geplant.",

@@ -81,6 +81,11 @@ function act(action: string, pull = false) {
 
 // Compare only the supported Compose form. The running project may differ; raw YAML keeps
 // the existing path and is explicitly not evaluated in the optional review.
+const liveOpen = ref(false)
+const liveEligible = computed(() => managed.value && !stack.value?.adopted_from && !stack.value?.project_dir)
+
+const stackLogsOpen = ref(false)
+
 const reviewOpen = ref(false)
 const reviewIntent = ref<'inspect' | 'apply' | 'saveApply'>('inspect')
 const proposal = ref({ compose: '', env: '' })
@@ -207,7 +212,13 @@ function dot(state: string) {
           />
 
           <section>
-            <h2 class="mb-2 text-sm font-medium text-muted">{{ t('docker.stacks.containers') }}</h2>
+            <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-sm font-medium text-muted">{{ t('docker.stacks.containers') }}</h2>
+              <div class="flex flex-wrap gap-2">
+                <UButton v-if="managed" icon="i-lucide-git-compare-arrows" color="neutral" variant="outline" size="sm" :label="t('composeLive.open')" @click="liveOpen = true" />
+                <UButton icon="i-lucide-logs" color="neutral" variant="outline" size="sm" :label="t('stackLogs.open')" @click="stackLogsOpen = true" />
+              </div>
+            </div>
             <p v-if="!stack.containers.length" class="rounded-xl border border-dashed border-default px-4 py-6 text-center text-sm text-muted">{{ t('docker.stacks.noContainers') }}</p>
             <ul v-else class="divide-y divide-default overflow-hidden rounded-xl border border-default">
               <li v-for="c in stack.containers" :key="c.id">
@@ -243,6 +254,13 @@ function dot(state: string) {
       </div>
 
       <UpdatePreflight :node="node" :scope="updateScope" :enabled="canUpdate" @close="updateScope = null" @confirm="updateStack" />
+      <LazyStackLiveComparison
+        v-if="liveOpen" v-model:open="liveOpen" :node="node" :project="name" :saved-compose="stack?.compose ?? ''"
+        :has-env="!!stack?.env.length" :eligible="liveEligible" :source-available="!!stack && !loadError"
+      />
+      <LazyStackLiveLogs
+        v-if="stackLogsOpen" v-model:open="stackLogsOpen" :node="node" :project="name" :stack="stack" :available="!!stack && !loadError"
+      />
       <LazyStackChangeReview v-if="reviewOpen" v-model:open="reviewOpen" :before="reviewBefore" :proposed="proposal" :proceeding="reviewIntent !== 'inspect'" @proceed="reviewed" />
       <JobModal v-model:open="runner.open.value" :node="node" :job="runner.job.value" @finished="runner.finished" />
 

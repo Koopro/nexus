@@ -1,0 +1,13 @@
+{
+  "storageTrend": {
+    "title": "Storage trend",
+    "description": "Compare up to 30 minutes of readings in this tab. No forecast or background recording.",
+    "observe": "Observe",
+    "limit": "Observing up to {n} filesystems.",
+    "insufficient": "Not enough reliable readings yet",
+    "removable": "No trend for removable drives",
+    "growing": "{bytes} more used in {minutes} min",
+    "shrinking": "{bytes} less used in {minutes} min",
+    "stable": "Little change in {minutes} min"
+  }
+}

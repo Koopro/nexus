@@ -39,6 +39,9 @@ pub fn required(method: &Method, path: &str) -> Option<Role> {
     if path.starts_with("/api/monitors/") && path.ends_with("/jellyfin-playback") {
         return Some(Role::Admin);
     }
+    if path == "/api/cron-checks" || path.starts_with("/api/cron-checks/") {
+        return Some(if is_read(method) { Role::Viewer } else { Role::Admin });
+    }
     // Notification channels hold webhook URLs, tokens and mail passwords (the list shows
     // them redacted).
     if path.starts_with("/api/notifiers") {
@@ -56,7 +59,7 @@ pub fn required(method: &Method, path: &str) -> Option<Role> {
         });
     }
     // Installing a new Nexus replaces the program that runs as root on every machine.
-    if path == "/api/update/apply" {
+    if path == "/api/update/apply" || path.starts_with("/api/update/holds/") {
         return Some(Role::Admin);
     }
     if path == "/api/dashboard/ping" {
@@ -76,7 +79,10 @@ pub fn required(method: &Method, path: &str) -> Option<Role> {
         if p.starts_with("/api/v1/update/") {
             return Some(Role::Admin);
         }
-        // Optional outbound Docker Hub discovery is limited to Docker operators.
+        // Optional Dashboard import and outbound Docker Hub discovery are for Docker operators.
+        if p == "/api/v1/dashboard-apps/homepage" {
+            return Some(Role::Operator);
+        }
         if matches!(p.as_str(), "/api/v1/images/discovery" | "/api/v1/images/discovery/tags") {
             return Some(Role::Operator);
         }
@@ -137,6 +143,11 @@ mod tests {
         assert_eq!(r(Method::POST, "/api/auth/logout"), None);
         assert_eq!(r(Method::GET, "/api/nodes/local/registries"), Some(Admin));
         assert_eq!(r(Method::GET, "/api/nodes/local/images/discovery"), Some(Operator));
+        assert_eq!(
+            r(Method::GET, "/api/nodes/local/dashboard-apps/homepage"),
+            Some(Operator)
+        );
+        assert_eq!(r(Method::HEAD, "/api/v1/dashboard-apps/homepage"), Some(Operator));
         assert_eq!(r(Method::GET, "/api/v1/images/discovery/tags"), Some(Operator));
         assert_eq!(r(Method::POST, "/api/nodes/local/homeassistant"), Some(Admin));
         assert_eq!(r(Method::PUT, "/api/nodes/local/homeassistant/abc"), Some(Admin));
@@ -160,6 +171,7 @@ mod tests {
         assert_eq!(r(Method::GET, "/api/update"), Some(Viewer));
         assert_eq!(r(Method::POST, "/api/update/check"), Some(Operator));
         assert_eq!(r(Method::POST, "/api/update/apply"), Some(Admin));
+        assert_eq!(r(Method::PUT, "/api/update/holds/pi"), Some(Admin));
         assert_eq!(r(Method::POST, "/api/nodes/pi/update/install"), Some(Admin));
     }
 }

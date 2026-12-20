@@ -1,0 +1,27 @@
+{
+  "runbook": {
+    "title": "Runbook für den Dienst",
+    "intro": "Optionale erste Prüfschritte und Links für Störungen an diesem Dienst.",
+    "add": "Runbook hinzufügen",
+    "edit": "Runbook bearbeiten",
+    "instructions": "Anleitung",
+    "textHint": "Nur Klartext. Keine Zugangsdaten eintragen.",
+    "checklist": "Checkliste",
+    "step": "Schritt {number}",
+    "removeStep": "Schritt {number} entfernen",
+    "addStep": "Schritt hinzufügen",
+    "links": "Weiterführende Links",
+    "linksHint": "Nur vollständige HTTP- oder HTTPS-Adressen ohne Zugangsdaten. Links öffnen in einem neuen Tab.",
+    "linkLabel": "Beschriftung",
+    "linkAddress": "Adresse",
+    "removeLink": "Link {number} entfernen",
+    "addLink": "Link hinzufügen",
+    "loadFailed": "Das Runbook konnte nicht geladen werden.",
+    "saveFailed": "Das Runbook konnte nicht gespeichert werden.",
+    "conflict": "Das Runbook wurde inzwischen geändert. Kopiere bei Bedarf deinen Entwurf vor dem Neuladen.",
+    "invalid": "Alle Schritte und Links ausfüllen und HTTP(S)-Adressen verwenden. Maximal 1.600 Bytes für die Anleitung, 220 je Schritt, 80 je Beschriftung und 512 je Adresse.",
+    "progress": "{done} von {total} erledigt",
+    "localChecks": "Häkchen bleiben nur bis zum Verlassen dieses Tabs erhalten.",
+    "clearDraft": "Entwurf leeren (zum Löschen speichern)"
+  }
+}

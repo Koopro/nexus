@@ -7,6 +7,7 @@ mod audit;
 mod auth;
 mod backup;
 mod config;
+mod cron;
 mod dashboard;
 mod database_browser;
 mod discovery;
@@ -75,6 +76,7 @@ pub struct AppState {
     pub homeassistant: Arc<homeassistant::Store>,
     pub jellyfin: Option<Arc<jellyfin::Integration>>,
     pub monitoring: Arc<monitor::Monitoring>,
+    pub cron: Arc<cron::Checks>,
     pub wake: Arc<wake::Wake>,
     pub alerts: Arc<alerts::Alerts>,
     pub backups: Arc<backup::Backups>,
@@ -281,6 +283,7 @@ async fn serve(config_path: PathBuf) -> anyhow::Result<()> {
         discovery: discovery::Discovery::start(cfg.discovery.clone(), &cfg.data_dir),
         registry: Arc::new(nodes::Registry::load(&cfg.data_dir)?),
         monitoring: Arc::new(monitor::Monitoring::load(&cfg.data_dir)?),
+        cron: Arc::new(cron::Checks::load(&cfg.data_dir, cfg.panel.enabled)),
         wake: wake::Wake::load(&cfg.data_dir)?,
         alerts: Arc::new(alerts::Alerts::load(&cfg.data_dir)?),
         backups: Arc::new(backup::Backups::load(&cfg.data_dir, &config_path)?),
@@ -408,6 +411,7 @@ fn agent_api(state: AppState) -> Router {
         .route("/api/v1/system", get(system_snapshot))
         .route("/api/v1/system/history", get(system_history))
         .route("/api/v1/containers", get(docker::list))
+        .route("/api/v1/dashboard-apps/homepage", get(docker::homepage_preview))
         .route("/api/v1/containers/{id}", get(docker::inspect))
         .route("/api/v1/containers/{id}/stats", get(docker::stats))
         .route("/api/v1/containers/{id}/logs", get(docker::logs))
@@ -475,6 +479,7 @@ pub fn build_app(state: AppState) -> Router {
             .route("/api/audit", get(audit::list))
             .route("/api/install", get(install_info))
             .merge(monitor::api::routes())
+            .merge(cron::admin_routes())
             .route("/api/monitors/{id}/jellyfin-playback", post(jellyfin::measure))
             .merge(wake::routes())
             .merge(alerts::routes())
@@ -504,6 +509,7 @@ pub fn build_app(state: AppState) -> Router {
             .route("/api/setup", get(setup::status))
             .route("/api/setup/password", post(setup::set_password))
             .merge(monitor::api::public_routes())
+            .merge(cron::report_routes())
             .with_state(state.clone());
 
         let dir = &state.cfg.panel.dir;

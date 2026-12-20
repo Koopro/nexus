@@ -1,0 +1,19 @@
+{
+  "alertViews": {
+    "machine": "Machine",
+    "statusLabel": "Alert status",
+    "status": { "all": "All", "open": "Open only", "recovered": "Recovered only" },
+    "reset": "Clear filters",
+    "save": "Save view",
+    "saved": "Saved views",
+    "name": "View name",
+    "localOnly": "Saved for your Nexus account in this browser only.",
+    "invalid": "Enter a name with 1 to 48 visible characters.",
+    "duplicate": "A view with this name already exists.",
+    "limit": "You can save up to {n} views.",
+    "unavailable": "Browser storage is unavailable.",
+    "removeNamed": "Remove view {name}",
+    "missingMachine": "Machine unavailable",
+    "empty": "No alerts match this filter."
+  }
+}

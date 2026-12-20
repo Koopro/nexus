@@ -31,6 +31,11 @@ use crate::{
     error::{AppError, AppResult},
 };
 
+mod live;
+pub use live::live_summary;
+mod logs;
+pub use logs::stack_container_logs;
+
 const COMPOSE_FILE: &str = "compose.yaml";
 const ENV_FILE: &str = ".env";
 const META_FILE: &str = "stack.json";

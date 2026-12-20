@@ -25,6 +25,21 @@ form's environment editor are visible in Compose and Docker: supply credentials 
 external secret mechanism rather than typing them into the form. Stopping a stack does not remove
 its named volumes; volume removal remains the existing, separate operation.
 
+## Compare with running containers
+
+On a saved Nexus stack, open **Compare with running containers** in the Containers section.
+This separate, read-only snapshot shows reference strings, published host bindings, and
+project-local named volume mounts for the Compose services identified by exact Docker labels.
+It uses the saved visual draft, not unsaved edits. Each refresh explicitly requests one scoped
+Docker container list. It does not open a shell, run Compose, inspect container environments,
+change stack state, or create a history. An unchanged reference can point to different image
+content; this is not verification of the bytes, environment, networking or deployment.
+
+Manual YAML, imported stacks, and drafts with inline environment values or a nonempty .env
+are not interpreted. One-off containers are ignored. Duplicate replicas and unrecognized or
+incomplete metadata are reported as unknown, not as matches. Stopped or missing containers
+are shown separately. Offline and older agents cannot supply this comparison.
+
 ## Docker Hub discovery
 
 **Docker Hub** is optional in the visual setup and on Docker's **Images** page. Search by an

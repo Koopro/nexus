@@ -66,6 +66,7 @@ export interface BackupPlan extends BackupPlanConfig {
   running: string | null
   last: BackupRun | null
   last_success: number | null
+  coverage_run?: { started: number; finished: number } | null
 }
 
 export interface BackupDetail extends BackupPlan {

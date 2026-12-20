@@ -25,3 +25,22 @@ The hub stores records in an owner-readable file in its data directory.
 Edits are compared against the previously loaded revision. To remove an unused record,
 clear its note and all outgoing links and save before removing the container or
 machine. Manual links do not change Docker, Compose, any monitor or any backup plan.
+
+## Optional service runbooks
+
+In the same **Service info** tab, choose **Add runbook** to record first steps for
+troubleshooting this service. The optional plain-text instructions, checklist
+(up to 10 steps) and reference links (up to six) are shown to viewers. Operators
+and admins can edit the template. An empty saved template removes the runbook.
+Like the service passport, it is scoped to the machine and Compose project/service
+or standalone container ID. Concurrent edits are rejected rather than overwritten.
+
+You can check off steps while reading. Checkmarks reset on reload or when leaving
+the service tab; they are not saved to the server or shared with other users.
+Links must be complete HTTP(S) URLs without embedded credentials. Nexus never
+fetches the URLs or executes instructions. Links open only on click; a new tab
+receives neither an opener nor a Referer header. Keep passwords, private URLs and
+tokens out of all fields. Nexus reads the optional template when this tab opens
+without adding a poller or background service. Runbooks are stored privately in
+the hub data directory, separately from the service passports file so older
+builds can still read their passports after a binary rollback.

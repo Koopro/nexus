@@ -1,0 +1,30 @@
+{
+  "stackLogs": {
+    "open": "Stack logs",
+    "title": "Stack live logs",
+    "description": "Read output from multiple containers together, with the source on each line.",
+    "sources": "Select sources (up to {n})",
+    "noSources": "No running containers with an exact stack identity are available.",
+    "changed": "The stack or its containers have changed. Select the sources again.",
+    "filter": "Search lines",
+    "follow": "Follow",
+    "output": "Live output",
+    "idle": "Select at least one container and start the stream.",
+    "waiting": "No log lines received yet.",
+    "noMatches": "No lines match the search.",
+    "clipped": " [truncated]",
+    "scope": "The last {n} lines stay in this view only. Nexus does not store them. Logs can still contain sensitive information. After 15 minutes you can restart the streams manually.",
+    "start": "Start live logs",
+    "stop": "Stop streaming",
+    "close": "Close",
+    "status": {
+      "connecting": "Connecting",
+      "open": "Live",
+      "stopped": "Stopped",
+      "ended": "Ended",
+      "unavailable": "Unavailable",
+      "limited": "Data limit reached",
+      "expired": "Session expired"
+    }
+  }
+}

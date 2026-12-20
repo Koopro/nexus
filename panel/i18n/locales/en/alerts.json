@@ -13,6 +13,11 @@
     },
     "since": "since {when}",
     "rules": "Rules",
+    "grouping": {
+      "toggle": "Group explicitly linked alerts",
+      "hint": "View only. Notifications and history stay unchanged.",
+      "related": "{n} linked service alert | {n} linked service alerts"
+    },
     "history": "Recent alerts",
     "allMachines": "All machines",
     "immediately": "right away",

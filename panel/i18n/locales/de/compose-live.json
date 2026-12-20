@@ -1,0 +1,36 @@
+{
+  "composeLive": {
+    "open": "Mit laufenden Containern vergleichen",
+    "title": "Compose-Abweichungen",
+    "description": "Vergleicht den gespeicherten Entwurf mit dem laufenden Stack. Ungespeicherte Änderungen bleiben außen vor.",
+    "loading": "Laufende Container werden geprüft…",
+    "unsupported": "Gespeicherter Entwurf nicht unterstützt",
+    "unsupportedHint": "Der Vergleich ist für gespeicherte visuelle Entwürfe ohne Umgebungsvariablen gedacht. Eigenes YAML, übernommene Stacks und Umgebungsdateien werden nicht ausgewertet.",
+    "unavailable": "Live-Vergleich nicht verfügbar",
+    "unavailableHint": "Der Knoten ist möglicherweise offline, zu alt oder liefert keine vollständige Containerliste. Es wird kein Ergebnis angenommen.",
+    "stale": "Quelle hat sich geändert",
+    "staleHint": "Aktualisiere den Vergleich, bevor du dich auf das Ergebnis verlässt.",
+    "result": "Vergleich nach Dienst",
+    "checked": "Momentaufnahme um {time}",
+    "saved": "Gespeicherter Entwurf",
+    "observed": "Laufender Container",
+    "none": "Keine",
+    "fieldUnknown": "Nicht gemeldet oder nicht unterstützt",
+    "scope": "Schreibgeschützte Momentaufnahme. Gleiche Image-Referenz bedeutet nicht zwingend dasselbe geladene Image. Umgebung, Netzwerke und andere Einstellungen werden nicht verglichen. Kein Container wird gestartet oder geändert.",
+    "refresh": "Momentaufnahme aktualisieren",
+    "close": "Schließen",
+    "state": {
+      "matches": "Geprüfte Angaben stimmen überein",
+      "changed": "Abweichungen gefunden",
+      "uncertain": "Nicht vollständig vergleichbar",
+      "notRunning": "Container läuft nicht",
+      "notObserved": "Kein Container gefunden",
+      "extra": "Läuft, fehlt aber im Entwurf"
+    },
+    "field": {
+      "image": "Image-Referenz",
+      "ports": "Veröffentlichte Ports",
+      "volumes": "Benannte Volumes"
+    }
+  }
+}

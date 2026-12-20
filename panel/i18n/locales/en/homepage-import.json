@@ -1,0 +1,14 @@
+{
+  "homepageImport": {
+    "title": "Import Homepage labels",
+    "summary": "Choose which apps to add as tiles to the dashboard draft.",
+    "machine": "Machine",
+    "chooseMachine": "Select a machine",
+    "read": "Read labels",
+    "unavailable": "Homepage labels are unavailable on this machine.",
+    "limited": "This preview is limited and may not list every app.",
+    "empty": "No new apps with a valid Homepage link were found.",
+    "noNetwork": "Nexus does not open these links, fetch app icons, or check app status. Groups are shown in the preview only.",
+    "toDraft": "Add to draft ({n})"
+  }
+}

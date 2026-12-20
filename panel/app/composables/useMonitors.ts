@@ -46,7 +46,7 @@ export interface Monitor extends MonitorConfig {
   avg_ms_24h: number | null
   cert_days: number | null
   down_since: number | null
-  maintenance: { title: string; ends_at: number | null }[]
+  maintenance: { title: string; ends_at: number | null; notify_only?: boolean }[]
   beats: Beat[]
 }
 
@@ -78,6 +78,7 @@ export interface Maintenance {
   enabled: boolean
   active?: boolean
   ends_at?: number | null
+  notify_only?: boolean
 }
 
 export interface StatusPage {

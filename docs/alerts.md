@@ -29,3 +29,40 @@ The sidebar shows a red count while alerts are active.
 Rules are stored in `data_dir/alerts.json`, the history in `data_dir/alerts-events.jsonl`
 (last 300 entries). A container that was already stopped when the hub started only alerts once it
 has been seen running.
+
+
+## Group linked alerts
+
+On **Alerts**, turn on **Group explicitly linked alerts**. An active Docker container alert
+can sit under an already active machine-offline alert if its exact Service Passport has a
+direct dependency on that machine. Nexus does not guess by name, walk indirect links, or
+group CPU, memory, disk, temperature or uptime monitor alerts. Ambiguous or missing links
+remain separate. When the machine recovers or the group is turned off, any still-active
+container alert appears on its own.
+
+Grouping only changes the view. Channel delivery and the individual alert history are never
+suppressed, and the total still counts individual alerts. No extra polling or background service
+is needed. To mute selected uptime monitor notifications during a planned reboot, use
+[quick maintenance](monitoring.md#maintenance) instead.
+
+## Saved alert views
+
+In **Alerts**, choose an exact machine and optionally limit the list to currently open or
+recovered alerts. **Save view** lets you name the current filters and use them again on this
+browser. Filters are not applied automatically on entry; the main count and alert rules
+still describe the whole fleet. Recovered shows recorded recovery events, not incidents
+inferred from a missing row.
+
+Nexus saves up to 12 views per account and origin in browser storage, consisting only of
+the label, status and machine ID. Views are not synced, uploaded, or included in server
+backups. Removing a favorite or clearing the filters does not change alert rules,
+notification delivery or the recorded history.
+
+## Acknowledge an active alert
+
+Operators can select **I'll handle this** so signed-in users can see who is responding.
+Another operator cannot replace that claim. The operator or an administrator can release
+it while the same incident is active. The acknowledgment is held in the hub's memory
+for that incident, not carried across recovery or a hub restart. No rules, counters,
+history, or notification delivery are changed. A stale action on a resolved or changed
+incident is rejected.

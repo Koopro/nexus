@@ -3,7 +3,7 @@
     "title": "Nexus-Updates",
     "nav": "Nexus-Updates",
     "new": "Neu",
-    "intro": "Neue Versionen von Nexus selbst. Ein Klick aktualisiert alle Geräte nacheinander, den Hub zuletzt.",
+    "intro": "Neue Versionen von Nexus selbst. Geeignete Geräte werden nacheinander aktualisiert, der Hub zuletzt.",
     "available": "Nexus {version} ist verfügbar",
     "youHave": "Du hast {version}",
     "released": "veröffentlicht am {date}",
@@ -44,6 +44,23 @@
       "restarting": "Startet neu",
       "done": "Aktualisiert",
       "failed": "Fehlgeschlagen"
+    },
+    "updateCount": "{n} Geräte aktualisieren",
+    "hold": {
+      "scope": "Mit dem Schloss nimmst du ein Gerät aus Nexus-Sammelupdates. Docker-Updates sind davon unabhängig.",
+      "badge": "Update-Sperre",
+      "reason": "Manuell von Nexus-Sammelupdates ausgenommen",
+      "add": "Update-Sperre setzen",
+      "remove": "Update-Sperre aufheben",
+      "addFor": "Update-Sperre für {machine} setzen",
+      "removeFor": "Update-Sperre für {machine} aufheben",
+      "addDetail": "{machine} behält bei Nexus-Sammelupdates seine Version, bis du die Sperre aufhebst. Das Gerät läuft weiter.",
+      "removeDetail": "{machine} kann bei einem künftigen Nexus-Sammelupdate wieder berücksichtigt werden. Es startet jetzt kein Update.",
+      "saveFailed": "Update-Sperre konnte nicht geändert werden",
+      "skippedNames": "Wegen Update-Sperre übersprungen: {names}",
+      "notTargeted": "Geräte mit Update-Sperre werden nicht aktualisiert.",
+      "unavailable": "Nexus-Sammelupdates sind gesperrt",
+      "unavailableDetail": "Die gespeicherten Update-Sperren konnten nicht gelesen werden. Prüfe update-holds.json im Datenverzeichnis des Hubs und starte Nexus neu."
     }
   }
 }

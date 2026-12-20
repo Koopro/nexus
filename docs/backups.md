@@ -106,7 +106,23 @@ new success; renaming, pausing and scheduling changes do not reset freshness.
 This reads existing run history, not the archives or their destinations, and
 does not send new notifications. Test restores separately.
 
-### Requested container shutdown
+## Backup coverage
+
+Open **Backups → Backup coverage**, choose a machine, and select **Check inventory**.
+There is no background check. The snapshot reports each Docker volume as **No plan**,
+**No successful run**, **Uncertain**, or **Run confirmed**. It compares exact Docker
+volume names and the exact source machine against explicitly selected volume items.
+A Compose stack backup saves its project files, not its volumes. Broad folder
+backups and bind mounts do not count here.
+
+A run is confirmed only when its saved archive record names the current plan items
+without warnings, after the current volume was created and within the plan's maximum age
+if configured. An older-format record, missing creation time, an overdue run, or data
+that cannot be read is uncertain. A paused or manual plan can still have a historical
+confirmed run; that does not schedule future protection. The snapshot does not read the
+destination or confirm that the archive still exists or restores. Test recovery separately.
+
+## Requested container shutdown
 
 With **Stop containers while copying** enabled for Docker data, Nexus checks the
 relevant containers before writing. A discovery error, paused/restarting container,

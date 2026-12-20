@@ -1,0 +1,14 @@
+{
+  "homepageImport": {
+    "title": "Homepage-Labels übernehmen",
+    "summary": "Wähle die Apps, die du als Kacheln in den Dashboard-Entwurf übernehmen willst.",
+    "machine": "Maschine",
+    "chooseMachine": "Maschine auswählen",
+    "read": "Labels lesen",
+    "unavailable": "Homepage-Labels auf dieser Maschine nicht verfügbar.",
+    "limited": "Die Vorschau ist begrenzt und zeigt möglicherweise nicht alle Apps.",
+    "empty": "Keine neuen Apps mit einem gültigen Homepage-Link gefunden.",
+    "noNetwork": "Nexus ruft keine Links oder App-Symbole ab. Statuschecks bleiben aus. Gruppen helfen nur bei der Auswahl.",
+    "toDraft": "In Entwurf übernehmen ({n})"
+  }
+}

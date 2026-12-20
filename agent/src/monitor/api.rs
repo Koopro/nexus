@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use axum::{
     Json, Router,
-    extract::{Path, Query, State},
+    extract::{DefaultBodyLimit, Path, Query, State},
     routing::{get, post, put},
 };
 use serde::{Deserialize, de::DeserializeOwned};
@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 
 use super::{
     Beat, DOWN, Live, MAINTENANCE, Monitoring, PENDING, RETENTION_DAYS, UP,
-    model::{Maintenance, Monitor, Notifier, StatusPage, Store},
+    model::{Maintenance, Monitor, Notifier, Schedule, StatusPage, Store},
     notify::{Alert, Event},
     now, status_name,
 };
@@ -38,10 +38,14 @@ pub fn routes() -> Router<AppState> {
             "/api/notifiers/{id}",
             put(update::<Notifier>).delete(remove::<Notifier>),
         )
-        .route("/api/maintenance", get(list::<Maintenance>).post(create::<Maintenance>))
+        .route("/api/maintenance", get(list_maintenance).post(create::<Maintenance>))
+        .route(
+            "/api/maintenance/quick",
+            post(quick_maintenance).layer(DefaultBodyLimit::max(16 * 1024)),
+        )
         .route(
             "/api/maintenance/{id}",
-            put(update::<Maintenance>).delete(remove::<Maintenance>),
+            put(update::<Maintenance>).delete(remove_maintenance),
         )
         .route("/api/status-pages", get(list::<StatusPage>).post(create::<StatusPage>))
         .route(
@@ -236,8 +240,9 @@ async fn remove<T: Item>(State(st): State<AppState>, Path(id): Path<String>) -> 
     for m in &mut next.monitors {
         m.notifiers.retain(|n| *n != id);
     }
-    for w in &mut next.maintenance {
-        w.monitors.retain(|m| *m != id);
+    if T::WHAT == Monitor::WHAT {
+        drop_window_target(&mut next.maintenance, &id);
+        drop_window_target(&mut next.quiet_maintenance, &id);
     }
     for p in &mut next.status_pages {
         p.monitors.retain(|m| *m != id);
@@ -260,6 +265,118 @@ async fn after_change<T: Item>(st: &AppState, id: &str) {
     {
         st.monitoring.schedule(st, &m, Duration::ZERO);
     }
+}
+
+// Quick maintenance changes notifications only; regular planned windows are unchanged.
+const MAX_ACTIVE_QUICK_WINDOWS: usize = 32;
+const MAX_QUICK_MONITORS: usize = 64;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct QuickMaintenance {
+    title: String,
+    monitors: Vec<String>,
+    minutes: u32,
+}
+
+impl QuickMaintenance {
+    fn window(self, t: i64, store: &Store) -> AppResult<Maintenance> {
+        if self.monitors.is_empty() || self.monitors.len() > MAX_QUICK_MONITORS {
+            return Err(AppError::bad_request("select 1 to 64 monitors"));
+        }
+        if !(5..=120).contains(&self.minutes) {
+            return Err(AppError::bad_request("duration must be between 5 and 120 minutes"));
+        }
+        if self.title.chars().any(char::is_control) {
+            return Err(AppError::bad_request("invalid maintenance title"));
+        }
+        let mut window = Maintenance {
+            id: new_id(),
+            title: self.title,
+            monitors: self.monitors,
+            schedule: Schedule::Once {
+                start: t,
+                end: t + i64::from(self.minutes) * 60,
+            },
+            enabled: true,
+        };
+        window.validate(store).map_err(AppError::bad_request)?;
+        Ok(window)
+    }
+}
+
+fn drop_window_target(windows: &mut Vec<Maintenance>, id: &str) {
+    windows.retain_mut(|w| {
+        if !w.monitors.iter().any(|m| m == id) {
+            return true;
+        }
+        w.monitors.retain(|m| m != id);
+        // Never widen a scoped window into all monitors when its last target is deleted.
+        !w.monitors.is_empty()
+    });
+}
+
+fn quiet_view(window: &Maintenance, monitoring: &Monitoring) -> Value {
+    let mut view = window.view(monitoring);
+    view["notify_only"] = json!(true);
+    view
+}
+
+async fn list_maintenance(State(st): State<AppState>) -> Json<Value> {
+    let store = st.monitoring.store.read().await;
+    let t = now();
+    Json(json!(
+        store
+            .quiet_maintenance
+            .iter()
+            .filter(|w| w.enabled && w.schedule.active_at(t))
+            .map(|w| quiet_view(w, &st.monitoring))
+            .chain(store.maintenance.iter().map(|w| w.view(&st.monitoring)))
+            .collect::<Vec<_>>()
+    ))
+}
+
+async fn quick_maintenance(State(st): State<AppState>, Json(body): Json<QuickMaintenance>) -> AppResult<Json<Value>> {
+    // Match the service-pass save semantics: a disconnected requester must not leave the
+    // file changed but the live configuration unchanged.
+    tokio::spawn(async move {
+        let t = now();
+        let mut store = st.monitoring.store.write().await;
+        let window = body.window(t, &store)?;
+        let mut next = store.clone();
+        next.quiet_maintenance.retain(|w| w.enabled && w.schedule.active_at(t));
+        if next.quiet_maintenance.len() >= MAX_ACTIVE_QUICK_WINDOWS {
+            return Err(AppError::bad_request("too many active quick maintenance windows"));
+        }
+        next.quiet_maintenance.push(window.clone());
+        st.monitoring.save(&next).await?;
+        *store = next;
+        tracing::info!("quick maintenance {} started", window.id);
+        Ok(Json(quiet_view(&window, &st.monitoring)))
+    })
+    .await
+    .map_err(anyhow::Error::from)?
+}
+
+async fn remove_maintenance(State(st): State<AppState>, Path(id): Path<String>) -> AppResult<Json<Value>> {
+    tokio::spawn(async move {
+        let mut store = st.monitoring.store.write().await;
+        let mut next = store.clone();
+        next.maintenance.retain(|w| w.id != id);
+        next.quiet_maintenance.retain(|w| w.id != id);
+        if next.maintenance.len() == store.maintenance.len()
+            && next.quiet_maintenance.len() == store.quiet_maintenance.len()
+        {
+            return Err(AppError::not_found("no such maintenance window"));
+        }
+        st.monitoring.save(&next).await?;
+        *store = next;
+        st.monitoring.public_cache.lock().unwrap().clear();
+        tracing::info!("maintenance {id} removed");
+        Ok(Json(json!({ "ok": true })))
+    })
+    .await
+    .map_err(anyhow::Error::from)?
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -293,6 +410,13 @@ fn summary(m: &Monitor, live: Option<&Live>, store: &Store, t: i64, beats: usize
         maintenance
             .iter()
             .map(|(title, ends)| json!({"title": title, "ends_at": ends}))
+            .chain(
+                store
+                    .quiet_maintenance
+                    .iter()
+                    .filter(|w| !w.monitors.is_empty() && w.covers(&m.id, t))
+                    .map(|w| json!({"title": w.title, "ends_at": w.schedule.ends_at(t), "notify_only": true}))
+            )
             .collect::<Vec<_>>()
     );
     v["beats"] = json!(recent.into_iter().rev().collect::<Vec<_>>());
@@ -579,6 +703,64 @@ mod tests {
     use std::collections::VecDeque;
 
     use super::*;
+
+    fn sample_store() -> Store {
+        let monitor = |id| {
+            serde_json::from_value::<Monitor>(json!({
+                "id": id, "name": id, "type": "http", "url": "https://example.test"
+            }))
+            .unwrap()
+        };
+        Store {
+            monitors: vec![monitor("a"), monitor("b")],
+            ..Store::default()
+        }
+    }
+
+    #[test]
+    fn quick_maintenance_scope_and_time_are_bounded() {
+        let store = sample_store();
+        let request = |ids: &[&str], minutes| QuickMaintenance {
+            title: "Test restart".into(),
+            monitors: ids.iter().map(|id| id.to_string()).collect(),
+            minutes,
+        };
+        for body in [
+            request(&[], 30),
+            request(&["missing"], 30),
+            request(&["a"], 4),
+            request(&["a"], 121),
+        ] {
+            assert!(body.window(100, &store).is_err());
+        }
+        let window = request(&["a", "a"], 5).window(100, &store).unwrap();
+        assert_eq!(window.monitors, ["a"]);
+        assert!(!window.covers("b", 100));
+        assert!(window.covers("a", 399));
+        assert!(!window.covers("a", 400));
+    }
+
+    #[test]
+    fn removed_target_never_expands_a_scoped_window() {
+        let store = sample_store();
+        let make = |monitors| Maintenance {
+            id: "window".into(),
+            title: "Restart".into(),
+            monitors,
+            schedule: Schedule::Once { start: 100, end: 200 },
+            enabled: true,
+        };
+        let mut windows = vec![make(vec!["a".into()]), make(vec!["a".into(), "b".into()]), make(vec![])];
+        drop_window_target(&mut windows, "a");
+        assert_eq!(windows.len(), 2);
+        assert_eq!(windows[0].monitors, ["b"]);
+        assert!(windows[1].monitors.is_empty());
+        let mut next = store.clone();
+        next.quiet_maintenance = vec![make(vec!["a".into()])];
+        let saved = serde_json::to_value(next).unwrap();
+        assert_eq!(saved["maintenance"], json!([]));
+        assert_eq!(saved["quiet_maintenance"].as_array().unwrap().len(), 1);
+    }
 
     #[test]
     fn buckets_average_response_times() {

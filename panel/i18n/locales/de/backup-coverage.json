@@ -1,0 +1,37 @@
+{
+  "backupCoverage": {
+    "title": "Backup-Abdeckung",
+    "intro": "Vergleiche Docker-Volumes einer Maschine mit ihren Backup-Plänen und den aufgezeichneten Läufen.",
+    "machine": "Maschine",
+    "inspect": "Bestand prüfen",
+    "refresh": "Erneut prüfen",
+    "waiting": "Wähle eine Maschine und prüfe ihren aktuellen Bestand. Es läuft keine Abfrage im Hintergrund.",
+    "loading": "Volumes und Backup-Pläne werden abgefragt …",
+    "inventoryUnavailable": "Docker-Bestand nicht verfügbar",
+    "inventoryUnavailableDetail": "Ohne erreichbare Docker-Inventarliste lässt sich die Abdeckung nicht prüfen.",
+    "notRestore": "Ein bestätigter Lauf ist kein Restore-Test",
+    "notRestoreDetail": "Nexus liest nur vorhandene Laufdaten. Das Archiv und Bind-Mounts werden hier nicht geprüft.",
+    "summary": "Übersicht nach Status",
+    "snapshot": "Momentaufnahme vom {time}",
+    "volumes": "Docker-Volumes",
+    "filter": "Nach Status filtern",
+    "all": "Alle Status",
+    "empty": "Auf dieser Maschine wurden keine Docker-Volumes gemeldet.",
+    "noMatch": "Keine Volumes mit diesem Status.",
+    "showMore": "Mehr Volumes anzeigen",
+    "morePlans": "Weitere Pläne: {count}",
+    "status": {
+      "noPlan": "Kein Plan",
+      "noSuccess": "Kein erfolgreicher Lauf",
+      "unknown": "Unklar",
+      "confirmed": "Lauf bestätigt"
+    },
+    "reason": {
+      "plansUnavailable": "Backup-Pläne nicht verfügbar. Ob ein Plan existiert, ist unklar.",
+      "evidenceMissing": "Für diesen Planstand fehlt ein vollständiger Laufnachweis. Das gilt auch bei Warnungen oder älteren Aufzeichnungen.",
+      "volumeIdentity": "Das Erstellungsdatum des aktuellen Volumes ist nicht verlässlich verfügbar.",
+      "olderThanVolume": "Der aufgezeichnete Lauf begann vor oder zeitgleich mit der Erstellung dieses Volumes.",
+      "overdue": "Der aufgezeichnete Lauf ist nach der Frist dieses Plans überfällig."
+    }
+  }
+}

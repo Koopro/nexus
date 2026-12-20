@@ -1,0 +1,30 @@
+{
+  "stackLogs": {
+    "open": "Stack-Logs",
+    "title": "Live-Logs für den Stack",
+    "description": "Sieh die Ausgabe mehrerer Container zusammen, mit Quelle pro Zeile.",
+    "sources": "Quellen auswählen (bis zu {n})",
+    "noSources": "Keine eindeutig zugeordneten laufenden Container verfügbar.",
+    "changed": "Der Stack oder seine Container haben sich geändert. Wähle die Quellen erneut aus.",
+    "filter": "Zeilen durchsuchen",
+    "follow": "Mitlaufen",
+    "output": "Live-Ausgabe",
+    "idle": "Wähle mindestens einen Container und starte den Stream.",
+    "waiting": "Noch keine Logzeilen empfangen.",
+    "noMatches": "Keine Zeilen passen zur Suche.",
+    "clipped": " [gekürzt]",
+    "scope": "Die letzten {n} Zeilen bleiben nur in dieser Ansicht. Nexus speichert sie nicht. Logs können trotzdem sensible Inhalte enthalten. Nach 15 Minuten kannst du die Streams manuell neu starten.",
+    "start": "Live-Logs starten",
+    "stop": "Stream stoppen",
+    "close": "Schließen",
+    "status": {
+      "connecting": "Verbindet",
+      "open": "Live",
+      "stopped": "Gestoppt",
+      "ended": "Beendet",
+      "unavailable": "Nicht verfügbar",
+      "limited": "Datenlimit erreicht",
+      "expired": "Sitzung abgelaufen"
+    }
+  }
+}

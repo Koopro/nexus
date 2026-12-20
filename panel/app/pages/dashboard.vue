@@ -3,6 +3,7 @@ import Sortable from 'sortablejs'
 import type { AppWidget, DashboardDoc, Widget, WidgetType } from '~/composables/useDashboard'
 
 const { t } = useI18n()
+const { can } = useMe()
 const toast = useToast()
 const { doc, load, save } = useDashboard()
 const { attention: backupAttention } = useBackups()
@@ -39,7 +40,7 @@ async function finish() {
     saving.value = false
   }
 }
-defineShortcuts({ escape: () => editing.value && !editOpen.value && !addOpen.value && (draft.value = null) })
+defineShortcuts({ escape: () => editing.value && !editOpen.value && !addOpen.value && !homepageOpen.value && (draft.value = null) })
 
 // Drag to reorder. Sortable moves DOM nodes itself; put them back and let Vue re-render from the array.
 const grid = useTemplateRef<HTMLElement>('grid')
@@ -94,6 +95,8 @@ function cycleSize(w: Widget) {
 
 // Catalog
 const addOpen = ref(false)
+const homepageOpen = ref(false)
+watch(editing, (value) => { if (!value) homepageOpen.value = false })
 function addType(type: WidgetType) {
   const w = newWidget(type)
   // Widgets without settings go straight on the board.
@@ -139,11 +142,12 @@ const greeting = computed(() => {
           <USkeleton v-for="i in 6" :key="i" class="rounded-xl" style="--w: 2; --h: 1" />
         </div>
         <template v-else>
-          <div class="mb-5 flex items-end justify-between gap-4">
+          <div class="mb-5 flex flex-wrap items-end justify-between gap-4">
             <div>
               <h1 class="text-2xl font-semibold tracking-tight">{{ greeting }}</h1>
               <p v-if="editing" class="mt-1 text-sm text-muted">{{ t('dashboard.editHint') }}</p>
             </div>
+            <UButton v-if="editing && can('operator')" icon="i-lucide-import" color="neutral" variant="outline" size="sm" :label="t('homepageImport.title')" @click="homepageOpen = true" />
           </div>
 
           <div ref="grid" class="nx-board" :class="editing ? 'nx-board-editing' : ''">
@@ -199,6 +203,7 @@ const greeting = computed(() => {
         </template>
       </div>
 
+      <DashboardHomepageImport v-if="editing && can('operator')" v-model:open="homepageOpen" :existing-urls="appUrls" @apps="addApps" />
       <DashboardAddWidget v-model:open="addOpen" :existing-urls="appUrls" @pick="addType" @apps="addApps" />
       <DashboardEditWidget v-model:open="editOpen" :widget="editTarget?.widget ?? null" :is-new="editTarget?.isNew" @save="onSaved" />
     </template>

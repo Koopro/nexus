@@ -1,0 +1,27 @@
+{
+  "runbook": {
+    "title": "Service runbook",
+    "intro": "Optional first steps and links for troubleshooting this service.",
+    "add": "Add runbook",
+    "edit": "Edit runbook",
+    "instructions": "Instructions",
+    "textHint": "Plain text only. Never include credentials.",
+    "checklist": "Checklist",
+    "step": "Step {number}",
+    "removeStep": "Remove step {number}",
+    "addStep": "Add step",
+    "links": "Reference links",
+    "linksHint": "Use complete HTTP or HTTPS addresses without credentials. Links open in a new tab.",
+    "linkLabel": "Label",
+    "linkAddress": "Address",
+    "removeLink": "Remove link {number}",
+    "addLink": "Add reference",
+    "loadFailed": "Could not load the service runbook.",
+    "saveFailed": "Could not save the runbook.",
+    "conflict": "Someone changed the runbook. Copy your draft before reloading the latest version.",
+    "invalid": "Fill every step and link, use HTTP(S) addresses, and keep text short (1,600 bytes for instructions, 220 per step, 80 per label, 512 per address).",
+    "progress": "{done} of {total} checked",
+    "localChecks": "Checkmarks are only kept in this tab until you leave.",
+    "clearDraft": "Clear draft (save to remove)"
+  }
+}

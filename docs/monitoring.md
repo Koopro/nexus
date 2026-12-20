@@ -26,8 +26,22 @@ never sent back to the browser.
 
 ## Maintenance
 
-One-off windows (start and end) or weekly ones (weekdays, start time, duration, in the browser's
-time zone when saved). During a window no alerts go out and failures don't count against uptime.
+For a reboot now, open **Monitors → Maintenance → Mute for maintenance**. Pick the exact
+monitors and a duration (15, 30, 60 or 120 minutes in the panel). It mutes only the selected
+monitors' external outage and recovery notifications. Checks, uptime, history, status pages
+and certificate warnings continue unchanged. Machine and container rules under **Alerts**
+are not affected. Starting or ending a window requires the existing Operator role.
+
+If an outage starts and recovers during this window, no transition is sent. If it is still
+down when the next regular check finishes after expiry or **End now**, one outage notification
+is sent; an outage already announced before maintenance is not announced again. Overlapping
+windows keep the monitor muted until all have ended. This is best-effort delivery through the
+configured channel, not a notification queue. The window and a deferred notification survive
+an ordinary hub restart. No extra poll, worker or external service is needed.
+
+**Plan maintenance** is the existing alternative, with one-off start/end or weekly (weekdays,
+start time, duration and the browser's UTC offset at save). It also excludes downtime from
+uptime reporting. Existing planned windows keep their original behavior.
 
 ## Status pages
 

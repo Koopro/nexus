@@ -56,6 +56,7 @@ pub struct Cache {
     /// Docker call instead of each starting their own.
     list: tokio::sync::Mutex<Option<(Instant, bytes::Bytes)>>,
     engine: tokio::sync::Mutex<Option<(Instant, Option<Value>)>>,
+    homepage_preview: tokio::sync::Mutex<()>,
     /// Last CPU counters per container, so stats can use Docker's fast one-shot mode and
     /// compute usage from the previous call instead of waiting a second for Docker to sample.
     cpu: Mutex<HashMap<String, CpuSample>>,
@@ -147,6 +148,113 @@ pub async fn list_rows(d: &Docker) -> AppResult<Vec<ContainerRow>> {
         .collect();
     rows.sort_by(|a, b| a.name.cmp(&b.name));
     Ok(rows)
+}
+
+const HOMEPAGE_SCAN_LIMIT: usize = 128;
+const HOMEPAGE_RESULT_LIMIT: usize = 48;
+
+#[derive(Debug, Serialize)]
+struct HomepageApp {
+    name: String,
+    href: String,
+    group: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct HomepagePreview {
+    items: Vec<HomepageApp>,
+    limited: bool,
+}
+
+fn homepage_text(value: &str) -> Option<String> {
+    let clean = value.trim();
+    (!clean.is_empty()
+        && clean.len() <= 96
+        && !value.chars().any(|c| {
+            c.is_control()
+                || matches!(c, '\u{061c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+        }))
+    .then(|| clean.to_owned())
+}
+
+fn homepage_href(value: &str) -> Option<String> {
+    if value.len() > 1024
+        || value
+            .chars()
+            .any(|c| c.is_whitespace() || c.is_control() || matches!(c, '\\' | '?' | '#' | '{' | '}'))
+    {
+        return None;
+    }
+    let authority = value
+        .strip_prefix("https://")
+        .or_else(|| value.strip_prefix("http://"))?
+        .split('/')
+        .next()?;
+    if authority.is_empty() || authority.contains('@') || authority.contains('%') {
+        return None;
+    }
+    let url = reqwest::Url::parse(value).ok()?;
+    (matches!(url.scheme(), "http" | "https")
+        && url.has_host()
+        && url.username().is_empty()
+        && url.password().is_none()
+        && url.query().is_none()
+        && url.fragment().is_none()
+        && url.as_str().len() <= 1024)
+        .then(|| url.into())
+}
+
+fn homepage_app(labels: &HashMap<String, String>) -> Option<HomepageApp> {
+    Some(HomepageApp {
+        name: homepage_text(labels.get("homepage.name")?)?,
+        href: homepage_href(labels.get("homepage.href")?)?,
+        group: labels.get("homepage.group").and_then(|v| homepage_text(v)),
+    })
+}
+
+fn project_homepage(rows: Vec<bollard::models::ContainerSummary>) -> HomepagePreview {
+    let mut limited = rows.len() >= HOMEPAGE_SCAN_LIMIT;
+    let mut items: Vec<_> = rows
+        .into_iter()
+        .take(HOMEPAGE_SCAN_LIMIT)
+        .filter_map(|row| row.labels.as_ref().and_then(homepage_app))
+        .collect();
+    items.sort_unstable_by(|a, b| (&a.href, &a.name, &a.group).cmp(&(&b.href, &b.name, &b.group)));
+    items.dedup_by(|a, b| a.href == b.href);
+    items.sort_unstable_by(|a, b| (&a.group, &a.name, &a.href).cmp(&(&b.group, &b.name, &b.href)));
+    if items.len() > HOMEPAGE_RESULT_LIMIT {
+        items.truncate(HOMEPAGE_RESULT_LIMIT);
+        limited = true;
+    }
+    HomepagePreview { items, limited }
+}
+
+/// One explicit Docker metadata read. Never inspect a container or visit a link in its labels.
+pub async fn homepage_preview(State(state): State<AppState>) -> AppResult<Json<HomepagePreview>> {
+    let d = docker(&state)?;
+    let _active = state
+        .docker_cache
+        .homepage_preview
+        .try_lock()
+        .map_err(|_| AppError::unavailable("A Homepage preview is already loading on this node"))?;
+    Ok(Json(read_homepage_preview(d).await?))
+}
+
+async fn read_homepage_preview(d: &Docker) -> AppResult<HomepagePreview> {
+    let opts = ListContainersOptions {
+        all: true,
+        limit: Some(HOMEPAGE_SCAN_LIMIT as i32),
+        filters: Some(HashMap::from([(
+            "label".into(),
+            vec!["homepage.name".into(), "homepage.href".into()],
+        )])),
+        ..Default::default()
+    };
+    let rows = tokio::time::timeout(Duration::from_secs(5), d.list_containers(Some(opts)))
+        .await
+        .map_err(|_| AppError::unavailable("Docker did not answer the Homepage preview"))?
+        .map_err(|_| AppError::unavailable("Docker Homepage labels could not be read"))?;
+    Ok(project_homepage(rows))
 }
 
 pub async fn inspect(State(state): State<AppState>, Path(id): Path<String>) -> AppResult<Json<Value>> {
@@ -294,25 +402,82 @@ pub async fn logs(
     ws: WebSocketUpgrade,
 ) -> AppResult<Response> {
     let d = docker(&state)?.clone();
-    Ok(ws.on_upgrade(move |socket| async move {
+    Ok(stream_logs(
+        d,
+        id,
+        q.tail.unwrap_or(300).min(5000),
+        q.timestamps.unwrap_or(false),
+        ws,
+        None,
+    ))
+}
+
+/// Single read-only Docker log transport, also used for exact-scope stack log selections.
+/// The stack view keeps a conservative frame/rate budget without altering the existing
+/// single-container terminal transport's limits or error protocol.
+pub(crate) fn stream_logs(
+    d: Docker,
+    id: String,
+    tail: u32,
+    timestamps: bool,
+    ws: WebSocketUpgrade,
+    stack_slot: Option<tokio::sync::SemaphorePermit<'static>>,
+) -> Response {
+    ws.on_upgrade(move |socket| async move {
+        // Keep the node-wide slot until transport cleanup, including client disconnect.
+        let bounded = stack_slot.is_some();
+        let _stack_slot = stack_slot;
+        let deadline = tokio::time::sleep(crate::nodes::STACK_LOG_TTL);
+        tokio::pin!(deadline);
+        const STACK_FRAME_LIMIT: usize = 8192;
+        const STACK_SECOND_LIMIT: usize = 256 * 1024;
+        const STACK_FRAME_COUNT_LIMIT: usize = 600;
         let opts = LogsOptions {
             follow: true,
             stdout: true,
             stderr: true,
-            timestamps: q.timestamps.unwrap_or(false),
-            tail: q.tail.unwrap_or(300).min(5000).to_string(),
+            timestamps,
+            tail: tail.to_string(),
             ..Default::default()
         };
+        let mut budget_start = Instant::now();
+        let mut bytes_remaining = STACK_SECOND_LIMIT;
+        let mut frames_remaining = STACK_FRAME_COUNT_LIMIT;
         let mut logs = d.logs(&id, Some(opts));
         let (mut tx, mut rx) = socket.split();
         loop {
             tokio::select! {
+                _ = &mut deadline, if bounded => {
+                    let _ = crate::nodes::relay_send(&mut tx, Message::Text("nexus_log_expired".into()), true).await;
+                    break;
+                }
                 item = logs.next() => match item {
                     Some(Ok(chunk)) => {
-                        if tx.send(Message::Binary(chunk.into_bytes())).await.is_err() { break; }
+                        let bytes = chunk.into_bytes();
+                        if bounded {
+                            if budget_start.elapsed() >= Duration::from_secs(1) {
+                                budget_start = Instant::now();
+                                bytes_remaining = STACK_SECOND_LIMIT;
+                                frames_remaining = STACK_FRAME_COUNT_LIMIT;
+                            }
+                            if bytes.len() > bytes_remaining || frames_remaining == 0 {
+                                let _ = crate::nodes::relay_send(&mut tx, Message::Text("nexus_log_budget".into()), true).await;
+                                break;
+                            }
+                            bytes_remaining -= bytes.len();
+                            frames_remaining -= 1;
+                            // Bollard has already decoded the Docker log frame here. This
+                            // limits what Nexus forwards, not the daemon or decoder's memory.
+                            if bytes.len() > STACK_FRAME_LIMIT {
+                                if !crate::nodes::relay_send(&mut tx, Message::Text("nexus_log_dropped".into()), true).await { break; }
+                                continue;
+                            }
+                        }
+                        if !crate::nodes::relay_send(&mut tx, Message::Binary(bytes), bounded).await { break; }
                     }
                     Some(Err(e)) => {
-                        let _ = tx.send(Message::Text(format!("\r\n[nexus] log stream error: {e}\r\n").into())).await;
+                        let text = if bounded { "nexus_log_error".into() } else { format!("\r\n[nexus] log stream error: {e}\r\n") };
+                        let _ = crate::nodes::relay_send(&mut tx, Message::Text(text.into()), bounded).await;
                         break;
                     }
                     None => break,
@@ -323,7 +488,7 @@ pub async fn logs(
                 },
             }
         }
-    }))
+    })
 }
 
 #[derive(Deserialize)]
@@ -462,4 +627,116 @@ async fn fetch_engine_info(d: &Docker) -> Option<Value> {
     m.insert("version", json!(v.version));
     m.insert("api_version", json!(v.api_version));
     Some(json!(m))
+}
+
+#[cfg(test)]
+mod homepage_tests {
+    use super::*;
+
+    #[test]
+    fn homepage_exports_only_safe_label_fields() {
+        let labels = HashMap::from([
+            ("homepage.name".into(), "  Media library  ".into()),
+            ("homepage.href".into(), "https://MEDIA.lan/web/".into()),
+            ("homepage.group".into(), "Media".into()),
+            ("homepage.widget.key".into(), "fixture-ignore-this".into()),
+            ("homepage.icon".into(), "fixture-ignore-that".into()),
+        ]);
+        let row = homepage_app(&labels).unwrap();
+        assert_eq!(
+            json!(row),
+            json!({"name":"Media library", "href":"https://media.lan/web/", "group":"Media"})
+        );
+        assert!(homepage_text("unexpected\nline").is_none());
+        assert!(homepage_text("direction\u{202e}change").is_none());
+    }
+
+    #[test]
+    fn homepage_urls_are_plain_web_links_without_credentials() {
+        assert_eq!(
+            homepage_href("http://[fd00::1]:8096/").as_deref(),
+            Some("http://[fd00::1]:8096/")
+        );
+        assert_eq!(
+            homepage_href("https://media.lan").as_deref(),
+            Some("https://media.lan/")
+        );
+        for invalid in [
+            "javascript:example",
+            "//media.lan",
+            "http:media.lan",
+            "https:///media.lan",
+            "https://@media.lan",
+            "https://demo:fixture@media.lan",
+            "https://media.lan/?key=fixture",
+            "https://media.lan/#example",
+            "https://media.lan/{{VARIABLE}}",
+            "https://media.lan/contains whitespace",
+            "http://media.lan\n",
+            "ftp://media.lan/",
+        ] {
+            assert!(homepage_href(invalid).is_none());
+        }
+    }
+
+    #[tokio::test]
+    async fn homepage_reads_only_container_list_without_visiting_the_links() {
+        use std::sync::{
+            Arc,
+            atomic::{AtomicUsize, Ordering},
+        };
+        let sink = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let label_href = format!("http://{}/media", sink.local_addr().unwrap());
+        let engine = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = format!("http://{}", engine.local_addr().unwrap());
+        let calls = Arc::new(AtomicUsize::new(0));
+        let witness = calls.clone();
+        let input_href = label_href.clone();
+        let stub = axum::Router::new().fallback(move |uri: axum::http::Uri| {
+            let calls = witness.clone();
+            let input_href = input_href.clone();
+            async move {
+                assert!(uri.path().ends_with("/containers/json"));
+                let request = reqwest::Url::parse(&format!("http://fixture{uri}")).unwrap();
+                let query: HashMap<_, _> = request.query_pairs().collect();
+                assert_eq!(query["limit"], "128");
+                assert_eq!(serde_json::from_str::<Value>(&query["filters"]).unwrap(), json!({"label":["homepage.name","homepage.href"]}));
+                calls.fetch_add(1, Ordering::SeqCst);
+                Json(json!([{"Labels":{"homepage.name":"Fixture", "homepage.href":input_href, "homepage.widget.key":"ignored"}}]))
+            }
+        });
+        let server = tokio::spawn(async move { axum::serve(engine, stub).await.unwrap() });
+        let docker = Docker::connect_with_http(&addr, 2, bollard::API_DEFAULT_VERSION).unwrap();
+        let preview = read_homepage_preview(&docker).await.unwrap();
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        assert_eq!(
+            json!(preview),
+            json!({"items":[{"name":"Fixture","href":label_href,"group":null}], "limited":false})
+        );
+        assert!(
+            tokio::time::timeout(Duration::from_millis(100), sink.accept())
+                .await
+                .is_err()
+        );
+        server.abort();
+    }
+
+    #[test]
+    fn homepage_results_are_deduplicated_and_bounded() {
+        let rows = (0..160)
+            .map(|i| bollard::models::ContainerSummary {
+                labels: Some(HashMap::from([
+                    ("homepage.name".into(), format!("App {i}")),
+                    ("homepage.href".into(), format!("https://host{}.lan/", i / 2)),
+                ])),
+                ..Default::default()
+            })
+            .collect();
+        let result = project_homepage(rows);
+        assert_eq!(result.items.len(), HOMEPAGE_RESULT_LIMIT);
+        assert!(result.limited);
+        assert!(result.items.iter().all(|row| row.group.is_none()));
+        let distinct: std::collections::BTreeSet<_> = result.items.iter().map(|x| &x.href).collect();
+        assert_eq!(distinct.len(), result.items.len());
+    }
 }

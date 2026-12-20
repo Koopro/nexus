@@ -199,8 +199,24 @@ pub async fn proxy(
     if !safe_rest(&rest) {
         return AppError::bad_request("bad path").into_response();
     }
+    let agent_path = format!("/api/v1/{rest}");
+    // Check the actual, decoded route before replacing the caller's credentials with the
+    // remote machine token. Local and remote dispatch must agree on the caller's role.
+    let Some(who) = req.extensions().get::<crate::auth::Principal>() else {
+        return AppError::new(StatusCode::UNAUTHORIZED, "not signed in").into_response();
+    };
+    if let Some(need) = crate::roles::required(req.method(), &agent_path)
+        && who.role() < need
+    {
+        return AppError::forbidden(format!(
+            "Your role ({}) can't do this. Ask an admin for the {} role.",
+            who.role().as_str(),
+            need.as_str(),
+        ))
+        .into_response();
+    }
     let query = req.uri().query().map(|q| format!("?{q}")).unwrap_or_default();
-    let path = format!("/api/v1/{rest}{query}");
+    let path = format!("{agent_path}{query}");
 
     if node_id == LOCAL {
         // Build a fresh request so the outer route's path params don't leak into the inner one.
@@ -234,7 +250,15 @@ pub async fn proxy(
     if is_ws {
         let (mut parts, _) = req.into_parts();
         match WebSocketUpgrade::from_request_parts(&mut parts, &state).await {
-            Ok(ws) => proxy_ws(ws, target, node.token).await,
+            Ok(ws) => {
+                let scoped = stack_log_path(&rest);
+                let ws = if scoped {
+                    ws.max_message_size(1024).max_frame_size(1024)
+                } else {
+                    ws
+                };
+                proxy_ws(ws, target, node.token, scoped).await
+            }
             Err(e) => e.into_response(),
         }
     } else {
@@ -279,7 +303,32 @@ async fn proxy_http(state: &AppState, req: Request, target: String, token: &str)
         .unwrap_or_else(|_| StatusCode::BAD_GATEWAY.into_response()))
 }
 
-async fn proxy_ws(ws: WebSocketUpgrade, target: String, token: String) -> Response {
+fn stack_log_path(path: &str) -> bool {
+    let mut parts = path.split('/');
+    matches!(
+        (parts.next(), parts.next(), parts.next(), parts.next(), parts.next()),
+        (Some("stacks"), Some(_), Some("container-logs"), Some(_), None)
+    )
+}
+
+pub(crate) const STACK_LOG_TTL: Duration = Duration::from_secs(15 * 60);
+const STACK_LOG_SEND_TIMEOUT: Duration = Duration::from_secs(4);
+
+// Opt in only for the new stack log stream (terminal and existing log behavior unchanged).
+pub(crate) async fn relay_send<S, M>(sink: &mut S, message: M, scoped: bool) -> bool
+where
+    S: futures_util::Sink<M> + Unpin,
+{
+    if scoped {
+        tokio::time::timeout(STACK_LOG_SEND_TIMEOUT, sink.send(message))
+            .await
+            .is_ok_and(|r| r.is_ok())
+    } else {
+        sink.send(message).await.is_ok()
+    }
+}
+
+async fn proxy_ws(ws: WebSocketUpgrade, target: String, token: String, scoped: bool) -> Response {
     let url = if let Some(rest) = target.strip_prefix("https://") {
         format!("wss://{rest}")
     } else if let Some(rest) = target.strip_prefix("http://") {
@@ -299,8 +348,16 @@ async fn proxy_ws(ws: WebSocketUpgrade, target: String, token: String) -> Respon
     }
 
     // Connect before upgrading so a refused session shows up as an HTTP error in the panel.
-    let upstream = match tokio::time::timeout(Duration::from_secs(10), tokio_tungstenite::connect_async(upstream_req))
-        .await
+    let upstream_caps = scoped.then(|| {
+        tungstenite::protocol::WebSocketConfig::default()
+            .max_message_size(Some(8192))
+            .max_frame_size(Some(8192))
+    });
+    let upstream = match tokio::time::timeout(
+        Duration::from_secs(10),
+        tokio_tungstenite::connect_async_with_config(upstream_req, upstream_caps, false),
+    )
+    .await
     {
         Ok(Ok((s, _))) => s,
         Ok(Err(tungstenite::Error::Http(res))) => {
@@ -323,18 +380,23 @@ async fn proxy_ws(ws: WebSocketUpgrade, target: String, token: String) -> Respon
     ws.on_upgrade(move |client| async move {
         let (mut up_tx, mut up_rx) = upstream.split();
         let (mut cl_tx, mut cl_rx) = client.split();
+        // Leave the node the short send grace period to report its own expiry.
+        let deadline = tokio::time::sleep(STACK_LOG_TTL + STACK_LOG_SEND_TIMEOUT);
+        tokio::pin!(deadline);
         loop {
             tokio::select! {
+                _ = &mut deadline, if scoped => break,
                 m = cl_rx.next() => {
                     let Some(Ok(m)) = m else { break };
                     let fwd = match m {
+                        ws::Message::Text(_) | ws::Message::Binary(_) if scoped => continue,
                         ws::Message::Text(t) => tungstenite::Message::Text(t.as_str().into()),
                         ws::Message::Binary(b) => tungstenite::Message::Binary(b),
                         ws::Message::Ping(b) => tungstenite::Message::Ping(b),
                         ws::Message::Pong(b) => tungstenite::Message::Pong(b),
                         ws::Message::Close(_) => break,
                     };
-                    if up_tx.send(fwd).await.is_err() { break; }
+                    if !relay_send(&mut up_tx, fwd, scoped).await { break; }
                 }
                 m = up_rx.next() => {
                     let Some(Ok(m)) = m else { break };
@@ -346,18 +408,27 @@ async fn proxy_ws(ws: WebSocketUpgrade, target: String, token: String) -> Respon
                         tungstenite::Message::Close(_) => break,
                         tungstenite::Message::Frame(_) => continue,
                     };
-                    if cl_tx.send(fwd).await.is_err() { break; }
+                    if !relay_send(&mut cl_tx, fwd, scoped).await { break; }
                 }
             }
         }
-        let _ = up_tx.send(tungstenite::Message::Close(None)).await;
-        let _ = cl_tx.send(ws::Message::Close(None)).await;
+        let _ = relay_send(&mut up_tx, tungstenite::Message::Close(None), scoped).await;
+        let _ = relay_send(&mut cl_tx, ws::Message::Close(None), scoped).await;
     })
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{safe_rest, slug};
+    use super::{safe_rest, slug, stack_log_path};
+
+    #[test]
+    fn only_stack_log_relays_have_the_scoped_transport_policy() {
+        assert!(stack_log_path("stacks/media/container-logs/abc"));
+        assert!(!stack_log_path("stacks/media/container-logs/abc/extra"));
+        assert!(!stack_log_path("containers/abc/exec"));
+        assert!(!stack_log_path("containers/abc/logs"));
+        assert!(!stack_log_path("shell"));
+    }
 
     #[test]
     fn proxy_paths_stay_inside_the_api() {

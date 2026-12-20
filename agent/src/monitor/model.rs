@@ -15,6 +15,10 @@ pub struct Store {
     pub notifiers: Vec<Notifier>,
     #[serde(default)]
     pub maintenance: Vec<Maintenance>,
+    /// Notification-only windows are separate so legacy hubs do not interpret them as
+    /// planned downtime when rolling back.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub quiet_maintenance: Vec<Maintenance>,
     #[serde(default)]
     pub status_pages: Vec<StatusPage>,
 }

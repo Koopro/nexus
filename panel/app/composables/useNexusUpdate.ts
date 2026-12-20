@@ -13,6 +13,7 @@ export interface UpdateMachine {
   can_install: boolean
   blocker: UpdateBlocker | null
   error: string | null
+  on_hold?: boolean
 }
 
 export interface NexusUpdateState {
@@ -25,11 +26,13 @@ export interface NexusUpdateState {
   /** Key id releases are checked against; null when this build can't check signatures. */
   verifies: string | null
   machines: UpdateMachine[]
+  holds_unavailable?: boolean
   rollout: {
     version: string
     started: number
     finished: number | null
     nodes: { id: string; name: string; step: UpdateStep; message: string }[]
+    held?: { id: string; name: string }[]
   } | null
 }
 
@@ -46,11 +49,19 @@ export function useNexusUpdate() {
     state.value = await api<NexusUpdateState>('/api/update/check', { method: 'POST' })
     return state.value
   }
-  async function apply(nodes?: string[]) {
-    await api('/api/update/apply', { method: 'POST', body: nodes ? { nodes } : {} })
+  async function apply(nodes: string[], version: string) {
+    await api('/api/update/apply', { method: 'POST', body: { nodes, version } })
     return refresh()
   }
-  return { state, running, refresh, check, apply }
+  async function setHold(id: string, hold: boolean) {
+    const result = await api<{ id: string; on_hold: boolean }>(`/api/update/holds/${encodeURIComponent(id)}`, {
+      method: 'PUT', body: { hold },
+    })
+    if (state.value) state.value = { ...state.value, machines: state.value.machines.map((m) =>
+      m.id === result.id ? { ...m, on_hold: result.on_hold } : m,
+    ) }
+  }
+  return { state, running, refresh, check, apply, setHold }
 }
 
 /** Compares two versions like 2.0.0-alpha.3 (enough for "is this machine behind?"). */

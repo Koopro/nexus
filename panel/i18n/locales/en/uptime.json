@@ -144,7 +144,14 @@
       "lastError": "Last alert failed {when}"
     },
     "maintenance": {
-      "intro": "During maintenance, no alerts go out and downtime does not count against uptime.",
+      "intro": "Planned maintenance also excludes downtime from availability figures.",
+      "quickAdd": "Mute for maintenance",
+      "quickIntro": "Mute outage notifications for selected monitors without pausing checks or changing their history.",
+      "quickHint": "Only outage and recovery notifications are muted. If a new outage is still open after maintenance, the next check reports it once.",
+      "quickStart": "Start maintenance",
+      "quickEnd": "End now",
+      "pickMonitors": "Select monitors",
+      "notificationsOnly": "Outage notifications muted",
       "add": "Plan maintenance",
       "edit": "Edit maintenance",
       "empty": "No maintenance planned.",

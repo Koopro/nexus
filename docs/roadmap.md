@@ -46,6 +46,18 @@ The optional product-level restore drill (N02) is a separate, manual product fea
 | N11 | Independent Nexus heartbeat | Who notices when the hub itself goes offline? | Pilot · opt-in monitor preset |
 | N12 | Visual Compose configurator | Can I configure and start a real stack without writing YAML from scratch? | Implemented · initial visual draft builder |
 | N13 | Image discovery | Which Docker Hub image should I use for this service? | Implemented · optional public Hub metadata |
+| N14 | Quick notification-only maintenance | Can I restart a machine without silencing its checks? | Approved |
+| N15 | Grouped incident view | Which container alerts belong with a reported host outage? | Approved |
+| N16 | Service runbooks | What do I check first during a service outage? | Approved |
+| N17 | Backup coverage | Which Docker volumes have no matching plan or recorded successful run? | Approved |
+| N18 | Saved views | Can I return to a filtered view in one click? | Approved |
+| N19 | Node rollout hold | Which Nexus machines should the next fleet update skip? | Approved |
+| N20 | Storage usage trend | Which filesystem is filling fastest? | Approved |
+| N21 | Compare saved Compose vs. live | Is my running stack different from its saved plan? | Approved |
+| N22 | Acknowledge active alerts | Is someone already handling this incident? | Approved |
+| N23 | Stack live logs | Where did this multi-container problem first appear? | Approved |
+| N24 | Homepage label import | Can I reuse my app shortcuts instead of entering them again? | Approved |
+| N25 | Cronjob check-in | Did this scheduled script finish, fail, or never run? | Approved |
 
 ## First-pass designs
 
@@ -216,6 +228,55 @@ The optional product-level restore drill (N02) is a separate, manual product fea
 **Find an image → configure one or more services → save the draft → review changes → start.**
 Keep manual image entry and YAML usable at every step. Design the first vertical slice around
 one two-service stack before deciding which advanced Compose controls need forms.
+
+### N17 · Backup coverage
+
+- **Screen:** Backups → **Coverage**. List named Docker volumes by node with separate
+  states for no matching plan, plan with no confirmed successful run, and unavailable data.
+- **Behavior:** On opening the view, compare exact node and volume names against the
+  existing inventory and backup records. A successful job is not a tested restore; show an
+  unknown state whenever the underlying evidence is incomplete.
+- **Not in v1:** Scanning files or archives, suggesting automatic deletion, or starting jobs.
+
+### N18 · Saved views
+
+- **Screen:** A **Save view** action beside existing filters. Give the view a short name and
+  reopen its machine, status, and category selection in one click.
+- **Behavior:** Store a bounded set of non-sensitive filter values for the signed-in user on
+  that browser. Removing a favorite never changes the underlying monitors or alerts.
+- **Not in v1:** Sharing views, syncing them, or storing endpoint URLs and credentials.
+
+### N19 · Node rollout hold
+
+- **Screen:** Updates → rollout review. An explicitly held Nexus node stays listed along
+  with its version and an operator-readable reason for being skipped.
+- **Behavior:** An admin sets and clears the hold. Enforce it at rollout execution as well
+  as in review, so a change made after opening the preview is respected.
+- **Not in v1:** Holding Docker image updates, automatic resumption, or bypassing the
+  existing release verification and rollback safeguards.
+
+### N20–N22 · Operators' daily tools
+
+- **Storage usage trend:** Measure change over an explicit observation period from existing
+  filesystem samples. Separate observations from forecasts and show insufficient data clearly.
+- **Compare saved Compose vs. live:** Inspect comparable image, port and named-volume fields
+  on request. Do not expose environment data; report unsupported or unknown rather than guessing.
+- **Acknowledge active alerts:** See which operator is taking care of a firing alert. It still
+  fires, repeats and recovers normally; never grant a permission or execute a command.
+
+### N23–N25 · Replace a narrow workflow, not another whole application
+
+- **Stack live logs (Dozzle-style):** Follow a small user-selected set of containers in a
+  single stack, label every line with its source and filter locally. No log shipping,
+  server-side history, background tails or broader log access.
+- **Homepage label import:** Preview a bounded set of existing link metadata on demand.
+  Import selected shortcuts through the normal dashboard editor. Ignore widget
+  credentials and arbitrary labels; never make a request to an imported URL to validate it.
+- **Cronjob check-in (Healthchecks-style):** Opt-in private callbacks report success or
+  failure for an operator-configured expected interval. The existing hub worker and
+  configured notification channels handle missing reports. A single Nexus hub cannot
+  independently observe its own outage. No shell execution, arbitrary event payloads,
+  collector or need to expose the hub publicly.
 
 ## Add an idea
 

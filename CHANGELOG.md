@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.0-alpha.14 (2026-12-20)
+
+- Use quick notification-only maintenance while retaining real uptime history.
+- Optionally group linked device alerts, save browser-local alert views, and acknowledge an active incident without muting it.
+- Add optional service runbooks with a tab-local checklist and manual reference links.
+- Review exact Docker volume backup evidence on demand and observe an in-tab storage trend without extra polling.
+- Hold individual machines out of Nexus fleet rollouts and keep skipped nodes visible during review.
+- Compare supported saved Compose plans with running containers, and follow bounded logs for selected containers in a stack.
+- Import selected Homepage label shortcuts without link or favicon requests, and monitor private Cronjob completion signals.
+
 ## 1.0.0-alpha.13
 
 - Roll back the native Nexus binary, panel, served install bundle and local installer together.

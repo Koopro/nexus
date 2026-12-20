@@ -11,7 +11,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::{
-    drill, engine, last_success,
+    coverage_run, drill, engine, last_success,
     model::{Destination, Plan, RestoreItem, RestoreSpec, Spec},
     node_call, now, start_restore, start_run,
 };
@@ -69,6 +69,10 @@ fn view(st: &AppState, p: &Plan) -> Value {
     v["running"] = json!(st.backups.running_job(&p.id));
     v["last"] = json!(history.last());
     v["last_success"] = json!(last_success(&history, p.freshness_scope));
+    v["coverage_run"] = json!(
+        coverage_run(&history, p.freshness_scope, &p.items)
+            .map(|r| json!({ "started": r.started, "finished": r.finished }))
+    );
     v["target"] = json!(p.destination.describe());
     v
 }

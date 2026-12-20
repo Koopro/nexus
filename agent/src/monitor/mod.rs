@@ -57,6 +57,32 @@ pub struct StatusEvent {
     pub t: i64,
     pub s: u8,
     pub msg: String,
+    #[serde(default, skip_serializing_if = "is_false")]
+    deferred: bool,
+}
+
+fn is_false(value: &bool) -> bool {
+    !value
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(untagged)]
+enum HistoryEntry {
+    Status(StatusEvent),
+    Notice { notice_sent_for: i64 },
+}
+
+impl Live {
+    /// Keep a deferred first outage pending through a hub restart, without adding a fake
+    /// up/down event to history. An already reported outage is never re-announced.
+    fn take_deferred_notice(&mut self, status: u8, muted: bool) -> Option<i64> {
+        if status != DOWN || muted {
+            return None;
+        }
+        let event = self.events.back_mut().filter(|e| e.s == DOWN && e.deferred)?;
+        event.deferred = false;
+        Some(event.t)
+    }
 }
 
 #[derive(Default)]
@@ -150,6 +176,7 @@ impl Monitoring {
         if !monitors.is_empty() {
             tracing::info!("monitoring {} targets", monitors.len());
         }
+        state.cron.start(state).await;
         for (i, m) in monitors.iter().enumerate() {
             // Spread the first checks out so a restart doesn't fire them all at once.
             let delay = Duration::from_millis((i as u64 * 700) % (m.interval.min(30) * 1000));
@@ -158,17 +185,9 @@ impl Monitoring {
     }
 
     pub async fn save(&self, store: &Store) -> anyhow::Result<()> {
-        if let Some(dir) = self.path.parent() {
-            tokio::fs::create_dir_all(dir).await?;
-        }
-        let tmp = self.path.with_extension("json.tmp");
-        tokio::fs::write(&tmp, serde_json::to_vec_pretty(store)?).await?;
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            tokio::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o600)).await?;
-        }
-        tokio::fs::rename(&tmp, &self.path).await?;
+        let bytes = serde_json::to_vec_pretty(store)?;
+        let path = self.path.clone();
+        tokio::task::spawn_blocking(move || crate::setup::write_private(&path, &bytes)).await??;
         Ok(())
     }
 
@@ -187,6 +206,26 @@ impl Monitoring {
             run_loop(st, id).await;
         });
         tasks.insert(m.id.clone(), h.abort_handle());
+    }
+
+    /// Event-driven deadline uses the same scheduler registry as the pull monitors.
+    pub fn schedule_cron(&self, state: &AppState, id: &str, deadline: Option<i64>, delay: Duration) {
+        let key = format!("cron:{id}");
+        let mut tasks = self.tasks.lock().unwrap();
+        if let Some(handle) = tasks.remove(&key) {
+            handle.abort();
+        }
+        if let Some(due) = deadline {
+            let st = state.clone();
+            let id = id.to_owned();
+            let handle = tokio::spawn(async move {
+                if !delay.is_zero() {
+                    tokio::time::sleep(delay).await;
+                }
+                crate::cron::wait_until_due(st, id, due).await;
+            });
+            tasks.insert(key, handle.abort_handle());
+        }
     }
 
     pub fn unschedule(&self, id: &str) {
@@ -219,7 +258,7 @@ impl Monitoring {
 
     async fn record(&self, state: &AppState, m: &Monitor, out: checks::Outcome) {
         let t = now();
-        let (in_maintenance, notifiers) = {
+        let (in_maintenance, muted, notifiers) = {
             let store = self.store.read().await;
             let notifiers: Vec<model::Notifier> = store
                 .notifiers
@@ -227,7 +266,14 @@ impl Monitoring {
                 .filter(|n| m.notifiers.contains(&n.id))
                 .cloned()
                 .collect();
-            (store.maintenance.iter().any(|w| w.covers(&m.id, t)), notifiers)
+            (
+                store.maintenance.iter().any(|w| w.covers(&m.id, t)),
+                store
+                    .quiet_maintenance
+                    .iter()
+                    .any(|w| !w.monitors.is_empty() && w.covers(&m.id, t)),
+                notifiers,
+            )
         };
 
         let mut alerts = Vec::new();
@@ -267,43 +313,62 @@ impl Monitoring {
             serde_json::to_string(&beat).unwrap_or_default(),
         )];
 
+        let alert = |event, text: String| Alert {
+            event,
+            monitor_id: m.id.clone(),
+            monitor: m.name.clone(),
+            kind: m.check.kind(),
+            target: m.check.target(),
+            message: text,
+            time: t,
+        };
+        let event_log = format!("{}.events.jsonl", m.id);
+
         if matches!(status, UP | DOWN) && live.last_definite != Some(status) {
             let was = live.last_definite;
+            let was_deferred = live.events.back().is_some_and(|e| e.s == DOWN && e.deferred);
             live.last_definite = Some(status);
             let ev = StatusEvent {
                 t,
                 s: status,
                 msg: message.clone(),
+                deferred: status == DOWN && muted,
             };
-            lines.push((
-                format!("{}.events.jsonl", m.id),
-                serde_json::to_string(&ev).unwrap_or_default(),
-            ));
+            lines.push((event_log.clone(), serde_json::to_string(&ev).unwrap_or_default()));
             live.events.push_back(ev);
             while live.events.len() > MAX_EVENTS {
                 live.events.pop_front();
             }
-            let alert = |event, text: String| Alert {
-                event,
-                monitor_id: m.id.clone(),
-                monitor: m.name.clone(),
-                kind: m.check.kind(),
-                target: m.check.target(),
-                message: text,
-                time: t,
-            };
             if status == DOWN {
                 live.down_since = Some(t);
-                alerts.push(alert(Event::Down, message.clone()));
+                if !muted {
+                    alerts.push(alert(Event::Down, message.clone()));
+                }
                 tracing::warn!(monitor = %m.name, "down: {message}");
             } else if was == Some(DOWN) {
                 let text = match live.down_since.take() {
                     Some(since) => format!("{message} (was down for {})", human_duration(t - since)),
                     None => message.clone(),
                 };
-                alerts.push(alert(Event::Up, text));
+                if !muted && !was_deferred {
+                    alerts.push(alert(Event::Up, text));
+                }
                 tracing::info!(monitor = %m.name, "up again");
             }
+        }
+
+        if let Some(since) = live.take_deferred_notice(status, muted) {
+            lines.push((
+                event_log,
+                serde_json::to_string(&HistoryEntry::Notice { notice_sent_for: since }).unwrap_or_default(),
+            ));
+            alerts.push(alert(
+                Event::Down,
+                format!(
+                    "{message} (still down after maintenance; down for {})",
+                    human_duration(t - since)
+                ),
+            ));
         }
 
         // Once the oldest beat is six hours past retention, drop old beats and rewrite the file.
@@ -448,12 +513,22 @@ fn load_live(dir: &Path, id: &str, cutoff: i64) -> Live {
         .filter_map(|l| serde_json::from_str::<Beat>(l).ok())
         .filter(|b| b.0 >= cutoff)
         .collect();
-    let mut events: VecDeque<StatusEvent> = read(format!("{id}.events.jsonl"))
-        .lines()
-        .filter_map(|l| serde_json::from_str(l).ok())
-        .collect();
-    while events.len() > MAX_EVENTS {
-        events.pop_front();
+    let mut events: VecDeque<StatusEvent> = VecDeque::new();
+    for line in read(format!("{id}.events.jsonl")).lines() {
+        match serde_json::from_str::<HistoryEntry>(line) {
+            Ok(HistoryEntry::Status(event)) if event.t >= cutoff => {
+                events.push_back(event);
+                if events.len() > MAX_EVENTS {
+                    events.pop_front();
+                }
+            }
+            Ok(HistoryEntry::Notice { notice_sent_for }) => {
+                if let Some(event) = events.back_mut().filter(|e| e.t == notice_sent_for && e.s == DOWN) {
+                    event.deferred = false;
+                }
+            }
+            _ => {}
+        }
     }
     let last_definite = events.back().map(|e| e.s);
     let down_since = events.back().filter(|e| e.s == DOWN).map(|e| e.t);
@@ -520,6 +595,51 @@ mod tests {
         assert_eq!(human_duration(3 * 60), "3m");
         assert_eq!(human_duration(3600 + 120), "1h 2m");
         assert_eq!(human_duration(2 * 86_400 + 3600), "2d 1h");
+    }
+
+    #[test]
+    fn deferred_notice_is_reported_only_after_a_current_failed_check() {
+        let start = 100;
+        let mut live = Live {
+            events: [StatusEvent {
+                t: start,
+                s: DOWN,
+                msg: "connection failed".into(),
+                deferred: true,
+            }]
+            .into(),
+            ..Live::default()
+        };
+        assert_eq!(live.take_deferred_notice(DOWN, true), None);
+        assert_eq!(live.take_deferred_notice(MAINTENANCE, false), None);
+        assert_eq!(live.take_deferred_notice(PENDING, false), None);
+        assert_eq!(live.take_deferred_notice(UP, false), None);
+        assert_eq!(live.take_deferred_notice(DOWN, false), Some(start));
+        assert_eq!(live.take_deferred_notice(DOWN, false), None);
+        assert_eq!(live.events.len(), 1);
+    }
+
+    #[test]
+    fn notification_marker_survives_restart_without_a_fake_outage() {
+        let dir = std::env::temp_dir().join(format!("nexus-deferred-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let log = dir.join("m1.events.jsonl");
+        let event = StatusEvent {
+            t: 10,
+            s: DOWN,
+            msg: "refused".into(),
+            deferred: true,
+        };
+        let row = serde_json::to_string(&event).unwrap();
+        std::fs::write(&log, format!("{row}\n{{\"notice_sent_for\":9}}\n")).unwrap();
+        assert_eq!(load_live(&dir, "m1", 0).take_deferred_notice(DOWN, false), Some(10));
+        std::fs::write(&log, format!("{row}\n{{\"notice_sent_for\":10}}\n")).unwrap();
+        let loaded = load_live(&dir, "m1", 0);
+        assert_eq!(loaded.events.len(), 1);
+        assert_eq!(loaded.down_since, Some(10));
+        assert_eq!(loaded.last_definite, Some(DOWN));
+        assert!(!loaded.events.back().unwrap().deferred);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

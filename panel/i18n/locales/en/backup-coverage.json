@@ -1,0 +1,37 @@
+{
+  "backupCoverage": {
+    "title": "Backup coverage",
+    "intro": "Compare a machine’s Docker volumes with its backup plans and recorded runs.",
+    "machine": "Machine",
+    "inspect": "Check inventory",
+    "refresh": "Check again",
+    "waiting": "Choose a machine and check its current inventory. There is no background polling.",
+    "loading": "Reading volumes and backup plans…",
+    "inventoryUnavailable": "Docker inventory unavailable",
+    "inventoryUnavailableDetail": "Coverage cannot be checked without a reachable Docker inventory.",
+    "notRestore": "A confirmed run is not a restore test",
+    "notRestoreDetail": "Nexus only reads existing run records. It does not check the archive or bind mounts here.",
+    "summary": "Summary by status",
+    "snapshot": "Snapshot from {time}",
+    "volumes": "Docker volumes",
+    "filter": "Filter by status",
+    "all": "All statuses",
+    "empty": "This machine reported no Docker volumes.",
+    "noMatch": "No volumes match this status.",
+    "showMore": "Show more volumes",
+    "morePlans": "More plans: {count}",
+    "status": {
+      "noPlan": "No plan",
+      "noSuccess": "No successful run",
+      "unknown": "Uncertain",
+      "confirmed": "Run confirmed"
+    },
+    "reason": {
+      "plansUnavailable": "Backup plans are unavailable. Whether a plan exists is unknown.",
+      "evidenceMissing": "No complete run record for the current plan. This can happen with warnings or older records.",
+      "volumeIdentity": "The creation time of the current volume is not reliably available.",
+      "olderThanVolume": "The recorded run started before or at the same time as this volume was created.",
+      "overdue": "The recorded run is overdue according to the plan’s maximum age."
+    }
+  }
+}

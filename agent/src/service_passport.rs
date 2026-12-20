@@ -12,7 +12,7 @@ use axum::{
     http::StatusCode,
     routing::get,
 };
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use tokio::sync::Mutex;
 
 use crate::{
@@ -22,6 +22,9 @@ use crate::{
     setup::write_private,
     users::new_id,
 };
+
+#[path = "service_runbook.rs"]
+mod runbook;
 
 const MAX_STORE: usize = 512 * 1024;
 const MAX_RECORDS: usize = 256;
@@ -72,6 +75,7 @@ enum Store {
 pub struct Passports {
     path: PathBuf,
     records: Mutex<Store>,
+    runbooks: runbook::Runbooks,
 }
 
 impl Passports {
@@ -87,38 +91,70 @@ impl Passports {
         Self {
             path,
             records: Mutex::new(records),
+            runbooks: runbook::Runbooks::load(data_dir),
         }
     }
 
-    async fn save(&self, next: &Records) -> AppResult<()> {
-        let data = serde_json::to_vec(next).map_err(anyhow::Error::from)?;
-        if data.len() > MAX_STORE {
-            return Err(AppError::bad_request("service passport store is full"));
-        }
-        let path = self.path.clone();
-        let write = tokio::task::spawn_blocking(move || write_private(&path, &data));
-        if !matches!(write.await, Ok(Ok(()))) {
-            return Err(AppError::unavailable("service passports could not be saved"));
-        }
-        Ok(())
+    /// Optional incident view: return only explicit machine dependencies for the requested
+    /// active service identities. Excludes notes and service/monitor links.
+    pub(crate) async fn machine_dependencies(
+        &self,
+        services: &BTreeSet<(&str, &str)>,
+    ) -> BTreeMap<(String, String), Vec<String>> {
+        let store = self.records.lock().await;
+        let Ok(records) = loaded(&store) else {
+            return BTreeMap::new();
+        };
+        services
+            .iter()
+            .filter_map(|&(node, service)| {
+                let item = records.get(node)?.get(service)?;
+                let machines = item
+                    .depends_on
+                    .iter()
+                    .filter_map(|target| match target {
+                        Target::Machine { id } => Some(id.clone()),
+                        _ => None,
+                    })
+                    .collect::<Vec<_>>();
+                (!machines.is_empty()).then(|| ((node.to_owned(), service.to_owned()), machines))
+            })
+            .collect()
     }
 }
 
-fn read(path: &FsPath) -> anyhow::Result<Records> {
+async fn save(path: &FsPath, next: &impl Serialize) -> AppResult<()> {
+    let data = serde_json::to_vec(next).map_err(anyhow::Error::from)?;
+    if data.len() > MAX_STORE {
+        return Err(AppError::bad_request("service documentation store is full"));
+    }
+    let path = path.to_owned();
+    let write = tokio::task::spawn_blocking(move || write_private(&path, &data));
+    if !matches!(write.await, Ok(Ok(()))) {
+        return Err(AppError::unavailable("service documentation could not be saved"));
+    }
+    Ok(())
+}
+
+fn read<T: DeserializeOwned + Default>(path: &FsPath) -> anyhow::Result<T> {
     let file = match std::fs::File::open(path) {
         Ok(file) => file,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Records::new()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(T::default()),
         Err(e) => return Err(e.into()),
     };
     let mut buffer = Vec::new();
     file.take((MAX_STORE + 1) as u64).read_to_end(&mut buffer)?;
-    anyhow::ensure!(buffer.len() <= MAX_STORE, "service passport store is too large");
+    anyhow::ensure!(buffer.len() <= MAX_STORE, "service documentation store is too large");
     Ok(serde_json::from_slice(&buffer)?)
 }
 
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/service-passports/{node}/{id}", get(show).put(update))
+        .route(
+            "/api/service-passports/{node}/{id}/runbook",
+            get(runbook::show).put(runbook::update),
+        )
         .layer(DefaultBodyLimit::max(16 * 1024))
 }
 
@@ -135,6 +171,16 @@ fn service_id(s: &str) -> bool {
         ["container", digest] => digest.len() == 64 && digest.bytes().all(|c| c.is_ascii_hexdigit()),
         _ => false,
     }
+}
+
+pub(crate) fn docker_service_id(project: Option<&str>, service: Option<&str>, id: &str) -> Option<String> {
+    if let (Some(project), Some(service)) = (project, service)
+        && safe_id(project)
+        && safe_id(service)
+    {
+        return Some(format!("compose:{project}:{service}"));
+    }
+    (id.len() == 64 && id.bytes().all(|c| c.is_ascii_hexdigit())).then(|| format!("container:{id}"))
 }
 
 fn target_valid(target: &Target) -> bool {
@@ -261,7 +307,7 @@ async fn update(
         let store = &state.service_passports;
         let mut guard = store.records.lock().await;
         let next = changed(loaded(&guard)?, &node, &id, body)?;
-        store.save(&next).await?;
+        save(&store.path, &next).await?;
         let payload = view(&next, &node, &id);
         *guard = Store::Loaded(next);
         Ok(Json(payload))

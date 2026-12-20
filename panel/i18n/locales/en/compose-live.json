@@ -1,0 +1,36 @@
+{
+  "composeLive": {
+    "open": "Compare with running containers",
+    "title": "Compose drift",
+    "description": "Compare the saved draft with the running stack. Unsaved edits are not part of this comparison.",
+    "loading": "Checking running containers…",
+    "unsupported": "Saved draft not supported",
+    "unsupportedHint": "This comparison is for saved visual drafts without environment overrides. Manual YAML, imported stacks and environment files are not evaluated.",
+    "unavailable": "Live comparison unavailable",
+    "unavailableHint": "The node may be offline, too old, or its container inventory may be incomplete. No result is assumed.",
+    "stale": "Source changed",
+    "staleHint": "Refresh the comparison before relying on the result.",
+    "result": "Comparison by service",
+    "checked": "Snapshot at {time}",
+    "saved": "Saved draft",
+    "observed": "Running container",
+    "none": "None",
+    "fieldUnknown": "Not reported or unsupported",
+    "scope": "Read-only snapshot. An identical image reference does not prove that the loaded image is identical. Environment, networking and other settings are not compared. No containers are started or changed.",
+    "refresh": "Refresh snapshot",
+    "close": "Close",
+    "state": {
+      "matches": "Compared fields match",
+      "changed": "Differences found",
+      "uncertain": "Not fully comparable",
+      "notRunning": "Container is not running",
+      "notObserved": "No container observed",
+      "extra": "Running, not in saved draft"
+    },
+    "field": {
+      "image": "Image reference",
+      "ports": "Published ports",
+      "volumes": "Named volumes"
+    }
+  }
+}

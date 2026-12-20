@@ -194,6 +194,8 @@ fn recorded_elsewhere(path: &str) -> bool {
         || path == "/api/dashboard/ping"
         || path == "/api/monitors/test"
         || path == "/api/notifiers/test"
+        // Job reports are frequent and authorize a scoped credential, not an operator action.
+        || path.starts_with("/api/cron-checkin/")
 }
 
 /// Opening a terminal is a GET (a WebSocket) but worth recording.

@@ -12,6 +12,7 @@ const tab = computed({
 const tabs = computed(() => [
   { label: t('uptime.tabs.monitors'), value: 'monitors', icon: 'i-lucide-activity' },
   { label: t('uptime.tabs.notifications'), value: 'notifications', icon: 'i-lucide-bell' },
+  { label: t('cron.tab'), value: 'cron', icon: 'i-lucide-timer' },
   { label: t('uptime.tabs.maintenance'), value: 'maintenance', icon: 'i-lucide-wrench' },
   { label: t('uptime.tabs.pages'), value: 'pages', icon: 'i-lucide-radio-tower' },
 ])
@@ -53,10 +54,10 @@ async function saved(m: Monitor) {
       <UDashboardNavbar :title="t('uptime.title')">
         <template #leading><UDashboardSidebarCollapse /></template>
         <template #right>
-          <UButton icon="i-lucide-plus" :label="t('uptime.add')" @click="add" />
+          <UButton v-if="tab === 'monitors'" icon="i-lucide-plus" :label="t('uptime.add')" @click="add" />
         </template>
       </UDashboardNavbar>
-      <UDashboardToolbar>
+      <UDashboardToolbar class="overflow-x-auto overflow-y-hidden">
         <UTabs v-model="tab" :items="tabs" :content="false" variant="link" size="sm" />
       </UDashboardToolbar>
     </template>
@@ -84,6 +85,7 @@ async function saved(m: Monitor) {
                 <div class="min-w-0">
                   <p class="flex items-center gap-1.5 truncate font-medium">
                     {{ m.name }}
+                    <UBadge v-if="m.maintenance.some(w => w.notify_only)" color="warning" variant="subtle" size="sm" :title="t('uptime.maintenance.notificationsOnly')"><UIcon name="i-lucide-bell-off" :aria-label="t('uptime.maintenance.notificationsOnly')" class="size-3" /></UBadge>
                     <UBadge v-if="m.status === 'maintenance' || m.status === 'paused' || m.status === 'down'" :color="m.status === 'down' ? 'error' : 'neutral'" variant="subtle" size="sm">{{ t(`uptime.status.${m.status}`) }}</UBadge>
                   </p>
                   <p class="flex items-center gap-1 truncate text-xs text-muted">
@@ -106,6 +108,7 @@ async function saved(m: Monitor) {
           </div>
         </template>
 
+        <MonitorCronChecks v-else-if="tab === 'cron'" />
         <MonitorNotifiers v-else-if="tab === 'notifications'" />
         <MonitorMaintenance v-else-if="tab === 'maintenance'" :monitors="list" />
         <MonitorStatusPages v-else-if="tab === 'pages'" :monitors="list" />

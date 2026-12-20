@@ -155,6 +155,11 @@ pub fn routes() -> Router<AppState> {
             "/api/v1/stacks/{name}",
             get(stacks::get).put(stacks::save).delete(stacks::remove),
         )
+        .route("/api/v1/stacks/{name}/live-summary", get(stacks::live_summary))
+        .route(
+            "/api/v1/stacks/{name}/container-logs/{id}",
+            get(stacks::stack_container_logs),
+        )
         .route("/api/v1/stacks/{name}/adopt", post(stacks::adopt))
         .route("/api/v1/stacks/{name}/{action}", post(stacks::action))
         // Registries

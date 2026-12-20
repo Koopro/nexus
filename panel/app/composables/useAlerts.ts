@@ -22,7 +22,9 @@ export interface ActiveAlert {
   subject: string
   value: number
   since: number
+  acknowledgment?: { username: string; at: number; revision: string | null } | null
   message: string
+  related_offline_machine?: string
 }
 
 export interface AlertEvent {
@@ -63,10 +65,13 @@ export function hasThreshold(m: AlertMetric): boolean {
 /** Shared state, refreshed by the sidebar badge and the alerts page. */
 export function useAlerts() {
   const data = useState<AlertsOverview | null>('alerts', () => null)
+  const groupDependencies = useState('alerts-group-dependencies', () => false)
   async function refresh() {
-    data.value = await api<AlertsOverview>('/api/alerts')
-    return data.value
+    const group = groupDependencies.value
+    const next = await api<AlertsOverview>(group ? '/api/alerts?group_dependencies=true' : '/api/alerts')
+    if (group === groupDependencies.value) data.value = next
+    return next
   }
   const active = computed(() => data.value?.active.length ?? 0)
-  return { data, refresh, active }
+  return { data, refresh, active, groupDependencies }
 }

@@ -1,13 +1,41 @@
 <script setup lang="ts">
-/** Maintenance windows: no alerts and no downtime counted while one is active. */
+/** Quick notification-only maintenance and existing planned uptime exclusions. */
 const props = defineProps<{ monitors: Monitor[] }>()
 const { t } = useI18n()
 const toast = useToast()
+const { can } = useMe()
 
 const { data: windows, refresh } = usePolling(() => api<Maintenance[]>('/api/maintenance'), 30000)
 const open = ref(false)
 const editing = ref<Maintenance | null>(null)
 const removing = ref<string | null>(null)
+const quick = ref(false)
+const quickBusy = ref(false)
+const quickTitle = ref('')
+const quickDuration = ref(30)
+const quickMonitors = ref<string[]>([])
+function openQuick() {
+  quickTitle.value = ''
+  quickDuration.value = 30
+  quickMonitors.value = []
+  quick.value = true
+}
+async function startQuick() {
+  if (quickBusy.value || !quickTitle.value.trim() || !quickMonitors.value.length) return
+  quickBusy.value = true
+  try {
+    await api('/api/maintenance/quick', {
+      method: 'POST',
+      body: { title: quickTitle.value, monitors: quickMonitors.value, minutes: quickDuration.value },
+    })
+    quick.value = false
+    await refresh()
+  } catch (e) {
+    toast.add({ title: t('uptime.form.saveFailed'), description: apiError(e), color: 'error' })
+  } finally {
+    quickBusy.value = false
+  }
+}
 
 const pad = (n: number) => String(n).padStart(2, '0')
 function toLocalInput(unix: number) {
@@ -74,32 +102,65 @@ const monitorItems = computed(() => props.monitors.map((m) => ({ value: m.id, la
 
 <template>
   <section>
-    <div class="flex items-start gap-4">
-      <p class="flex-1 text-sm text-muted">{{ t('uptime.maintenance.intro') }}</p>
-      <UButton icon="i-lucide-plus" color="neutral" variant="outline" :label="t('uptime.maintenance.add')" @click="edit()" />
+    <div class="flex flex-col items-start gap-3 sm:flex-row sm:justify-between">
+      <div>
+        <h1 class="text-xl font-semibold tracking-tight">{{ t('uptime.tabs.maintenance') }}</h1>
+        <p class="mt-1 max-w-prose text-sm text-muted">{{ t('uptime.maintenance.quickIntro') }}</p>
+      </div>
+      <UButton v-if="can('operator')" icon="i-lucide-bell-off" :label="t('uptime.maintenance.quickAdd')" :disabled="!monitorItems.length" @click="openQuick" />
+    </div>
+    <div class="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-default px-4 py-3">
+      <p class="text-xs text-muted">{{ t('uptime.maintenance.intro') }}</p>
+      <UButton v-if="can('operator')" icon="i-lucide-calendar-plus" color="neutral" variant="outline" size="sm" :label="t('uptime.maintenance.add')" @click="edit()" />
     </div>
     <ul v-if="windows?.length" class="mt-4 divide-y divide-default rounded-xl border border-default">
       <li v-for="w in windows" :key="w.id" class="flex items-center gap-3 px-4 py-3">
         <UIcon name="i-lucide-wrench" class="size-4 shrink-0" :class="w.active ? 'text-sky-500' : 'text-dimmed'" />
         <div class="min-w-0 flex-1">
-          <p class="font-medium">
+          <p class="break-words font-medium">
             {{ w.title }}
+            <UBadge v-if="w.notify_only" color="warning" variant="subtle" size="sm" class="ml-1">{{ t('uptime.maintenance.notificationsOnly') }}</UBadge>
             <UBadge v-if="w.active" color="info" variant="subtle" size="sm" class="ml-1">{{ t('uptime.maintenance.activeNow') }}</UBadge>
             <UBadge v-else-if="!w.enabled" color="neutral" variant="subtle" size="sm" class="ml-1">{{ t('common.off') }}</UBadge>
           </p>
-          <p class="truncate text-xs text-muted">{{ describe(w) }} · {{ names(w.monitors) }}</p>
+          <p class="break-words text-xs text-muted">{{ describe(w) }} · {{ names(w.monitors) }}</p>
         </div>
-        <template v-if="removing === w.id">
-          <UButton size="sm" color="error" :label="t('common.delete')" @click="remove(w.id!)" />
-          <UButton size="sm" color="neutral" variant="ghost" :label="t('common.keep')" @click="removing = null" />
-        </template>
-        <template v-else>
-          <UButton size="sm" color="neutral" variant="ghost" icon="i-lucide-pencil" :aria-label="t('common.edit')" @click="edit(w)" />
-          <UButton size="sm" color="neutral" variant="ghost" icon="i-lucide-trash-2" :aria-label="t('common.delete')" @click="removing = w.id!" />
+        <template v-if="can('operator')">
+          <template v-if="removing === w.id">
+            <UButton size="sm" color="error" :label="t(w.notify_only ? 'uptime.maintenance.quickEnd' : 'common.delete')" @click="remove(w.id!)" />
+            <UButton size="sm" color="neutral" variant="ghost" :label="t('common.keep')" @click="removing = null" />
+          </template>
+          <UButton v-else-if="w.notify_only" size="sm" color="neutral" variant="outline" :label="t('uptime.maintenance.quickEnd')" @click="removing = w.id!" />
+          <template v-else>
+            <UButton size="sm" color="neutral" variant="ghost" icon="i-lucide-pencil" :aria-label="t('common.edit')" @click="edit(w)" />
+            <UButton size="sm" color="neutral" variant="ghost" icon="i-lucide-trash-2" :aria-label="t('common.delete')" @click="removing = w.id!" />
+          </template>
         </template>
       </li>
     </ul>
     <p v-else-if="windows" class="mt-4 rounded-xl border border-dashed border-default px-4 py-8 text-center text-sm text-muted">{{ t('uptime.maintenance.empty') }}</p>
+
+    <UModal v-model:open="quick" :title="t('uptime.maintenance.quickAdd')" :description="t('uptime.maintenance.quickHint')">
+      <template #body>
+        <form class="space-y-4" @submit.prevent="startQuick">
+          <UFormField :label="t('uptime.maintenance.title')" required>
+            <UInput v-model="quickTitle" maxlength="120" class="w-full" :placeholder="t('uptime.maintenance.titlePlaceholder')" />
+          </UFormField>
+          <UFormField :label="t('uptime.maintenance.monitors')" required>
+            <USelectMenu v-model="quickMonitors" :items="monitorItems" value-key="value" multiple class="w-full" :placeholder="t('uptime.maintenance.pickMonitors')" />
+          </UFormField>
+          <UFormField :label="t('uptime.maintenance.duration')" required>
+            <div class="flex flex-wrap gap-2">
+              <UButton v-for="minutes in [15, 30, 60, 120]" :key="minutes" type="button" size="sm" :color="quickDuration === minutes ? 'primary' : 'neutral'" :variant="quickDuration === minutes ? 'subtle' : 'outline'" :aria-pressed="quickDuration === minutes" :label="`${minutes} min`" @click="quickDuration = minutes" />
+            </div>
+          </UFormField>
+          <div class="flex justify-end gap-2 pt-2">
+            <UButton color="neutral" variant="ghost" :label="t('common.cancel')" @click="quick = false" />
+            <UButton type="submit" :loading="quickBusy" :disabled="!quickTitle.trim() || !quickMonitors.length || quickMonitors.length > 64" :label="t('uptime.maintenance.quickStart')" />
+          </div>
+        </form>
+      </template>
+    </UModal>
 
     <UModal v-model:open="open" :title="editing ? t('uptime.maintenance.edit') : t('uptime.maintenance.add')">
       <template #body>

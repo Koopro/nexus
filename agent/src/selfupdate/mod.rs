@@ -11,21 +11,23 @@
 //!   can put foreign code on it.
 //! - The hub goes last and refreshes the archives it hands out to new machines.
 
+mod holds;
 pub mod install;
 pub mod verify;
 
 use std::{
+    collections::BTreeSet,
     path::{Path, PathBuf},
     sync::Arc,
     time::Duration,
 };
 
 use axum::{
-    Json, Router,
+    Extension, Json, Router,
     body::Body,
-    extract::State,
+    extract::{Path as AxumPath, State},
     http::{HeaderMap, StatusCode},
-    routing::{get, post},
+    routing::{get, post, put},
 };
 use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
@@ -35,9 +37,12 @@ use tokio::{io::AsyncWriteExt, sync::Mutex, sync::RwLock};
 
 use crate::{
     AppState, VERSION,
+    auth::Principal,
     error::{AppError, AppResult},
     nodes::{LOCAL, Node},
+    users::Role,
 };
+use holds::Holds;
 use verify::PublicKey;
 
 /// Public key the release workflow's signatures are checked against, set at build time from the
@@ -175,12 +180,21 @@ struct NodeProgress {
     message: String,
 }
 
+#[derive(Clone, Serialize, Deserialize)]
+struct SkippedNode {
+    id: String,
+    name: String,
+}
+
 #[derive(Clone, Serialize, Deserialize, Default)]
 struct Rollout {
     version: String,
     started: u64,
     finished: Option<u64>,
     nodes: Vec<NodeProgress>,
+    // Optional on disk: older builds still read the original progress entries after rollback.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    held: Vec<SkippedNode>,
 }
 
 pub struct SelfUpdate {
@@ -188,6 +202,7 @@ pub struct SelfUpdate {
     key: Option<PublicKey>,
     check: RwLock<Check>,
     rollout: RwLock<Option<Rollout>>,
+    holds: RwLock<Holds>,
     /// One install or rollout at a time.
     busy: Arc<Mutex<()>>,
 }
@@ -206,6 +221,11 @@ impl SelfUpdate {
             key: cfg.update.key(),
             check: RwLock::default(),
             rollout: RwLock::new(rollout),
+            holds: RwLock::new(if cfg.panel.enabled {
+                Holds::load(&cfg.data_dir)
+            } else {
+                Holds::Ready(BTreeSet::new())
+            }),
             busy: Arc::default(),
         })
     }
@@ -529,6 +549,7 @@ pub fn hub_routes() -> Router<AppState> {
         .route("/api/update", get(status))
         .route("/api/update/check", post(check))
         .route("/api/update/apply", post(apply))
+        .route("/api/update/holds/{id}", put(set_hold))
 }
 
 #[derive(Serialize)]
@@ -541,6 +562,7 @@ struct MachineView {
     can_install: bool,
     blocker: Option<String>,
     error: Option<String>,
+    on_hold: bool,
 }
 
 async fn machine_info(state: &AppState, node: Option<&Node>) -> MachineView {
@@ -557,6 +579,7 @@ async fn machine_info(state: &AppState, node: Option<&Node>) -> MachineView {
         can_install: false,
         blocker: None,
         error: None,
+        on_hold: false,
     };
     let info = match node {
         None => Ok(json!({ "version": VERSION, "update": info_json(state) })),
@@ -608,6 +631,16 @@ async fn status_json(state: &AppState) -> Value {
         .latest
         .as_ref()
         .is_some_and(|l| semver::Version::parse(&l.version).is_ok_and(|v| verify::is_newer(&v, VERSION)));
+    let mut machines = machines(state).await;
+    let holds_unavailable = match &*state.selfupdate.holds.read().await {
+        Holds::Ready(ids) => {
+            for machine in &mut machines {
+                machine.on_hold = ids.contains(&machine.id);
+            }
+            false
+        }
+        Holds::Unavailable => true,
+    };
     json!({
         "current": VERSION,
         "latest": check.latest,
@@ -616,7 +649,8 @@ async fn status_json(state: &AppState) -> Value {
         "error": check.error,
         "auto_check": state.cfg.update.check,
         "verifies": state.selfupdate.key.as_ref().map(PublicKey::id),
-        "machines": machines(state).await,
+        "machines": machines,
+        "holds_unavailable": holds_unavailable,
         "rollout": *state.selfupdate.rollout.read().await,
     })
 }
@@ -633,10 +667,67 @@ async fn check(State(state): State<AppState>) -> Json<Value> {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct HoldBody {
+    hold: bool,
+}
+
+/// Require a browser administrator session rather than accepting a machine token.
+async fn set_hold(
+    State(state): State<AppState>,
+    Extension(who): Extension<Principal>,
+    AxumPath(id): AxumPath<String>,
+    Json(body): Json<HoldBody>,
+) -> AppResult<Json<Value>> {
+    if !matches!(who, Principal::User(u) if u.role == Role::Admin) {
+        return Err(AppError::forbidden("an administrator session is required"));
+    }
+    if !holds::valid_id(&id) || (id != LOCAL && state.registry.get(&id).await.is_none()) {
+        return Err(AppError::not_found("no such machine"));
+    }
+    // The rollout holds this same lock from target selection through its last dispatch.
+    // The pending marker also covers the short interval before the hub restarts.
+    let Ok(_busy) = state.selfupdate.busy.clone().try_lock_owned() else {
+        return Err(AppError::new(StatusCode::CONFLICT, "updates are in progress"));
+    };
+    if install::update_pending(&state.cfg.data_dir) {
+        return Err(AppError::new(StatusCode::CONFLICT, "an update is still pending"));
+    }
+    state
+        .selfupdate
+        .holds
+        .write()
+        .await
+        .set(&state.cfg.data_dir, &id, body.hold)?;
+    Ok(Json(json!({ "id": id, "on_hold": body.hold })))
+}
+
+#[derive(Deserialize)]
 struct ApplyBody {
     /// Machines to update; all that are behind when not given.
     #[serde(default)]
     nodes: Option<Vec<String>>,
+    /// Optional version from the panel's frozen review.
+    #[serde(default)]
+    version: Option<String>,
+}
+
+fn rollout_targets(
+    views: Vec<MachineView>,
+    selected: Option<&[String]>,
+    held: &BTreeSet<String>,
+    version: &semver::Version,
+) -> (Vec<MachineView>, Vec<SkippedNode>) {
+    let (targets, held): (Vec<_>, Vec<_>) = views
+        .into_iter()
+        .filter(|m| selected.is_none_or(|ids| ids.contains(&m.id)))
+        .filter(|m| m.can_install && m.version.as_deref().is_some_and(|v| verify::is_newer(version, v)))
+        .partition(|m| !held.contains(&m.id));
+    let held = held
+        .into_iter()
+        .map(|m| SkippedNode { id: m.id, name: m.name })
+        .collect();
+    (targets, held)
 }
 
 /// `POST /api/update/apply`: install the latest release on the chosen machines, the hub last.
@@ -654,6 +745,16 @@ async fn apply(State(state): State<AppState>, Json(body): Json<ApplyBody>) -> Ap
         .latest
         .clone()
         .ok_or_else(|| AppError::bad_request("look for an update first"))?;
+    if body
+        .version
+        .as_deref()
+        .is_some_and(|expected| expected != release.version)
+    {
+        return Err(AppError::new(
+            StatusCode::CONFLICT,
+            "the release changed; review the update again",
+        ));
+    }
     let version = semver::Version::parse(&release.version).map_err(|_| AppError::bad_request("bad release version"))?;
     let Ok(guard) = state.selfupdate.busy.clone().try_lock_owned() else {
         return Err(AppError::new(StatusCode::CONFLICT, "an update is already running"));
@@ -665,18 +766,22 @@ async fn apply(State(state): State<AppState>, Json(body): Json<ApplyBody>) -> Ap
 
     let nodes = state.registry.all().await;
     let views = machines(&state).await;
-    let targets: Vec<MachineView> = views
-        .into_iter()
-        .filter(|m| body.nodes.as_ref().is_none_or(|ids| ids.contains(&m.id)))
-        .filter(|m| m.can_install && m.version.as_deref().is_some_and(|v| verify::is_newer(&version, v)))
-        .collect();
+    let (targets, held) = match &*state.selfupdate.holds.read().await {
+        Holds::Ready(holds) => rollout_targets(views, body.nodes.as_deref(), holds, &version),
+        Holds::Unavailable => return Err(AppError::unavailable("update hold settings could not be loaded")),
+    };
     if targets.is_empty() {
-        return Err(AppError::bad_request("no machine needs or can take this update"));
+        return Err(AppError::bad_request(if held.is_empty() {
+            "no machine needs or can take this update"
+        } else {
+            "all eligible selected machines have an update hold"
+        }));
     }
     let rollout = Rollout {
         version: release.version.clone(),
         started: now(),
         finished: None,
+        held,
         // Remote machines first, the hub last: it restarts when done.
         nodes: {
             let mut v: Vec<NodeProgress> = targets
@@ -704,7 +809,9 @@ async fn apply(State(state): State<AppState>, Json(body): Json<ApplyBody>) -> Ap
         let _guard = guard;
         run_rollout(&st, &release, &version, &nodes, &arches).await;
     });
-    Ok(Json(json!({ "ok": true, "version": rollout.version })))
+    Ok(Json(
+        json!({ "ok": true, "version": rollout.version, "held": rollout.held }),
+    ))
 }
 
 async fn set_step(state: &AppState, id: &str, step: Step, message: impl Into<String>) {
@@ -1047,11 +1154,73 @@ mod tests {
     use super::*;
 
     #[test]
+    fn rollout_never_adds_held_machines_or_machines_outside_the_review() {
+        let view = |id: &str, installed: &str, ok| MachineView {
+            id: id.into(),
+            name: id.into(),
+            local: id == LOCAL,
+            version: Some(installed.into()),
+            arch: Some("amd64".into()),
+            can_install: ok,
+            blocker: None,
+            error: None,
+            // The server uses the saved hold set, not any view or client flag.
+            on_hold: false,
+        };
+        let version = semver::Version::new(2, 0, 0);
+        let all = || {
+            vec![
+                view(LOCAL, "1.0.0", true),
+                view("pi", "1.0.0", true),
+                view("pi-2", "1.0.0", true),
+                view("old", "1.0.0", false),
+                view("current", "2.0.0", true),
+            ]
+        };
+        let held = BTreeSet::from(["pi".into(), "old".into(), "current".into()]);
+        let (targets, skipped) = rollout_targets(all(), None, &held, &version);
+        assert_eq!(
+            targets.iter().map(|m| m.id.as_str()).collect::<Vec<_>>(),
+            [LOCAL, "pi-2"]
+        );
+        assert_eq!(skipped.iter().map(|m| m.id.as_str()).collect::<Vec<_>>(), ["pi"]);
+        let (targets, skipped) = rollout_targets(all(), Some(&["pi".into()]), &held, &version);
+        assert!(targets.is_empty());
+        assert_eq!(skipped[0].id, "pi");
+        // Clearing the hold cannot silently expand a frozen review.
+        let (targets, skipped) = rollout_targets(all(), Some(&["pi-2".into()]), &BTreeSet::new(), &version);
+        assert_eq!(targets.iter().map(|m| m.id.as_str()).collect::<Vec<_>>(), ["pi-2"]);
+        assert!(skipped.is_empty());
+    }
+
+    #[test]
+    fn old_rollout_documents_load_and_skips_stay_separate() {
+        let legacy = json!({
+            "version": VERSION,
+            "started": 1,
+            "finished": null,
+            "nodes": [{"id": LOCAL, "name": "Hub", "step": "restarting", "message": ""}]
+        });
+        let mut r = serde_json::from_value::<Rollout>(legacy).unwrap();
+        assert!(r.held.is_empty());
+        r.held.push(SkippedNode {
+            id: "nas".into(),
+            name: "NAS".into(),
+        });
+        let r = finish_after_restart(r);
+        assert_eq!(r.nodes[0].step, Step::Done);
+        assert_eq!(r.held[0].id, "nas");
+        let value = serde_json::to_value(r).unwrap();
+        assert_eq!(value["nodes"].as_array().unwrap().len(), 1);
+    }
+
+    #[test]
     fn closes_an_interrupted_rollout() {
         let r = Rollout {
             version: VERSION.into(),
             started: 1,
             finished: None,
+            held: Vec::new(),
             nodes: vec![
                 NodeProgress {
                     id: "pi".into(),
@@ -1083,6 +1252,7 @@ mod tests {
             version: "99.0.0".into(),
             started: 1,
             finished: None,
+            held: Vec::new(),
             nodes: vec![NodeProgress {
                 id: LOCAL.into(),
                 name: "Hub".into(),

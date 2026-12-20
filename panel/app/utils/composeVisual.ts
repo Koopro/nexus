@@ -116,12 +116,15 @@ function keysOf(o: unknown): string[] {
 /** Rebuild and compare the entire normalized serialization. Anything we cannot faithfully
  * round trip stays in manual YAML, including extra keys, duplicate JSON names, interpolation
  * in model fields, extensions, host mounts, privilege, includes and arbitrary YAML. */
-export function readVisual(text: string, env: string): Model | null {
+export function readVisual(text: string, env: string, excludeEnvironment = false): Model | null {
   if (env.trim() || text.length > 120_000) return null
   try {
     const parsed: Model = JSON.parse(text)
     const services: VisualService[] = keysOf(parsed.services).map(name => {
       const s = parsed.services[name]!
+      // Live comparison doesn't need environment names or values; stop before
+      // the normal configuration-review path reads or reserializes them.
+      if (excludeEnvironment && Object.hasOwn(s, 'environment')) throw Error()
       return {
         name, image: s.image,
         env: keysOf(s.environment).map(name => {

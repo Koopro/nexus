@@ -13,6 +13,11 @@
     },
     "since": "seit {when}",
     "rules": "Regeln",
+    "grouping": {
+      "toggle": "Verknüpfte Alarme gruppieren",
+      "hint": "Nur Ansicht. Meldungen und Verlauf bleiben unverändert.",
+      "related": "{n} verknüpfter Dienstalarm | {n} verknüpfte Dienstalarme"
+    },
     "history": "Letzte Alerts",
     "allMachines": "Alle Geräte",
     "immediately": "sofort",

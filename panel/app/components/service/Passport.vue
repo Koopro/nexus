@@ -206,6 +206,8 @@ const volumeRows = computed(() => props.volumes.map(volume => ({
       </section>
     </div>
 
+    <ServiceRunbook :key="here" :node="node" :service="service" />
+
     <UAlert v-if="failed" color="warning" variant="subtle" icon="i-lucide-triangle-alert" :title="t('passport.loadFailed')" />
     <USkeleton v-else-if="!metadata" class="h-28 rounded-xl" />
     <template v-else>

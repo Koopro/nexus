@@ -55,6 +55,10 @@ pub struct Run {
     pub ok: bool,
     #[serde(default, skip_serializing_if = "is_legacy_scope")]
     pub freshness_scope: u64,
+    /// The agent explicitly reported the saved archive and exact items without warnings.
+    /// Absent in older retained history, which cannot prove coverage.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub coverage_evidence: bool,
     /// "schedule" or "manual".
     pub trigger: String,
     #[serde(default)]
@@ -79,6 +83,36 @@ fn last_success(history: &[Run], scope: u64) -> Option<i64> {
         .rev()
         .find(|r| r.ok && r.freshness_scope == scope)
         .map(|r| r.finished)
+}
+
+/// Positive evidence is deliberately narrower than Backup Watch's last successful timestamp.
+/// A later successful run with warnings does not inherit evidence from an older clean run.
+fn coverage_run<'a>(history: &'a [Run], scope: u64, items: &[model::Item]) -> Option<&'a Run> {
+    history
+        .iter()
+        .rev()
+        .find(|r| r.ok && r.freshness_scope == scope)
+        .filter(|r| {
+            r.coverage_evidence
+                && r.items == items
+                && r.items.iter().any(|i| matches!(i, model::Item::Volume { .. }))
+                && r.warnings.is_empty()
+                && !r.file.is_empty()
+                && r.size > 0
+                && r.started > 0
+                && r.finished >= r.started
+        })
+}
+
+fn reported_coverage(value: &Value, plan: &Plan) -> bool {
+    plan.items.iter().any(|i| matches!(i, model::Item::Volume { .. }))
+        && value["file"]
+            .as_str()
+            .is_some_and(|file| model::archive_time(&plan.prefix, file).is_some())
+        && value["size"].as_u64().is_some_and(|size| size > 0)
+        && value["warnings"].as_array().is_some_and(Vec::is_empty)
+        && serde_json::from_value::<Vec<model::Item>>(value["items"].clone())
+            .is_ok_and(|reported| reported == plan.items)
 }
 
 pub fn now() -> i64 {
@@ -224,6 +258,7 @@ async fn finish(st: &AppState, plan: &Plan, trigger: &str, started: i64, res: &a
             finished: now(),
             ok: true,
             freshness_scope: plan.freshness_scope,
+            coverage_evidence: reported_coverage(v, plan),
             trigger: trigger.into(),
             file: v["file"].as_str().unwrap_or_default().into(),
             size: v["size"].as_u64().unwrap_or(0),
@@ -236,6 +271,7 @@ async fn finish(st: &AppState, plan: &Plan, trigger: &str, started: i64, res: &a
             finished: now(),
             ok: false,
             freshness_scope: plan.freshness_scope,
+            coverage_evidence: false,
             trigger: trigger.into(),
             file: String::new(),
             size: 0,
@@ -431,12 +467,48 @@ mod freshness_tests {
     use super::*;
 
     #[test]
+    fn coverage_requires_exact_volume_archive_evidence_and_current_scope() {
+        let p: Plan = serde_json::from_value(json!({
+            "name": "Media", "prefix": "media-abcd1234", "freshness_scope": 2,
+            "destination": { "type": "local", "path": "/tmp" },
+            "items": [{ "kind": "volume", "name": "media" }]
+        }))
+        .unwrap();
+        let file = model::archive_name(&p.prefix, 20);
+        let mut response = json!({ "file": file, "size": 20, "warnings": [], "items": p.items });
+        assert!(reported_coverage(&response, &p));
+        response["items"] = json!([{ "kind": "volume", "name": "other" }]);
+        assert!(!reported_coverage(&response, &p));
+        response["items"] = json!(p.items);
+        response["warnings"] = json!(["partial"]);
+        assert!(!reported_coverage(&response, &p));
+        response["warnings"] = Value::Null;
+        assert!(!reported_coverage(&response, &p));
+
+        let mut run: Run = serde_json::from_value(json!({
+            "started": 10, "finished": 20, "ok": true, "trigger": "manual",
+            "freshness_scope": 2, "file": file, "size": 20, "items": p.items,
+            "coverage_evidence": true
+        }))
+        .unwrap();
+        assert!(coverage_run(&[run.clone()], 2, &p.items).is_some());
+        assert!(coverage_run(&[run.clone()], 3, &p.items).is_none());
+        let mut newer = run.clone();
+        newer.finished += 10;
+        newer.warnings.push("partial".into());
+        assert!(coverage_run(&[run.clone(), newer], 2, &p.items).is_none());
+        run.coverage_evidence = false;
+        assert!(coverage_run(&[run], 2, &p.items).is_none());
+    }
+
+    #[test]
     fn search_retained_successes_for_current_target_only() {
         let run = |t, ok, scope| Run {
             started: t - 1,
             finished: t,
             ok,
             freshness_scope: scope,
+            coverage_evidence: false,
             trigger: "manual".into(),
             file: String::new(),
             size: 0,

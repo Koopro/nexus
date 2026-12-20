@@ -6,14 +6,15 @@
 //! `data_dir/alerts-events.jsonl` (the last [`MAX_EVENTS`] are kept).
 
 use std::{
-    collections::{HashMap, HashSet, VecDeque},
+    collections::{BTreeMap, HashMap, HashSet, VecDeque},
     path::{Path, PathBuf},
     time::Duration,
 };
 
 use axum::{
-    Json, Router,
-    extract::{Path as UrlPath, State},
+    Extension, Json, Router,
+    extract::{DefaultBodyLimit, Path as UrlPath, Query, State},
+    http::StatusCode,
     routing::{get, put},
 };
 use serde::{Deserialize, Serialize};
@@ -22,6 +23,7 @@ use tokio::{io::AsyncWriteExt, sync::RwLock};
 
 use crate::{
     AppState,
+    auth::Principal,
     error::{AppError, AppResult},
     monitor::{
         human_duration,
@@ -29,6 +31,7 @@ use crate::{
         now,
     },
     nodes::LOCAL,
+    users::{Role, User},
 };
 
 pub const INTERVAL: Duration = Duration::from_secs(30);
@@ -183,6 +186,77 @@ struct Track {
     message: String,
     machine_name: String,
     last_sent: i64,
+    service_key: Option<String>,
+    // Observability only: never consulted by the checker or notification paths.
+    acknowledgment: Option<Box<Acknowledgment>>,
+}
+
+#[derive(Clone, Debug)]
+struct Acknowledgment {
+    account: String,
+    username: String,
+    at: i64,
+    revision: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Acknowledge {
+    rule: String,
+    machine: String,
+    subject: String,
+    since: i64,
+    revision: Option<String>,
+}
+
+fn acknowledge_track(
+    track: Option<&mut Track>,
+    user: &User,
+    now: i64,
+    since: i64,
+    revision: Option<&str>,
+) -> AppResult<()> {
+    let conflict = || AppError::new(StatusCode::CONFLICT, "The active alert or its acknowledgment changed.");
+    let track = track.filter(|t| t.firing && t.since == since).ok_or_else(conflict)?;
+    match (&track.acknowledgment, revision) {
+        (None, None) => {
+            track.acknowledgment = Some(Box::new(Acknowledgment {
+                account: user.id.clone(),
+                username: user.username.clone(),
+                at: now,
+                revision: new_id(),
+            }))
+        }
+        (Some(existing), None) if existing.account == user.id => {}
+        (Some(existing), Some(expected)) if existing.revision == expected => {
+            if existing.account != user.id && user.role != Role::Admin {
+                return Err(AppError::forbidden(
+                    "Only the operator who acknowledged this alert or an administrator can clear it.",
+                ));
+            }
+            track.acknowledgment = None;
+        }
+        _ => return Err(conflict()),
+    }
+    Ok(())
+}
+
+#[derive(Serialize)]
+struct ActiveAlert {
+    rule: String,
+    metric: Metric,
+    machine: String,
+    machine_name: String,
+    subject: String,
+    value: f64,
+    since: i64,
+    message: String,
+    #[serde(skip)]
+    service_key: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    related_offline_machine: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    acknowledgment: Option<Value>,
 }
 
 /// Key of a track: rule, machine, subject (mount, sensor or container).
@@ -339,6 +413,7 @@ impl Alerts {
                                     machine: id.clone(),
                                     machine_name: name.clone(),
                                     subject: String::new(),
+                                    service_key: None,
                                     value: 0.0,
                                     level: Level::Breached,
                                     message: format!("{name} does not answer"),
@@ -367,7 +442,10 @@ impl Alerts {
                             message: f.message.clone(),
                             machine_name: f.machine_name.clone(),
                             last_sent: 0,
+                            acknowledgment: None,
+                            service_key: f.service_key.clone(),
                         });
+                        tr.service_key.clone_from(&f.service_key);
                         tr.value = f.value;
                         tr.message = f.message.clone();
                         let due = if tr.firing {
@@ -418,6 +496,7 @@ impl Alerts {
                     machine: key.1.clone(),
                     machine_name: tr.machine_name.clone(),
                     subject: key.2.clone(),
+                    service_key: tr.service_key,
                     value: tr.value,
                     level: Level::Clear,
                     message: format!("{} is gone", subject_label(rule.metric, &key.2)),
@@ -472,33 +551,41 @@ impl Alerts {
     }
 
     /// Alerts that are firing right now, newest first.
-    async fn active(&self) -> Vec<Value> {
+    async fn active(&self, user: Option<&User>) -> Vec<ActiveAlert> {
         let rules = self.store.read().await.rules.clone();
-        let mut list: Vec<(i64, Value)> = self
+        let metrics: HashMap<&str, Metric> = rules.iter().map(|r| (r.id.as_str(), r.metric)).collect();
+        let mut list: Vec<_> = self
             .tracks
             .read()
             .await
             .iter()
-            .filter(|(_, tr)| tr.firing)
-            .filter_map(|((rule, machine, subject), tr)| {
-                let r = rules.iter().find(|r| &r.id == rule)?;
-                Some((
-                    tr.since,
-                    json!({
-                        "rule": rule,
-                        "metric": r.metric,
-                        "machine": machine,
-                        "machine_name": tr.machine_name,
-                        "subject": subject,
-                        "value": tr.value,
-                        "since": tr.since,
-                        "message": tr.message,
+            .filter(|(_, track)| track.firing)
+            .filter_map(|((rule, machine, subject), track)| {
+                Some(ActiveAlert {
+                    metric: *metrics.get(rule.as_str())?,
+                    rule: rule.clone(),
+                    machine: machine.clone(),
+                    machine_name: track.machine_name.clone(),
+                    subject: subject.clone(),
+                    value: track.value,
+                    since: track.since,
+                    message: track.message.clone(),
+                    service_key: track.service_key.clone(),
+                    related_offline_machine: None,
+                    acknowledgment: track.acknowledgment.as_ref().and_then(|ack| {
+                        user.map(|u| {
+                            json!({
+                                "username": ack.username,
+                                "at": ack.at,
+                                "revision": (u.id == ack.account || u.role == Role::Admin).then_some(&ack.revision),
+                            })
+                        })
                     }),
-                ))
+                })
             })
             .collect();
-        list.sort_by_key(|(t, _)| std::cmp::Reverse(*t));
-        list.into_iter().map(|(_, v)| v).collect()
+        list.sort_by_key(|a| std::cmp::Reverse(a.since));
+        list
     }
 }
 
@@ -610,6 +697,10 @@ struct SysTemp {
 }
 #[derive(Debug, Deserialize)]
 struct Ctr {
+    #[serde(default)]
+    id: String,
+    compose_project: Option<String>,
+    compose_service: Option<String>,
     name: String,
     state: String,
     #[serde(default)]
@@ -686,6 +777,7 @@ struct Finding {
     machine: String,
     machine_name: String,
     subject: String,
+    service_key: Option<String>,
     value: f64,
     level: Level,
     message: String,
@@ -738,12 +830,13 @@ fn evaluate(
     running: &HashSet<(String, String)>,
     out: &mut Vec<Finding>,
 ) {
-    let mut push = |subject: String, value: f64, level: Level, message: String| {
+    let mut push = |subject: String, service_key: Option<String>, value: f64, level: Level, message: String| {
         out.push(Finding {
             rule: r.clone(),
             machine: machine.into(),
             machine_name: name.into(),
             subject,
+            service_key,
             value,
             level,
             message,
@@ -752,12 +845,13 @@ fn evaluate(
     let limit = r.threshold;
     let unit = r.metric.unit();
     match r.metric {
-        Metric::Offline => push(String::new(), 0.0, Level::Clear, format!("{name} answers again")),
+        Metric::Offline => push(String::new(), None, 0.0, Level::Clear, format!("{name} answers again")),
         Metric::Cpu => {
             let Some(s) = &o.sys else { return };
             let v = s.cpu.usage;
             push(
                 String::new(),
+                None,
                 v,
                 level(v, limit),
                 format!("CPU at {v:.0}% (limit {limit:.0}%)"),
@@ -771,6 +865,7 @@ fn evaluate(
             let v = (s.memory.total.saturating_sub(s.memory.available)) as f64 / s.memory.total as f64 * 100.0;
             push(
                 String::new(),
+                None,
                 v,
                 level(v, limit),
                 format!("memory {v:.0}% used (limit {limit:.0}%)"),
@@ -788,6 +883,7 @@ fn evaluate(
                 let free = bytes(d.available);
                 push(
                     d.mount.clone(),
+                    None,
                     v,
                     level(v, limit),
                     format!("disk {} {v:.0}% full, {free} free (limit {limit:.0}%)", d.mount),
@@ -805,6 +901,7 @@ fn evaluate(
                 let v = t.celsius;
                 push(
                     String::new(),
+                    None,
                     v,
                     level(v, limit),
                     format!("{} at {v:.0}{unit} (limit {limit:.0}{unit})", t.label),
@@ -832,7 +929,12 @@ fn evaluate(
                     // the hub restarted only when the container runs again.
                     (Level::Hold, String::new())
                 };
-                push(c.name.clone(), 0.0, level, message);
+                let service_key = crate::service_passport::docker_service_id(
+                    c.compose_project.as_deref(),
+                    c.compose_service.as_deref(),
+                    &c.id,
+                );
+                push(c.name.clone(), service_key, 0.0, level, message);
             }
         }
     }
@@ -859,11 +961,64 @@ pub fn bytes(n: u64) -> String {
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/alerts", get(overview))
+        .route(
+            "/api/alerts/acknowledgment",
+            put(acknowledge).layer(DefaultBodyLimit::max(4096)),
+        )
         .route("/api/alerts/rules", axum::routing::post(create))
         .route("/api/alerts/rules/{id}", put(update).delete(remove))
 }
 
-async fn overview(State(state): State<AppState>) -> Json<Value> {
+#[derive(Deserialize)]
+struct AlertView {
+    #[serde(default)]
+    group_dependencies: bool,
+}
+
+fn relate_alerts(active: &mut [ActiveAlert], dependencies: &BTreeMap<(String, String), Vec<String>>) {
+    let mut offline: HashMap<String, i64> = HashMap::new();
+    for a in active.iter().filter(|a| a.metric == Metric::Offline) {
+        offline
+            .entry(a.machine.clone())
+            .and_modify(|t| *t = (*t).min(a.since))
+            .or_insert(a.since);
+    }
+    for a in active.iter_mut().filter(|a| a.metric == Metric::Container) {
+        let Some(service) = a.service_key.as_ref() else {
+            continue;
+        };
+        let Some(deps) = dependencies.get(&(a.machine.clone(), service.clone())) else {
+            continue;
+        };
+        let mut candidates = deps
+            .iter()
+            .filter(|id| offline.get(*id).is_some_and(|since| *since <= a.since));
+        if let (Some(machine), None) = (candidates.next(), candidates.next()) {
+            a.related_offline_machine = Some(machine.clone());
+        }
+    }
+}
+
+async fn overview(
+    State(state): State<AppState>,
+    Query(view): Query<AlertView>,
+    Extension(principal): Extension<Principal>,
+) -> Json<Value> {
+    let user = if let Principal::User(ref u) = principal {
+        Some(u)
+    } else {
+        None
+    };
+    let mut active = state.alerts.active(user).await;
+    if view.group_dependencies && active.iter().any(|a| a.metric == Metric::Offline) {
+        let services = active
+            .iter()
+            .filter(|a| a.metric == Metric::Container)
+            .filter_map(|a| a.service_key.as_deref().map(|id| (a.machine.as_str(), id)))
+            .collect();
+        let dependencies = state.service_passports.machine_dependencies(&services).await;
+        relate_alerts(&mut active, &dependencies);
+    }
     let rules = state.alerts.store.read().await.rules.clone();
     let events: Vec<AlertEvent> = state
         .alerts
@@ -877,10 +1032,41 @@ async fn overview(State(state): State<AppState>) -> Json<Value> {
         .collect();
     Json(json!({
         "rules": rules,
-        "active": state.alerts.active().await,
+        "active": active,
         "events": events,
         "interval": INTERVAL.as_secs(),
     }))
+}
+
+async fn acknowledge(
+    State(state): State<AppState>,
+    Extension(who): Extension<Principal>,
+    Json(body): Json<Acknowledge>,
+) -> AppResult<StatusCode> {
+    let Principal::User(user) = who else {
+        return Err(AppError::forbidden(
+            "Sign in with an operator account to acknowledge an alert.",
+        ));
+    };
+    if user.role < Role::Operator {
+        return Err(AppError::forbidden("An operator account is required."));
+    }
+    if body.rule.is_empty()
+        || body.rule.len() > 80
+        || body.machine.is_empty()
+        || body.machine.len() > 128
+        || body.subject.len() > 1024
+        || body
+            .revision
+            .as_ref()
+            .is_some_and(|r| r.len() != 12 || !r.bytes().all(|c| c.is_ascii_hexdigit()))
+    {
+        return Err(AppError::bad_request("invalid alert reference"));
+    }
+    let mut tracks = state.alerts.tracks.write().await;
+    let key = (body.rule, body.machine, body.subject);
+    acknowledge_track(tracks.get_mut(&key), &user, now(), body.since, body.revision.as_deref())?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 async fn create(State(state): State<AppState>, Json(mut rule): Json<Rule>) -> AppResult<Json<Rule>> {
@@ -987,6 +1173,70 @@ mod tests {
     }
 
     #[test]
+    fn grouping_requires_a_unique_explicit_current_parent() {
+        let alert = |metric, machine: &str, service: Option<&str>, since| ActiveAlert {
+            rule: "r".into(),
+            metric,
+            machine: machine.into(),
+            machine_name: machine.into(),
+            subject: String::new(),
+            value: 0.0,
+            since,
+            message: String::new(),
+            service_key: service.map(str::to_owned),
+            related_offline_machine: None,
+            acknowledgment: None,
+        };
+        let mut active = [
+            alert(Metric::Offline, "storage", None, 10),
+            alert(Metric::Offline, "db", None, 11),
+            alert(Metric::Container, "app", Some("compose:media:jellyfin"), 20),
+            alert(Metric::Container, "app", Some("compose:media:ambiguous"), 21),
+            alert(Metric::Container, "app", Some("compose:media:unrelated"), 22),
+            alert(Metric::Container, "app", Some("compose:media:earlier"), 9),
+            alert(Metric::Container, "app", Some("compose:media:gone"), 30),
+            alert(Metric::Memory, "app", Some("compose:media:jellyfin"), 40),
+        ];
+        let dep = |key: &str, hosts: &[&str]| {
+            (
+                ("app".to_owned(), format!("compose:media:{key}")),
+                hosts.iter().map(|s| s.to_string()).collect(),
+            )
+        };
+        let links = BTreeMap::from([
+            dep("jellyfin", &["storage"]),
+            dep("ambiguous", &["storage", "db"]),
+            dep("earlier", &["storage"]),
+            dep("gone", &["retired"]),
+        ]);
+        relate_alerts(&mut active, &links);
+        assert_eq!(active[2].related_offline_machine.as_deref(), Some("storage"));
+        assert!(
+            active
+                .iter()
+                .enumerate()
+                .all(|(i, a)| i == 2 || a.related_offline_machine.is_none())
+        );
+        let serialized = serde_json::to_value(&active[2]).unwrap();
+        assert!(serialized.get("service_key").is_none());
+    }
+
+    #[test]
+    fn grouping_service_identity_matches_passport_identity() {
+        use crate::service_passport::docker_service_id;
+        let id = "a".repeat(64);
+        assert_eq!(
+            docker_service_id(Some("my.project"), Some("worker_1"), &id).as_deref(),
+            Some("compose:my.project:worker_1")
+        );
+        assert_eq!(
+            docker_service_id(Some("-invalid"), Some("worker"), &id),
+            Some(format!("container:{id}"))
+        );
+        assert!(docker_service_id(None, None, "abcd").is_none());
+    }
+
+    #[test]
     fn thresholds_have_hysteresis() {
         assert_eq!(level(95.0, 90.0), Level::Breached);
         assert_eq!(level(90.0, 90.0), Level::Breached);
@@ -1036,16 +1286,25 @@ mod tests {
             sys: None,
             containers: Some(vec![
                 Ctr {
+                    id: String::new(),
+                    compose_project: None,
+                    compose_service: None,
                     name: "web".into(),
                     state: "exited".into(),
                     status: "Exited (1) 2 minutes ago".into(),
                 },
                 Ctr {
+                    id: String::new(),
+                    compose_project: None,
+                    compose_service: None,
                     name: "job".into(),
                     state: "exited".into(),
                     status: "Exited (0)".into(),
                 },
                 Ctr {
+                    id: String::new(),
+                    compose_project: None,
+                    compose_service: None,
                     name: "db".into(),
                     state: "running".into(),
                     status: "Up 2 hours (unhealthy)".into(),
@@ -1095,5 +1354,80 @@ mod tests {
         for mut r in rules {
             assert!(r.validate().is_ok(), "{:?}", r.metric);
         }
+    }
+}
+
+#[cfg(test)]
+mod acknowledgment_tests {
+    use super::*;
+
+    fn operator(id: &str, role: Role) -> User {
+        User {
+            id: id.into(),
+            username: id.into(),
+            role,
+            password_hash: String::new(),
+            totp: None,
+            recovery: vec![],
+            disabled: false,
+            created: 0,
+            last_login: None,
+        }
+    }
+
+    #[test]
+    fn exact_firing_incident_only_and_competing_operators_cannot_replace_the_claim() {
+        let alice = operator("alice", Role::Operator);
+        let bob = operator("bob", Role::Operator);
+        let admin = operator("admin", Role::Admin);
+        let mut track = Track {
+            since: 20,
+            firing: false,
+            value: 95.0,
+            message: "Disk".into(),
+            machine_name: "Node".into(),
+            last_sent: 15,
+            acknowledgment: None,
+            service_key: None,
+        };
+        assert_eq!(
+            acknowledge_track(Some(&mut track), &alice, 22, 20, None).unwrap_err().0,
+            StatusCode::CONFLICT
+        );
+        track.firing = true;
+        assert_eq!(
+            acknowledge_track(Some(&mut track), &alice, 22, 19, None).unwrap_err().0,
+            StatusCode::CONFLICT
+        );
+        acknowledge_track(Some(&mut track), &alice, 22, 20, None).unwrap();
+        let original = track.acknowledgment.as_ref().unwrap();
+        assert_eq!(original.at, 22);
+        let revision = original.revision.clone();
+        acknowledge_track(Some(&mut track), &alice, 23, 20, None).unwrap();
+        assert_eq!(track.acknowledgment.as_ref().unwrap().at, 22);
+        assert_eq!(
+            acknowledge_track(Some(&mut track), &bob, 23, 20, None).unwrap_err().0,
+            StatusCode::CONFLICT
+        );
+        assert_eq!(
+            acknowledge_track(Some(&mut track), &bob, 23, 20, Some(&revision))
+                .unwrap_err()
+                .0,
+            StatusCode::FORBIDDEN
+        );
+        assert_eq!(
+            acknowledge_track(Some(&mut track), &admin, 23, 20, Some("bad"))
+                .unwrap_err()
+                .0,
+            StatusCode::CONFLICT
+        );
+        acknowledge_track(Some(&mut track), &admin, 23, 20, Some(&revision)).unwrap();
+        assert!(track.acknowledgment.is_none());
+        assert!(track.firing);
+        assert_eq!(track.last_sent, 15);
+        assert_eq!(
+            acknowledge_track(None, &bob, 23, 20, None).unwrap_err().0,
+            StatusCode::CONFLICT
+        );
     }
 }

@@ -1,0 +1,19 @@
+{
+  "alertViews": {
+    "machine": "Maschine",
+    "statusLabel": "Alarmstatus",
+    "status": { "all": "Alle", "open": "Nur offen", "recovered": "Nur behoben" },
+    "reset": "Filter zurücksetzen",
+    "save": "Ansicht speichern",
+    "saved": "Gespeicherte Ansichten",
+    "name": "Name der Ansicht",
+    "localOnly": "Nur in diesem Browser für dein Nexus-Konto gespeichert.",
+    "invalid": "Gib einen Namen mit 1 bis 48 sichtbaren Zeichen ein.",
+    "duplicate": "Eine Ansicht mit diesem Namen gibt es schon.",
+    "limit": "Bis zu {n} Ansichten sind möglich.",
+    "unavailable": "Der Browserspeicher ist nicht verfügbar.",
+    "removeNamed": "Ansicht {name} entfernen",
+    "missingMachine": "Maschine nicht verfügbar",
+    "empty": "Keine Alarme für diesen Filter."
+  }
+}

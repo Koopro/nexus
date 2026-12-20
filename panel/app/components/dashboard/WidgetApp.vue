@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { AppWidget } from '~/composables/useDashboard'
+import { LOCAL_LETTER_ICON } from '~/utils/homepageImport'
 
 const props = defineProps<{ widget: AppWidget; status?: AppStatus; editing?: boolean }>()
 const { t } = useI18n()
@@ -17,7 +18,7 @@ const tip = computed(() => {
     :is="editing ? 'div' : 'a'"
     :href="editing ? undefined : widget.url"
     target="_blank"
-    rel="noopener"
+    :rel="widget.icon === LOCAL_LETTER_ICON ? 'noopener noreferrer' : 'noopener'"
     class="group relative flex h-full items-center gap-3 p-3 outline-primary focus-visible:outline-2 focus-visible:-outline-offset-2"
     :class="wide ? 'flex-row px-4' : 'flex-col justify-center text-center'"
   >

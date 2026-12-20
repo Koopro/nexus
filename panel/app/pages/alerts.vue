@@ -1,8 +1,12 @@
 <script setup lang="ts">
+import { groupedAlertRows } from '~/utils/alertGrouping'
+import { DEFAULT_ALERT_VIEW, filterAlertRows } from '~/utils/alertSavedViews'
+import type { AlertViewFilter } from '~/utils/alertSavedViews'
+
 /** Device alerts: what is wrong right now, the rules that decide it, and recent history. */
 const { t } = useI18n()
 const toast = useToast()
-const { data, refresh } = useAlerts()
+const { data, refresh, groupDependencies } = useAlerts()
 const { error, loading, refresh: poll } = usePolling(refresh, 15000)
 const { nodes } = useNodes()
 const notifiers = ref<Notifier[]>([])
@@ -16,8 +20,22 @@ onMounted(async () => {
 })
 
 const active = computed(() => data.value?.active ?? [])
+function refreshAlertActions() {
+  void refresh().catch((e) => toast.add({ title: t('alerts.loadFailed'), description: apiError(e), color: 'error' }))
+}
+function toggleGrouping(group: boolean) {
+  groupDependencies.value = group
+  refreshAlertActions()
+}
+const alertKey = (a: ActiveAlert) => JSON.stringify([a.rule, a.machine, a.subject])
 const rules = computed(() => data.value?.rules ?? [])
 const events = computed(() => data.value?.events ?? [])
+const view = ref<AlertViewFilter>({ ...DEFAULT_ALERT_VIEW })
+const filtered = computed(() => filterAlertRows(active.value, events.value, view.value))
+const visibleActive = computed(() => filtered.value.active)
+const alertRows = computed(() => groupedAlertRows(visibleActive.value, groupDependencies.value))
+const visibleEvents = computed(() => filtered.value.history)
+const localFilter = computed(() => Boolean(view.value.machine) || view.value.status !== 'all')
 
 const unit = (m: AlertMetric) => (m === 'temperature' ? '°C' : '%')
 function value(m: AlertMetric, v: number) {
@@ -103,17 +121,42 @@ async function remove(id: string) {
 
           <UAlert v-if="error && !loading" class="mt-5" color="error" variant="subtle" icon="i-lucide-circle-x" :title="t('alerts.loadFailed')" :description="error" />
 
-          <ul v-if="active.length" class="mt-5 divide-y divide-default overflow-hidden rounded-xl border border-error/40">
-            <li v-for="a in active" :key="`${a.rule}-${a.machine}-${a.subject}`" class="flex items-center gap-3 px-4 py-3">
-              <UIcon :name="metricIcon(a.metric)" class="size-5 shrink-0 text-error" />
-              <div class="min-w-0 flex-1">
-                <p class="truncate font-medium">
-                  <NuxtLink :to="`/nodes/${a.machine}`" class="hover:underline">{{ a.machine_name }}</NuxtLink>
-                  · {{ headline(a.metric, a.subject, true) }}
-                </p>
-                <p class="truncate text-xs text-muted">{{ t('alerts.since', { when: ago(a.since) }) }}</p>
+          <AlertsSavedViews v-model="view" :machines="nodes" class="mt-4" />
+          <p v-if="data && localFilter && !visibleActive.length && !visibleEvents.length" class="mt-4 text-sm text-muted">
+            {{ t('alertViews.empty') }}
+          </p>
+          <div v-if="active.length || groupDependencies" class="mt-4 flex flex-wrap items-center justify-between gap-2">
+            <USwitch :model-value="groupDependencies" :label="t('alerts.grouping.toggle')" @update:model-value="toggleGrouping" />
+            <p v-if="groupDependencies" class="text-xs text-muted">{{ t('alerts.grouping.hint') }}</p>
+          </div>
+          <ul v-if="alertRows.length" class="mt-3 divide-y divide-default overflow-hidden rounded-xl border border-error/40">
+            <li v-for="row in alertRows" :key="alertKey(row.alert)">
+              <div class="flex items-center gap-3 px-4 py-3">
+                <UIcon :name="metricIcon(row.alert.metric)" class="size-5 shrink-0 text-error" />
+                <div class="min-w-0 flex-1">
+                  <p class="break-words font-medium">
+                    <NuxtLink :to="`/nodes/${row.alert.machine}`" class="hover:underline">{{ row.alert.machine_name }}</NuxtLink>
+                    · {{ headline(row.alert.metric, row.alert.subject, true) }}
+                  </p>
+                  <p class="truncate text-xs text-muted">{{ t('alerts.since', { when: ago(row.alert.since) }) }}</p>
+                  <AlertAcknowledgment :alert="row.alert" @changed="refreshAlertActions" />
+                </div>
+                <span v-if="hasThreshold(row.alert.metric)" class="num text-sm font-medium text-error">{{ value(row.alert.metric, row.alert.value) }}</span>
               </div>
-              <span v-if="hasThreshold(a.metric)" class="num text-sm font-medium text-error">{{ value(a.metric, a.value) }}</span>
+              <div v-if="row.children.length" class="border-t border-default bg-elevated/30 px-4 py-3 sm:pl-12">
+                <p class="mb-2 flex items-center gap-2 text-xs font-medium text-muted">
+                  <UIcon name="i-lucide-git-branch" class="size-4 shrink-0" />
+                  {{ t('alerts.grouping.related', row.children.length) }}
+                </p>
+                <ul class="space-y-2 border-l border-accented pl-3">
+                  <li v-for="child in row.children" :key="alertKey(child)" class="text-sm break-words">
+                    <NuxtLink :to="`/nodes/${child.machine}/containers`" class="font-medium underline-offset-2 hover:underline">{{ child.machine_name }}</NuxtLink>
+                    · {{ headline(child.metric, child.subject, true) }}
+                    <p class="text-xs text-muted">{{ t('alerts.since', { when: ago(child.since) }) }}</p>
+                    <AlertAcknowledgment :alert="child" @changed="refreshAlertActions" />
+                  </li>
+                </ul>
+              </div>
             </li>
           </ul>
         </section>
@@ -152,10 +195,10 @@ async function remove(id: string) {
           </p>
         </section>
 
-        <section v-if="events.length" id="alert-history">
+        <section v-if="visibleEvents.length" id="alert-history">
           <h2 class="text-sm font-medium text-muted">{{ t('alerts.history') }}</h2>
           <ul class="mt-2 divide-y divide-default overflow-hidden rounded-xl border border-default text-sm">
-            <li v-for="(e, i) in events" :key="i" class="flex items-center gap-3 px-4 py-2">
+            <li v-for="(e, i) in visibleEvents" :key="i" class="flex items-center gap-3 px-4 py-2">
               <StatusDot :status="e.firing ? 'error' : 'ok'" />
               <span class="min-w-0 flex-1 truncate">
                 <span class="font-medium">{{ e.machine_name }}</span> · {{ headline(e.metric, e.subject, e.firing) }}

@@ -113,3 +113,20 @@ All under `/api/v1` on a node (through the hub: `/api/nodes/{node}/…`).
 | GET, POST | `/registries` | Logins (without passwords); add `{server, username, password}` |
 | PUT, DELETE | `/registries/{id}` | Change, remove |
 | GET | `/jobs`, `/jobs/{id}?from=N` | Background tasks and their log |
+
+## Live stack logs
+
+On a stack's **Containers** section, open **Stack logs**, select up to four running
+containers, then choose **Start live logs**. Each row shows its source. Use the plain text filter
+to narrow the current buffer, and turn Follow off to read an earlier section. Order is the arrival
+order of each source, not a reconstruction of a distributed timeline.
+
+This works with the existing viewer role and Docker logging support. The node verifies each
+full container ID against the exact Compose project and running state using Docker's container
+list, not a selection-time inspect. It then uses the existing read-only log transport, whose
+Docker library may check the framing on older or ambiguous Engine responses. The viewer starts with at most
+100 lines per source and holds at most 400 lines in this browser window. Nexus bounds chunks after Docker decoding and limits the forwarded rate and concurrent streams.
+Stalled sends time out, and sessions end after 15 minutes; restart them manually if needed.
+Closing, leaving or hiding the view stops the streams. Nexus
+does not archive this output or restart failed connections automatically. Docker or your logging
+driver retains logs as before; application output can contain sensitive data.
