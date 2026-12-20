@@ -41,43 +41,48 @@ machine and a web panel on one of them, and it needs less memory than any one of
     </td>
     <td width="50%" valign="top">
       <img src="docs/assets/icons/container.svg" width="22" align="left">&nbsp;<b>Docker</b><br>
-      Start, stop, edit and update containers, read logs, open a console. Compose stacks, images,
+      Start, stop, edit and update containers, read logs, open a console. Compose stacks, built
+      by hand or visually and compared with what is running, images with Docker Hub search,
       volumes and networks. Takes over stacks you started with Portainer.
     </td>
   </tr>
   <tr>
     <td valign="top">
       <img src="docs/assets/icons/activity.svg" width="22" align="left">&nbsp;<b>Uptime monitors</b><br>
-      HTTP, TCP, ping, DNS and container checks, planned maintenance and public status pages. Optional
-      <a href="docs/monitoring.md#maintenance">quick maintenance</a> mutes selected outage notifications without hiding downtime. A
-      <a href="docs/monitoring.md#watch-a-nexus-hub-from-a-second-hub">second-hub monitor</a> can watch the main hub over your LAN or VPN.
+      HTTP, TCP, ping, DNS and container checks, <a href="docs/cron-checks.md">Cronjob check-ins</a>,
+      planned or <a href="docs/monitoring.md#maintenance">quick maintenance</a> and public status
+      pages. A <a href="docs/monitoring.md#watch-a-nexus-hub-from-a-second-hub">second hub</a> can
+      watch the main one.
     </td>
     <td valign="top">
       <img src="docs/assets/icons/bell.svg" width="22" align="left">&nbsp;<b>Alerts</b><br>
       High CPU, full disks, hot Pis, machines that go offline, containers that stop. Sent via
-      ntfy, Discord, Telegram, Gotify, email or webhook. Use <a href="docs/alerts.md#saved-alert-views">saved browser filters</a>
-      or <a href="docs/alerts.md#acknowledge-an-active-alert">acknowledge an active incident</a> without muting it. An optional
-      <a href="docs/alerts.md#group-linked-alerts">grouped view</a> uses explicit service dependencies without muting alerts.
+      ntfy, Discord, Telegram, Gotify, email or webhook. <a href="docs/alerts.md#group-linked-alerts">Group</a>
+      linked alerts, <a href="docs/alerts.md#saved-alert-views">save views</a> and
+      <a href="docs/alerts.md#acknowledge-an-active-alert">take on an incident</a> without muting it.
     </td>
   </tr>
   <tr>
     <td valign="top">
       <img src="docs/assets/icons/archive.svg" width="22" align="left">&nbsp;<b>Backups</b><br>
       Volumes, stacks, folders and the Nexus settings on a schedule, to a folder, an SMB or NFS
-      share or an SFTP server. Flag overdue backups, review volume backup coverage on demand,
-      and check restore targets before writing.
+      share or an SFTP server. Flags overdue backups, shows which volumes are covered and asks
+      you to review a restore before it writes. An optional
+      <a href="docs/restore-drill.md">drill</a> test-restores database backups in an isolated copy.
     </td>
     <td valign="top">
       <img src="docs/assets/icons/refresh-cw.svg" width="22" align="left">&nbsp;<b>Updates</b><br>
-      Keeps containers on the newest image and rolls back when the new one fails. Nexus updates
-      itself too: one button, signed releases, every machine.
+      Keeps containers on the newest image and rolls back when the new one fails. Before a manual
+      update it shows what is affected. Nexus updates itself too: one button, signed releases,
+      every machine, with single machines held back if you want.
     </td>
   </tr>
   <tr>
     <td valign="top">
       <img src="docs/assets/icons/layout-grid.svg" width="22" align="left">&nbsp;<b>Start page</b><br>
       Your apps as tiles with icons and a status light, bookmarks, widgets, search and notes.
-      Drag to arrange, and add apps straight from running containers.
+      Drag to arrange, add apps straight from running containers or
+      <a href="docs/homepage-import.md">import Homepage labels</a>.
     </td>
     <td valign="top">
       <img src="docs/assets/icons/network.svg" width="22" align="left">&nbsp;<b>Network map</b><br>
@@ -95,6 +100,19 @@ machine and a web panel on one of them, and it needs less memory than any one of
       <img src="docs/assets/icons/power.svg" width="22" align="left">&nbsp;<b>Wake-on-LAN</b><br>
       Switch on sleeping PCs, servers and NAS boxes with one click or on a weekly schedule, from
       any network a Nexus machine is in.
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <img src="docs/assets/icons/database.svg" width="22" align="left">&nbsp;<b>Databases</b><br>
+      Private PostgreSQL and MongoDB stacks in two clicks, every database on every machine in one
+      list, and an opt-in browser to read and edit single records.
+    </td>
+    <td valign="top">
+      <img src="docs/assets/icons/hard-drive.svg" width="22" align="left">&nbsp;<b>Storage and timeline</b><br>
+      Free space on every machine with nearly full disks first, and a timeline per machine of
+      alerts, updates and backups. <a href="docs/service-passport.md">Service info</a> shows a
+      container's volumes, backups and dependencies.
     </td>
   </tr>
   <tr>
@@ -124,9 +142,6 @@ The sidebar is grouped by what you do: the overview and start page on top, then 
 (monitors, alerts), *Tools* (databases, storage, backups, network map, Wake-on-LAN, Home Assistant) and your
 machines. Admin pages fold into *Administration*; your account, look, language and sign-out sit
 behind your name at the bottom. <kbd>Ctrl</kbd> <kbd>K</kbd> jumps anywhere.
-
-Operators can optionally [import existing Homepage Docker labels](docs/homepage-import.md)
-into the dashboard editor. Links are previewed before selection and never opened during import.
 
 ## Install
 
@@ -194,83 +209,19 @@ sudo nexusctl uninstall --purge  # remove everything
 Downloads are checked against `SHA256SUMS`.
 </details>
 
-## Databases
+## Optional extras
 
-- **Overview:** Find PostgreSQL (SQL) and MongoDB (NoSQL) containers across your Docker machines.
-  Filter by engine, search by name, stack or machine, and see Docker status and reported host
-  ports. Open the corresponding container or stack from the list. This overview does not run
-  database queries or test whether a reported port is reachable.
-- **Create a database:** Choose **Databases → New database**, select the machine, then pick
-  PostgreSQL or MongoDB. The same presets are available under **Docker → Stacks → New stack**.
-  Each preset uses persistent Docker storage and a private network with no published host port.
-  It generates the bootstrap password in the database volume; Nexus does not handle it.
-- **Browse and edit records:** Open **Databases → Browse data** on a supported preset running on
-  the hub. Open a PostgreSQL table to see columns and rows, or a MongoDB collection to inspect
-  documents and their fields. Filter the current page and edit individual scalar fields. PostgreSQL
-  editing requires a single-column primary key; MongoDB edits keep `_id` intact. If a field
-  changed after it was loaded, Nexus rejects the save instead of overwriting it. The editor keeps
-  the draft while you check the current value. Text fields do not need JSON quotes; booleans
-  use a switch.
+Everything here stays out of the way until you use it. The two that touch database contents are
+off until you switch them on in `[features]` of the hub's `nexus.toml`.
 
-The record browser is **off by default**. Set `database_browser = true` in the hub's existing
-`[features]` section of `nexus.toml`, then restart the hub. Sign in as a Nexus admin over HTTPS
-(or from loopback) and connect with a separate, restricted database account, not the bootstrap
-admin. Nexus does not persist the supplied password. The browser uses the clients already inside
-the database images, with no extra Nexus service or published ports. It does not expose a SQL
-console, MongoDB command shell, inserts, deletes, key edits or nested-field edits.
-
-See [database setup, account permissions and limitations](docs/databases.md) for the full guide.
-
-## Backup freshness and restore review
-
-Set a maximum age per backup plan to flag overdue backups or plans without a recorded success.
-An unreachable machine is shown as unknown. Freshness describes recorded runs, not archive
-integrity or a successful test restore. When container shutdown is requested, Nexus fails the
-operation rather than continuing without a verified stop. Before restoring, review the target
-machine and destination paths and explicitly confirm. See the [backup and restore guide](docs/backups.md).
-
-The optional [database restore drill](docs/restore-drill.md) tests a supported local PostgreSQL
-or MongoDB volume in an isolated copy without touching the live database. It is off by default
-and does not change backup freshness.
-
-## Storage and change timeline
-
-Open **Tools → Storage** to see available space across connected machines and flag
-nearly full filesystems. An optional in-tab trend compares recent readings without background
-recording. Docker disk usage is measured only on request, and the page does not delete data.
-See the [storage guide](docs/storage.md).
-
-Open a machine's **Timeline** to see the sequence of recorded alerts, container
-updates and recent backup outcomes. Filter by time range and source, or switch to UTC
-for comparison. Source retention can leave gaps; event order does not prove causation.
-
-## Service passports and optional Docker tools
-
-Open **Docker → Containers → Service info** to see a service's machine, stack, named volumes and
-matching backup plans. Operators can add a short note and declare direct dependencies. The view
-does not infer causes, verify archives or trigger actions. Optional service runbooks add plaintext
-troubleshooting, reference links and a checklist with tab-local progress. See the [service passport guide](docs/service-passport.md).
-
-Under **Docker → Stacks → New stack**, the optional visual configurator can assemble multiple
-services, save a no-start draft, and show a change review before deploying a supported visual draft.
-Compose YAML remains available. Optional Docker Hub discovery shows official and popular public
-images, tags and reported platforms; selecting one fills the draft or pull field without pulling.
-See [Compose setup, review limits and image discovery](docs/compose-workspace.md).
-
-## Manual update review and diagnostic export
-
-Before a manual Docker update, review the running containers that may be affected, explicitly
-linked Docker monitors, and the last recorded backup for matching Docker volumes. Missing
-evidence is labelled; switching an image back does not undo a database migration.
-See the [update preflight guide](docs/update-preflight.md).
-
-On a machine dashboard, **Diagnostic export** previews a small allowlisted JSON file and
-downloads those exact bytes locally. It excludes hostnames, addresses, tokens, raw output
-and account details. See [what is included](docs/diagnostic-summary.md).
-
-An existing Jellyfin health monitor can optionally show on-demand playback counts (Direct Play,
-Direct Stream and Transcoding) to hub administrators. Playback details and the separately configured
-API key are never sent to the panel. See the [Jellyfin setup and limitations](docs/jellyfin.md).
+| | |
+| --- | --- |
+| [Database browser](docs/databases.md) | `database_browser = true`. Admins only, over HTTPS or loopback, with a separate restricted database account. Reads pages of rows or documents and edits single fields; no SQL console, inserts or deletes. The password is never stored. |
+| [Restore drill](docs/restore-drill.md) | `restore_drill = true`. Restores a PostgreSQL or MongoDB volume backup into an isolated copy and checks it, without touching the live database. |
+| [Visual Compose builder](docs/compose-workspace.md) | Assemble services, save a draft that doesn't start, review the change before deploying. |
+| [Service runbooks](docs/service-passport.md) | Plain-text troubleshooting notes, links and a checklist per service. |
+| [Diagnostic export](docs/diagnostic-summary.md) | A small redacted JSON file per machine: no host names, addresses, tokens or accounts. You see the exact bytes before downloading. |
+| [Jellyfin](docs/jellyfin.md) | Playback counts (Direct Play, Direct Stream, Transcoding) next to an existing Jellyfin monitor, for admins, on request. |
 
 ## Light on purpose
 
@@ -286,7 +237,7 @@ fresh installs with nothing configured:
 | Uptime Kuma 2 | 619 MB | 2.5 GB | 108 MB |
 | Homarr 1.x | 219 MB | not measured | not measured |
 
-The panel's first load is 240 KB. CI fails any change that makes the binary, the panel or the
+The panel's first load is about 250 KB. CI fails any change that makes the binary, the panel or the
 idle memory grow past [scripts/size-budget.env](scripts/size-budget.env).
 
 ## How it fits together
@@ -321,6 +272,7 @@ and every setting are in [docs/configuration.md](docs/configuration.md).
 | [Compose workspace](docs/compose-workspace.md) | optional visual drafts, scoped review, read-only live comparison and image discovery |
 | [Service passports](docs/service-passport.md) | direct service dependencies, volume backup plans, operator notes and optional runbooks |
 | [Databases](docs/databases.md) | private PostgreSQL and MongoDB stacks, inventory, browsing and record editing |
+| [Restore drill](docs/restore-drill.md) | test-restoring database backups in an isolated copy |
 | [Container updates](docs/updates.md) | update policies, schedules, rollback |
 | [Manual update review](docs/update-preflight.md) | affected containers, backup and monitor evidence |
 | [Diagnostic export](docs/diagnostic-summary.md) | exact local preview and redacted download |
@@ -336,16 +288,15 @@ and every setting are in [docs/configuration.md](docs/configuration.md).
 | [Updating Nexus](docs/updating.md) | self-update, signing releases |
 | [API](docs/api.md) | HTTP and WebSocket routes |
 | [Building and developing](docs/development.md) | build from source, cross-compile, releases |
+| [Homepage import](docs/homepage-import.md) | start-page shortcuts from existing Homepage Docker labels |
 | [Translations](docs/i18n.md) | adding a language or texts |
 
 Contributions are welcome; the house rules are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Roadmap
 
-See the [feature backlog](docs/roadmap.md) for ideas, first-pass UI and behavior, and the next
-release gate. Entries there are proposals, not shipped features.
-
-Longer-term directions also include Plex and a scoped plugin model.
+The [feature backlog](docs/roadmap.md) collects ideas with first sketches; entries there are
+proposals, not shipped features. Longer-term directions include Plex and a scoped plugin model.
 
 ## Built with
 
@@ -356,5 +307,4 @@ Icons from [Lucide](https://lucide.dev), app icons from
 
 Nexus is released under the [MIT license](LICENSE).
 
-The first, never-released Nexus prototype (TypeScript, Next.js and PostgreSQL) was archived.
-The current project is maintained on `main` and `dev`.
+`main` holds the latest release; new work lands on `dev` first.
