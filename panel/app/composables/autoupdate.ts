@@ -77,14 +77,8 @@ export function entryLook(kind: UpdateEntryKind): { icon: string; color: string 
 
 /** "04:00" ↔ minutes after midnight. */
 export const pad2 = (n: number) => String(n).padStart(2, '0')
-export const minuteToTime = (m: number) => `${pad2(Math.floor(m / 60))}:${pad2(m % 60)}`
 export function timeToMinute(s: string): number {
   const [h, m] = s.split(':').map(Number)
   return (h ?? 0) * 60 + (m ?? 0)
 }
 
-/** Short weekday names, Monday first, in the panel language. */
-export function weekdayNames(): string[] {
-  const base = new Date(Date.UTC(2026, 11, 14))
-  return Array.from({ length: 7 }, (_, i) => new Date(base.getTime() + i * 86400000).toLocaleDateString(intlLocale(), { weekday: 'short', timeZone: 'UTC' }))
-}
