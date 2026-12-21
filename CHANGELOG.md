@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0-alpha.4 (not released yet)
+## 1.0.0-alpha.4 (2026-12-22)
 
 Everything below is optional and off the main path: nothing changes for a machine until you use it.
 
