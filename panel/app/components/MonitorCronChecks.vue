@@ -152,16 +152,13 @@ function dropStale() {
 
 <template>
   <div class="space-y-5">
-    <section class="flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <p class="mb-1 text-[11px] font-semibold tracking-widest text-primary uppercase">{{ t('cron.kicker') }}</p>
-        <h1 class="text-2xl font-semibold tracking-tight">{{ t('cron.title') }}</h1>
-        <p class="mt-1 max-w-prose text-sm text-muted">{{ t('cron.summary') }}</p>
-        <p v-if="loadedAt" class="mt-1 text-xs text-muted">{{ t('cron.asOf', { time: dateTime(loadedAt) }) }}</p>
-      </div>
-      <div class="flex flex-wrap gap-2">
-        <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-refresh-cw" :label="t('cron.refresh')" :loading="loading" @click="refresh" />
-        <UButton v-if="can('admin')" size="sm" icon="i-lucide-plus" :label="t('cron.add')" :disabled="saving" @click="openEdit(null)" />
+    <section class="flex flex-wrap items-center justify-between gap-3">
+      <p class="max-w-prose text-sm text-muted">{{ t('cron.summary') }}</p>
+      <div class="flex items-center gap-2">
+        <UTooltip :text="loadedAt ? t('cron.asOf', { time: dateTime(loadedAt) }) : t('cron.refresh')">
+          <UButton color="neutral" variant="ghost" icon="i-lucide-refresh-cw" :aria-label="t('cron.refresh')" :loading="loading" @click="refresh" />
+        </UTooltip>
+        <UButton v-if="can('admin')" icon="i-lucide-plus" :label="t('cron.add')" :disabled="saving" @click="openEdit(null)" />
       </div>
     </section>
 
@@ -175,13 +172,13 @@ function dropStale() {
     <ul v-else class="grid gap-3 sm:grid-cols-2">
       <li v-for="job in ordered" :key="job.id" class="min-w-0 space-y-3 rounded-xl border border-default p-4">
         <div class="flex flex-wrap items-start justify-between gap-2">
-          <h2 class="min-w-0 break-words font-semibold">{{ job.name }}</h2>
+          <h2 class="min-w-0 break-words font-medium">{{ job.name }}</h2>
           <UBadge :color="tone(job.status)" variant="subtle" :label="t(`cron.status.${job.status}`)" />
         </div>
         <dl class="space-y-2 text-sm">
           <div class="flex flex-wrap justify-between gap-x-3">
             <dt class="text-muted">{{ t('cron.cadence') }}</dt>
-            <dd>{{ t('cron.intervalValue', { interval: job.interval / 60, grace: job.grace / 60 }) }}</dd>
+            <dd>{{ t('cron.intervalValue', { interval: formatDuration(job.interval), grace: formatDuration(job.grace) }) }}</dd>
           </div>
           <div class="flex flex-wrap justify-between gap-x-3">
             <dt class="text-muted">{{ t('cron.lastReport') }}</dt>
@@ -196,7 +193,7 @@ function dropStale() {
         <div v-if="can('admin')" class="flex flex-wrap gap-2 border-t border-default pt-3">
           <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-pencil" :label="t('cron.edit')" @click="openEdit(job)" />
           <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-key" :label="t('cron.rotate')" @click="confirm('rotate', job)" />
-          <UButton size="xs" color="error" variant="ghost" icon="i-lucide-trash-2" :label="t('cron.remove')" @click="confirm('remove', job)" />
+          <UButton class="ml-auto" size="xs" color="neutral" variant="ghost" icon="i-lucide-trash-2" :aria-label="`${t('cron.remove')}: ${job.name}`" @click="confirm('remove', job)" />
         </div>
       </li>
     </ul>
@@ -207,6 +204,13 @@ function dropStale() {
           <UFormField :label="t('cron.name')" required>
             <UInput v-model="name" class="w-full" :disabled="saving" maxlength="120" />
           </UFormField>
+          <div class="flex flex-wrap gap-2">
+            <UButton
+              v-for="mins in [60, 1440, 10080]" :key="mins" type="button" size="sm" :disabled="saving" :aria-pressed="intervalMins === mins"
+              :color="intervalMins === mins ? 'primary' : 'neutral'" :variant="intervalMins === mins ? 'subtle' : 'outline'"
+              :label="t(`cron.preset.${mins}`)" @click="intervalMins = mins"
+            />
+          </div>
           <div class="grid gap-3 sm:grid-cols-2">
             <UFormField :label="t('cron.interval')" :description="t('cron.intervalHint')" required>
               <UInput v-model.number="intervalMins" type="number" min="1" max="43200" step="1" class="w-full" :disabled="saving" />
@@ -228,10 +232,10 @@ function dropStale() {
             <UButton v-if="notifiers.length" type="button" size="xs" color="neutral" variant="ghost" :label="t('cron.clearChannels')" :disabled="saving" @click="notifiers = []" />
           </fieldset>
           <UAlert v-if="fault" color="warning" variant="subtle" :title="t(`cron.${fault}`)" />
-          <div class="flex flex-wrap gap-2">
+          <div class="flex flex-wrap justify-end gap-2">
+            <UButton v-if="fault === 'conflict'" type="button" color="neutral" variant="outline" class="mr-auto" :label="t('cron.refresh')" @click="dropStale" />
+            <UButton type="button" color="neutral" variant="ghost" :label="t('common.cancel')" :disabled="saving" @click="editOpen = false" />
             <UButton type="submit" :label="t('common.save')" :loading="saving" :disabled="!limits || fault === 'conflict'" />
-            <UButton type="button" color="neutral" variant="outline" :label="t('common.cancel')" :disabled="saving" @click="editOpen = false" />
-            <UButton v-if="fault === 'conflict'" type="button" color="neutral" variant="ghost" :label="t('cron.refresh')" @click="dropStale" />
           </div>
         </form>
       </template>
@@ -242,10 +246,10 @@ function dropStale() {
         <div v-if="op" class="space-y-4">
           <p class="text-sm">{{ t(op.kind === 'remove' ? 'cron.removeConfirm' : 'cron.rotateConfirm', { name: op.job.name }) }}</p>
           <UAlert v-if="fault" color="warning" variant="subtle" :title="t(`cron.${fault}`)" />
-          <div class="flex flex-wrap gap-2">
+          <div class="flex flex-wrap justify-end gap-2">
+            <UButton v-if="fault === 'conflict'" color="neutral" variant="outline" class="mr-auto" :label="t('cron.refresh')" @click="dropStale" />
+            <UButton color="neutral" variant="ghost" :label="t('common.cancel')" :disabled="saving" @click="op = null" />
             <UButton :color="op.kind === 'remove' ? 'error' : 'primary'" :label="t(`cron.${op.kind}`)" :loading="saving" :disabled="fault === 'conflict'" @click="apply" />
-            <UButton color="neutral" variant="outline" :label="t('common.cancel')" :disabled="saving" @click="op = null" />
-            <UButton v-if="fault === 'conflict'" color="neutral" variant="ghost" :label="t('cron.refresh')" @click="dropStale" />
           </div>
         </div>
       </template>

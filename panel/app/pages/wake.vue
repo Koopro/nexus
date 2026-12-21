@@ -85,11 +85,11 @@ function menu(x: WakeTarget) {
     <template #body>
       <div class="mx-auto w-full max-w-4xl py-2">
         <section>
-          <h1 class="text-2xl font-semibold tracking-tight">
+          <h2 class="text-2xl font-semibold tracking-tight">
             <template v-if="!data">{{ t('common.loading') }}</template>
             <template v-else-if="!targets.length">{{ t('wake.headline.none') }}</template>
             <template v-else>{{ t('wake.headline.some', targets.length) }}</template>
-          </h1>
+          </h2>
           <p class="mt-1 text-muted">
             {{ t('wake.intro') }}
             <template v-if="scheduled"> {{ t('wake.scheduledCount', scheduled) }}</template>
@@ -135,7 +135,7 @@ function menu(x: WakeTarget) {
           <UIcon name="i-lucide-sunrise" class="size-7 text-muted" />
           <p class="mt-3 font-medium">{{ t('wake.empty') }}</p>
           <p class="mx-auto mt-1 max-w-md text-sm text-muted">{{ t('wake.emptyHint') }}</p>
-          <div class="mt-5 flex justify-center gap-2">
+          <div class="mt-5 flex flex-wrap justify-center gap-2">
             <UButton to="/network" icon="i-lucide-network" color="neutral" variant="outline" :label="t('wake.pickFromMap')" />
             <UButton icon="i-lucide-plus" :label="t('wake.addByHand')" @click="edit()" />
           </div>

@@ -204,7 +204,7 @@ const ports = computed(() =>
       <dl v-if="c" class="flex flex-wrap gap-x-10 gap-y-3 text-sm [&_dt]:text-xs [&_dt]:text-muted [&_dd]:mt-0.5">
         <div>
           <dt class="text-muted">{{ t('docker.detail.status') }}</dt>
-          <dd class="font-medium" :title="running ? new Date(c.State.StartedAt).toLocaleString() : undefined">
+          <dd class="font-medium" :title="running ? dateTime(Date.parse(c.State.StartedAt) / 1000) : undefined">
             {{ busy ? t(`docker.detail.busy.${busy}`) : running ? t('docker.detail.upFor', { time: formatUptime((Date.now() - Date.parse(c.State.StartedAt)) / 1000) }) : t('docker.detail.exited', { code: c.State.ExitCode }) }}
           </dd>
         </div>
@@ -279,9 +279,9 @@ const ports = computed(() =>
           <dt class="text-muted">{{ t('docker.detail.command') }}</dt>
           <dd class="font-mono break-all">{{ [...(c.Config.Entrypoint ?? []), ...(c.Config.Cmd ?? [])].join(' ') || '–' }}</dd>
           <dt class="text-muted">{{ t('docker.detail.created') }}</dt>
-          <dd>{{ new Date(c.Created).toLocaleString() }}</dd>
+          <dd>{{ dateTime(Date.parse(c.Created) / 1000) }}</dd>
           <dt class="text-muted">{{ t('docker.detail.started') }}</dt>
-          <dd>{{ running ? new Date(c.State.StartedAt).toLocaleString() : t('docker.detail.exitedLower', { code: c.State.ExitCode }) }}</dd>
+          <dd>{{ running ? dateTime(Date.parse(c.State.StartedAt) / 1000) : t('docker.detail.exitedLower', { code: c.State.ExitCode }) }}</dd>
           <dt class="text-muted">{{ t('docker.detail.restartPolicy') }}</dt>
           <dd>{{ t('docker.detail.restartedTimes', { policy: c.HostConfig.RestartPolicy?.Name || 'no', n: c.RestartCount }) }}</dd>
           <dt class="text-muted">{{ t('docker.detail.ports') }}</dt>

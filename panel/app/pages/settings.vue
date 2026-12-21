@@ -45,8 +45,7 @@ const stateOf = (id: string) => list.value.find((s) => s.node.id === id)
     <template #body>
       <div class="mx-auto w-full max-w-2xl space-y-8 py-2">
         <section>
-          <h1 class="text-2xl font-semibold tracking-tight">{{ t('nav.machines') }}</h1>
-          <p class="mt-1 text-muted">{{ t('machines.intro') }}</p>
+          <p class="text-muted">{{ t('machines.intro') }}</p>
 
           <ul class="mt-5 divide-y divide-default rounded-xl border border-default">
             <li v-for="n in nodes" :key="n.id" class="flex items-center gap-3 px-4 py-3">

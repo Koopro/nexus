@@ -1,17 +1,11 @@
 {
   "databases": {
     "title": "Databases",
-    "inventory": "Database overview",
-    "subtitle": "PostgreSQL and MongoDB across your Docker machines.",
+    "subtitle": "PostgreSQL and MongoDB on your machines.",
     "create": "New database",
     "chooseMachine": "Choose a machine and database template.",
     "machine": "Machine",
     "noMachines": "No reachable machine is currently returning a Docker inventory.",
-    "counts": {
-      "total": "Detected",
-      "running": "Running",
-      "notRunning": "Not ready"
-    },
     "search": "Name, stack or machine",
     "searchPlaceholder": "Search …",
     "type": "Database type",
@@ -41,6 +35,12 @@
     },
     "databasePrivate": "Private database",
     "databasePrivateHint": "No ports are published. The admin password is generated in the database container and kept in its persistent volume. It is never shown or sent to Nexus. Use a separate, least-privilege account for your application.",
-    "databaseMongoArch": "MongoDB needs a supported 64-bit x86 or ARM host, not a 32-bit Raspberry Pi installation."
+    "databaseMongoArch": "MongoDB needs a supported 64-bit x86 or ARM host, not a 32-bit Raspberry Pi installation.",
+    "headline": {
+      "ok": "All databases are running",
+      "notRunning": "{n} database is not running | {n} databases are not running",
+      "failing": "{n} database has a problem | {n} databases have a problem"
+    },
+    "runningOf": "{running} of {total} running"
   }
 }

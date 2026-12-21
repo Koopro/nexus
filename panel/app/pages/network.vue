@@ -62,7 +62,7 @@ const subtitle = computed(() => {
   if (scanning.value) return `${nets ? `${nets} · ` : ''}${t('network.scanningLower')}`
   if (!m.last_scan) return nets
   const when = relativeTime(m.last_scan * 1000, now.value)
-  return `${nets} · ${m.duration_ms ? t('network.scannedTook', { when, secs: formatNumber(m.duration_ms / 1000, 1) }) : t('network.scanned', { when })}`
+  return `${nets ? `${nets} · ` : ''}${m.duration_ms ? t('network.scannedTook', { when, secs: formatNumber(m.duration_ms / 1000, 1) }) : t('network.scanned', { when })}`
 })
 
 // ------------------------------------------------------------------------------------------
@@ -188,13 +188,13 @@ async function copy(v: string) {
     <template #body>
       <div class="mx-auto w-full max-w-7xl space-y-6 py-2">
         <section>
-          <h1 class="text-2xl font-semibold tracking-tight">
+          <h2 class="text-2xl font-semibold tracking-tight">
             <template v-if="!map">{{ t('network.loadingMap') }}</template>
             <template v-else-if="!devices.length && scanning">{{ t('network.looking') }}</template>
             <template v-else>
               {{ t('network.online', online.length) }}
             </template>
-          </h1>
+          </h2>
           <p class="mt-1 text-sm text-muted">
             <span class="num">{{ subtitle }}</span>
             <template v-if="offline.length"> · {{ t('network.offlineCount', { n: offline.length }) }}</template>
@@ -402,7 +402,7 @@ async function copy(v: string) {
           <div class="mb-3 flex flex-wrap items-center gap-2">
             <h2 class="mr-auto text-sm font-medium text-muted">{{ t('network.devices') }}</h2>
             <UTabs v-model="filter" :items="filterItems" :content="false" size="xs" color="neutral" variant="pill" />
-            <UInput ref="search" v-model="q" icon="i-lucide-search" :placeholder="t('network.searchPh')" size="sm" class="w-56">
+            <UInput ref="search" v-model="q" icon="i-lucide-search" :placeholder="t('network.searchPh')" :aria-label="t('network.searchPh')" size="sm" class="w-56">
               <template #trailing><UKbd value="/" /></template>
             </UInput>
           </div>

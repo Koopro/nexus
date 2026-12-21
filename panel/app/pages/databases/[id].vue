@@ -159,6 +159,7 @@ async function save() {
     <template #header>
       <UDashboardNavbar :title="t('databaseBrowser.title')">
         <template #leading>
+          <UDashboardSidebarCollapse />
           <UButton to="/databases" color="neutral" variant="ghost" icon="i-lucide-arrow-left" :aria-label="t('databases.title')" />
         </template>
         <template #right>
@@ -173,9 +174,9 @@ async function save() {
         <UAlert v-if="error && !editor" color="error" variant="subtle" :title="error" />
         <UAlert v-if="success" color="success" variant="subtle" :title="success" />
 
-        <UCard v-if="!connected" class="max-w-lg">
+        <UCard v-if="!connected" class="mx-auto max-w-lg">
           <template #header>
-            <h1 class="font-semibold">{{ t('databaseBrowser.connect') }} · {{ mongo ? 'MongoDB' : 'PostgreSQL' }}</h1>
+            <h2 class="font-semibold">{{ t('databaseBrowser.connect') }} · {{ mongo ? 'MongoDB' : 'PostgreSQL' }}</h2>
           </template>
           <form autocomplete="off" class="space-y-4" @submit.prevent="connect">
             <p class="text-sm text-muted">{{ t('databaseBrowser.accountHint') }}</p>

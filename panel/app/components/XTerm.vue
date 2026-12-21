@@ -94,7 +94,8 @@ defineExpose({ connect, disconnect, clear: () => term?.clear() })
 
 <template>
   <div class="flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-default bg-[#09090b] shadow-sm">
-    <div class="flex items-center gap-2 border-b border-zinc-800 px-3 py-1.5 text-xs text-zinc-400">
+    <!-- The terminal is black in light mode too, so its buttons use the dark colors. -->
+    <div class="dark flex items-center gap-2 border-b border-zinc-800 px-3 py-1.5 text-xs text-zinc-400">
       <span
         class="inline-block size-2 rounded-full"
         :class="{

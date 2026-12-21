@@ -37,16 +37,15 @@ const alertRows = computed(() => groupedAlertRows(visibleActive.value, groupDepe
 const visibleEvents = computed(() => filtered.value.history)
 const localFilter = computed(() => Boolean(view.value.machine) || view.value.status !== 'all')
 
-const unit = (m: AlertMetric) => (m === 'temperature' ? '°C' : '%')
 function value(m: AlertMetric, v: number) {
-  return hasThreshold(m) ? `${formatNumber(v)}${m === 'temperature' ? ' °C' : ' %'}` : ''
+  return !hasThreshold(m) ? '' : m === 'temperature' ? `${formatNumber(v)} °C` : formatPercent(v)
 }
 function headline(metric: AlertMetric, subject: string, firing: boolean) {
   return t(`alerts.${firing ? 'firing' : 'resolved'}.${metric}`, { subject })
 }
 function ruleTitle(r: AlertRule) {
   return hasThreshold(r.metric)
-    ? t(`alerts.rule.${r.metric}`, { n: formatNumber(r.threshold), unit: unit(r.metric) })
+    ? t(`alerts.rule.${r.metric}`, { value: value(r.metric, r.threshold) })
     : t(`alerts.rule.${r.metric}`)
 }
 function ruleScope(r: AlertRule) {
@@ -113,15 +112,16 @@ async function remove(id: string) {
         <section>
           <div class="flex items-center gap-2.5">
             <StatusDot :status="!data ? 'loading' : active.length ? 'error' : 'ok'" :live="true" />
-            <h1 class="text-2xl font-semibold tracking-tight">
+            <h2 class="text-2xl font-semibold tracking-tight">
               {{ !data ? t('common.loading') : active.length ? t('alerts.headline.active', active.length) : t('alerts.headline.calm') }}
-            </h1>
+            </h2>
           </div>
           <p class="mt-1 text-muted">{{ t('alerts.intro', { n: data?.interval ?? 30 }) }}</p>
 
           <UAlert v-if="error && !loading" class="mt-5" color="error" variant="subtle" icon="i-lucide-circle-x" :title="t('alerts.loadFailed')" :description="error" />
 
-          <AlertsSavedViews v-model="view" :machines="nodes" class="mt-4" />
+          <!-- Nothing to filter until something has happened. -->
+          <AlertsSavedViews v-if="active.length || events.length || localFilter" v-model="view" :machines="nodes" class="mt-5" />
           <p v-if="data && localFilter && !visibleActive.length && !visibleEvents.length" class="mt-4 text-sm text-muted">
             {{ t('alertViews.empty') }}
           </p>
@@ -203,7 +203,7 @@ async function remove(id: string) {
               <span class="min-w-0 flex-1 truncate">
                 <span class="font-medium">{{ e.machine_name }}</span> · {{ headline(e.metric, e.subject, e.firing) }}
               </span>
-              <span class="shrink-0 text-xs text-muted" :title="new Date(e.time * 1000).toLocaleString()">{{ ago(e.time) }}</span>
+              <span class="shrink-0 text-xs text-muted" :title="dateTime(e.time)">{{ ago(e.time) }}</span>
             </li>
           </ul>
         </section>

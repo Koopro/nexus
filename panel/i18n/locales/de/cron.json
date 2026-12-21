@@ -1,8 +1,6 @@
 {
   "cron": {
     "tab": "Cronjobs",
-    "kicker": "JOB-ÜBERWACHUNG",
-    "title": "Cronjob-Checks",
     "summary": "Überwache Jobs, die du bereits ausführst. Nexus empfängt das Ergebnis und erkennt, wenn eine Meldung ausbleibt.",
     "asOf": "Stand: {time}",
     "refresh": "Aktualisieren",
@@ -14,7 +12,7 @@
     "empty": "Keine Cronjob-Checks eingerichtet",
     "emptyHint": "Optional. Deine bestehenden Zeitpläne und Skripte funktionieren auch ohne Nexus.",
     "cadence": "Erwarteter Abstand",
-    "intervalValue": "{interval} Min. + {grace} Min. Puffer",
+    "intervalValue": "{interval} + {grace} Puffer",
     "lastReport": "Letzte Meldung",
     "never": "Noch keine Meldung",
     "nextDue": "Fällig bis",
@@ -48,6 +46,11 @@
       "current": "Aktuell",
       "failed": "Fehler gemeldet",
       "overdue": "Meldung überfällig"
+    },
+    "preset": {
+      "60": "Stündlich",
+      "1440": "Täglich",
+      "10080": "Wöchentlich"
     }
   }
 }

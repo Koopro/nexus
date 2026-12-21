@@ -3,7 +3,7 @@
     "hub": "Hub",
     "osUp": "{os} · läuft seit {up}",
     "connecting": "Verbinde…",
-    "disk": "Laufwerk",
+    "disk": "Platte",
     "memory": "RAM",
     "noAnswer": "Keine Antwort von diesem Gerät",
     "lastSeen": "Zuletzt gesehen {when}.",

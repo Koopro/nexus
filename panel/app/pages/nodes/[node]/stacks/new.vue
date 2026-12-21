@@ -89,7 +89,7 @@ watch(runner.open, (o) => {
               v-for="choice in templates"
               :key="choice"
               type="button"
-              :variant="template === choice ? 'solid' : 'outline'"
+              :variant="template === choice ? 'subtle' : 'outline'"
               :color="template === choice ? 'primary' : 'neutral'"
               :aria-pressed="template === choice"
               :label="t(`databases.databaseTemplates.${choice}`)"
@@ -107,8 +107,8 @@ watch(runner.open, (o) => {
         <template v-if="generated === null">
           <div class="space-y-2">
             <div class="flex flex-wrap gap-2">
-              <UButton type="button" icon="i-lucide-code-xml" :label="t('composeBuilder.visual.yaml')" :aria-pressed="!visualActive" :variant="visualActive ? 'outline' : 'solid'" :color="visualActive ? 'neutral' : 'primary'" @click="switchMode('yaml')" />
-              <UButton type="button" icon="i-lucide-layout-template" :label="t('composeBuilder.visual.mode')" :aria-pressed="visualActive" :variant="visualActive ? 'solid' : 'outline'" :color="visualActive ? 'primary' : 'neutral'" @click="switchMode('visual')" />
+              <UButton type="button" icon="i-lucide-code-xml" :label="t('composeBuilder.visual.yaml')" :aria-pressed="!visualActive" :variant="visualActive ? 'outline' : 'subtle'" :color="visualActive ? 'neutral' : 'primary'" @click="switchMode('yaml')" />
+              <UButton type="button" icon="i-lucide-layout-template" :label="t('composeBuilder.visual.mode')" :aria-pressed="visualActive" :variant="visualActive ? 'subtle' : 'outline'" :color="visualActive ? 'primary' : 'neutral'" @click="switchMode('visual')" />
             </div>
             <p class="text-sm text-muted">{{ t('composeBuilder.visual.modeHint') }}</p>
           </div>

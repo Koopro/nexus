@@ -150,7 +150,7 @@ async function revokeOthers() {
     <template #body>
       <div class="mx-auto w-full max-w-2xl space-y-10 py-2">
         <section v-if="me">
-          <h1 class="text-2xl font-semibold tracking-tight">{{ me.username }}</h1>
+          <h2 class="text-2xl font-semibold tracking-tight">{{ me.username }}</h2>
           <p class="mt-1 text-muted">
             {{ t('account.signedInAs', { role: t(`account.roles.${me.role}`) }) }}
             <span class="text-dimmed">· {{ t(`account.roleText.${me.role}`) }}</span>

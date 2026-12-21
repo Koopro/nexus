@@ -28,6 +28,8 @@ function clear() {
 }
 watch(node, clear, { flush: 'sync' })
 onBeforeUnmount(clear)
+// One read per chosen machine; nothing keeps polling.
+onMounted(() => watch(() => current.value?.id, (id) => { if (id) void inspect() }, { immediate: true }))
 
 const filters = ['noPlan', 'noSuccess', 'unknown', 'confirmed'] as const
 const filter = ref<CoverageStatus | 'all'>('all')
@@ -77,24 +79,21 @@ async function inspect() {
   <UDashboardPanel id="backup-coverage">
     <template #header>
       <UDashboardNavbar :title="t('backupCoverage.title')">
-        <template #leading><UDashboardSidebarCollapse /></template>
+        <template #leading>
+          <UDashboardSidebarCollapse />
+          <UButton to="/backups" icon="i-lucide-arrow-left" color="neutral" variant="ghost" :aria-label="t('common.back')" />
+        </template>
       </UDashboardNavbar>
     </template>
 
     <template #body>
       <div class="mx-auto w-full max-w-5xl space-y-5 py-2">
-        <div>
-          <UButton to="/backups" color="neutral" size="sm" variant="link" icon="i-lucide-arrow-left" class="mb-2 px-0" :label="t('backups.title')" />
-          <h1 class="text-2xl font-semibold tracking-tight">{{ t('backupCoverage.title') }}</h1>
-          <p class="mt-1 max-w-2xl text-sm text-muted">{{ t('backupCoverage.intro') }}</p>
-        </div>
+        <p class="max-w-2xl text-muted">{{ t('backupCoverage.intro') }}</p>
 
-        <section class="grid gap-3 rounded-xl border border-default bg-elevated/30 p-4 sm:grid-cols-[minmax(0,18rem)_auto] sm:items-end">
-          <UFormField :label="t('backupCoverage.machine')">
-            <USelect v-model="node" :items="nodeItems" :disabled="!nodeItems.length" class="w-full" :aria-label="t('backupCoverage.machine')" />
-          </UFormField>
-          <UButton color="primary" icon="i-lucide-scan" class="w-fit" :loading="loading" :disabled="!current" :label="t(snapshot ? 'backupCoverage.refresh' : 'backupCoverage.inspect')" @click="inspect" />
-        </section>
+        <div class="flex flex-wrap items-center gap-2">
+          <USelect v-model="node" :items="nodeItems" :disabled="!nodeItems.length" icon="i-lucide-server" class="min-w-48" :aria-label="t('backupCoverage.machine')" />
+          <UButton color="neutral" variant="outline" icon="i-lucide-refresh-cw" :loading="loading" :disabled="!current" :label="t('backupCoverage.refresh')" @click="inspect" />
+        </div>
 
         <UAlert v-if="inventoryUnavailable" color="warning" variant="subtle" icon="i-lucide-circle-help" :title="t('backupCoverage.inventoryUnavailable')" :description="t('backupCoverage.inventoryUnavailableDetail')" />
         <p v-else-if="loading" role="status" class="text-sm text-muted">{{ t('backupCoverage.loading') }}</p>

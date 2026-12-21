@@ -180,9 +180,9 @@ async function removeRegistry(r: RegistryRow) {
         </div>
 
         <div class="flex flex-wrap items-center gap-3">
-          <UInput v-model="q" icon="i-lucide-search" :placeholder="t('docker.filter')" class="w-full sm:w-64" />
+          <UInput v-model="q" icon="i-lucide-search" :placeholder="t('docker.filter')" :aria-label="t('docker.filter')" class="w-full sm:w-64" />
           <form v-if="canManage" class="flex gap-2" @submit.prevent="pull">
-            <UInput v-model="pullName" icon="i-lucide-download" :placeholder="t('docker.images.pullPlaceholder')" class="w-56 font-mono" />
+            <UInput v-model="pullName" icon="i-lucide-download" :placeholder="t('docker.images.pullPlaceholder')" :aria-label="t('docker.images.pull')" class="w-56 font-mono" />
             <UButton type="submit" color="neutral" variant="outline" :label="t('docker.images.pull')" :disabled="!pullName.trim()" />
           </form>
           <UButton v-if="canUpdate" icon="i-lucide-search" color="neutral" variant="outline" :label="t('composeBuilder.discovery.open')" @click="showDiscovery" />

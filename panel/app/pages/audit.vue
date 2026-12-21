@@ -5,6 +5,7 @@ definePageMeta({ role: 'admin' })
 
 const { t, te } = useI18n()
 const toast = useToast()
+const { nodes } = useNodes()
 
 const entries = ref<AuditEntry[]>([])
 const loading = ref(true)
@@ -46,13 +47,13 @@ function describe(e: AuditEntry): { title: string; detail?: string } {
   }
   const [method, path = ''] = (e.target ?? '').split(' ')
   const m = path.match(/^\/api\/nodes\/([^/]+)\/(.*)$/)
-  const node = m?.[1]
+  const node = m?.[1] && (nodes.value.find((n) => n.id === m[1])?.name ?? m[1])
   const rest = m?.[2] ?? path.replace(/^\/api\/(v1\/)?/, '')
   if (e.action === 'terminal') {
     return { title: rest === 'shell' ? t('audit.actions.shell') : t('audit.actions.exec'), detail: node }
   }
   const last = rest.split('/').pop() ?? ''
-  const verb = method === 'DELETE' ? t('audit.verbs.delete') : method === 'PUT' ? t('audit.verbs.change') : te(`audit.verbs.${last}`) ? t(`audit.verbs.${last}`) : method
+  const verb = method === 'DELETE' ? t('audit.verbs.delete') : method === 'PUT' ? t('audit.verbs.change') : te(`audit.verbs.${last}`) ? t(`audit.verbs.${last}`) : method === 'POST' ? t('audit.verbs.create') : method
   return { title: `${verb} · ${rest}`, detail: node }
 }
 </script>
@@ -71,8 +72,7 @@ function describe(e: AuditEntry): { title: string; detail?: string } {
     <template #body>
       <div class="mx-auto w-full max-w-4xl space-y-6 py-2">
         <section>
-          <h1 class="text-2xl font-semibold tracking-tight">{{ t('audit.title') }}</h1>
-          <p class="mt-1 text-muted">{{ t('audit.intro') }}</p>
+          <p class="text-muted">{{ t('audit.intro') }}</p>
         </section>
 
         <p v-if="!loading && !entries.length" class="rounded-xl border border-dashed border-default p-8 text-center text-sm text-muted">{{ t('audit.empty') }}</p>

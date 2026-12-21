@@ -81,7 +81,7 @@ async function prune() {
     <template #body>
       <div class="mx-auto w-full max-w-7xl space-y-5">
         <UAlert v-if="!canManage" color="neutral" variant="subtle" icon="i-lucide-lock" :title="t('docker.manageOff')" />
-        <UInput v-model="q" icon="i-lucide-search" :placeholder="t('docker.filter')" class="w-full sm:w-72" />
+        <UInput v-model="q" icon="i-lucide-search" :placeholder="t('docker.filter')" :aria-label="t('docker.filter')" class="w-full sm:w-72" />
         <UAlert v-if="vols.error.value" color="error" variant="subtle" icon="i-lucide-circle-alert" :title="vols.error.value" />
         <div v-else-if="vols.loading.value" class="space-y-2">
           <USkeleton v-for="i in 5" :key="i" class="h-14 rounded-lg" />

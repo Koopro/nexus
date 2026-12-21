@@ -1,8 +1,6 @@
 {
   "cron": {
     "tab": "Cron checks",
-    "kicker": "JOB MONITORING",
-    "title": "Cronjob checks",
     "summary": "Track jobs you already run. Nexus receives their result and detects when a report is late.",
     "asOf": "Checked at {time}",
     "refresh": "Refresh",
@@ -14,7 +12,7 @@
     "empty": "No Cron checks configured",
     "emptyHint": "Optional. Your existing schedules and scripts keep working without Nexus.",
     "cadence": "Expected interval",
-    "intervalValue": "{interval} min + {grace} min grace",
+    "intervalValue": "{interval} + {grace} grace",
     "lastReport": "Last report",
     "never": "No report yet",
     "nextDue": "Due by",
@@ -48,6 +46,11 @@
       "current": "Current",
       "failed": "Reported failure",
       "overdue": "Report overdue"
+    },
+    "preset": {
+      "60": "Hourly",
+      "1440": "Daily",
+      "10080": "Weekly"
     }
   }
 }

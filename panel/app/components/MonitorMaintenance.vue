@@ -102,16 +102,15 @@ const monitorItems = computed(() => props.monitors.map((m) => ({ value: m.id, la
 
 <template>
   <section>
-    <div class="flex flex-col items-start gap-3 sm:flex-row sm:justify-between">
-      <div>
-        <h1 class="text-xl font-semibold tracking-tight">{{ t('uptime.tabs.maintenance') }}</h1>
-        <p class="mt-1 max-w-prose text-sm text-muted">{{ t('uptime.maintenance.quickIntro') }}</p>
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="max-w-prose space-y-1 text-sm text-muted">
+        <p>{{ t('uptime.maintenance.quickIntro') }}</p>
+        <p>{{ t('uptime.maintenance.intro') }}</p>
       </div>
-      <UButton v-if="can('operator')" icon="i-lucide-bell-off" :label="t('uptime.maintenance.quickAdd')" :disabled="!monitorItems.length" @click="openQuick" />
-    </div>
-    <div class="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-default px-4 py-3">
-      <p class="text-xs text-muted">{{ t('uptime.maintenance.intro') }}</p>
-      <UButton v-if="can('operator')" icon="i-lucide-calendar-plus" color="neutral" variant="outline" size="sm" :label="t('uptime.maintenance.add')" @click="edit()" />
+      <div v-if="can('operator')" class="flex flex-wrap gap-2">
+        <UButton icon="i-lucide-calendar-plus" color="neutral" variant="outline" :label="t('uptime.maintenance.add')" @click="edit()" />
+        <UButton icon="i-lucide-bell-off" :label="t('uptime.maintenance.quickAdd')" :disabled="!monitorItems.length" @click="openQuick" />
+      </div>
     </div>
     <ul v-if="windows?.length" class="mt-4 divide-y divide-default rounded-xl border border-default">
       <li v-for="w in windows" :key="w.id" class="flex items-center gap-3 px-4 py-3">
@@ -189,7 +188,8 @@ const monitorItems = computed(() => props.monitors.map((m) => ({ value: m.id, la
                   :key="i"
                   size="sm"
                   :color="form.days.includes(i) ? 'primary' : 'neutral'"
-                  :variant="form.days.includes(i) ? 'solid' : 'outline'"
+                  :variant="form.days.includes(i) ? 'subtle' : 'outline'"
+                  :aria-pressed="form.days.includes(i)"
                   :label="d"
                   @click="toggleDay(i)"
                 />

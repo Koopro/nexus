@@ -1,7 +1,6 @@
 {
   "passport": {
     "tab": "Steckbrief",
-    "kicker": "DOCKER-DIENST",
     "title": "Dienst-Steckbrief",
     "summary": "Standort, Datenträger und bekannte Abhängigkeiten auf einen Blick.",
     "location": "Wo läuft der Dienst?",

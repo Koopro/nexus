@@ -1,8 +1,8 @@
 {
   "alertViews": {
-    "machine": "Maschine",
-    "statusLabel": "Alarmstatus",
-    "status": { "all": "Alle", "open": "Nur offen", "recovered": "Nur behoben" },
+    "machine": "Gerät",
+    "statusLabel": "Alert-Status",
+    "status": { "all": "Jeder Status", "open": "Nur offen", "recovered": "Nur behoben" },
     "reset": "Filter zurücksetzen",
     "save": "Ansicht speichern",
     "saved": "Gespeicherte Ansichten",
@@ -13,7 +13,7 @@
     "limit": "Bis zu {n} Ansichten sind möglich.",
     "unavailable": "Der Browserspeicher ist nicht verfügbar.",
     "removeNamed": "Ansicht {name} entfernen",
-    "missingMachine": "Maschine nicht verfügbar",
-    "empty": "Keine Alarme für diesen Filter."
+    "missingMachine": "Gerät nicht verfügbar",
+    "empty": "Keine Alerts für diesen Filter."
   }
 }

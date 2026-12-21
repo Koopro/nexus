@@ -144,7 +144,7 @@ const greeting = computed(() => {
         <template v-else>
           <div class="mb-5 flex flex-wrap items-end justify-between gap-4">
             <div>
-              <h1 class="text-2xl font-semibold tracking-tight">{{ greeting }}</h1>
+              <h2 class="text-2xl font-semibold tracking-tight">{{ greeting }}</h2>
               <p v-if="editing" class="mt-1 text-sm text-muted">{{ t('dashboard.editHint') }}</p>
             </div>
             <UButton v-if="editing && can('operator')" icon="i-lucide-import" color="neutral" variant="outline" size="sm" :label="t('homepageImport.title')" @click="homepageOpen = true" />

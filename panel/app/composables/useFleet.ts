@@ -6,6 +6,8 @@ export interface NodeState {
   containers: Container[] | null
   /** Keep cached rows but mark them unknown if the Docker list fails. */
   containersUnavailable?: boolean
+  /** Docker is switched off on this machine on purpose; that is not a problem to report. */
+  dockerOff?: boolean
   error: string | null
   /** Time of the last successful system read, ms. */
   seenAt: number | null
@@ -64,7 +66,7 @@ export function useFleet() {
       if (sys) {
         for (const d of sys.disks) {
           const pct = percentOf(d.total - d.available, d.total)
-          if (pct >= 90) out.push({ ...base, level: pct >= 95 ? 'error' : 'warning', title: tr('issues.diskFull', { disk: diskName(d.mount), pct: formatPercent(pct) }), to: `/nodes/${s.node.id}`, action: tr('issues.viewStorage') })
+          if (pct >= 90) out.push({ ...base, level: 'error', title: tr('issues.diskFull', { disk: diskName(d.mount), pct: formatPercent(Math.floor(pct)) }), to: `/nodes/${s.node.id}`, action: tr('issues.viewStorage') })
         }
         const mem = percentOf(sys.memory.used, sys.memory.total)
         if (mem >= 90) out.push({ ...base, level: 'warning', title: tr('issues.memory', { pct: formatPercent(mem) }), to: `/nodes/${s.node.id}`, action: tr('issues.viewDashboard') })
@@ -123,8 +125,13 @@ export function useFleetPoller() {
             .then((c) => {
               next.containers = c
               next.containersUnavailable = false
+              next.dockerOff = false
             })
-            .catch(() => { next.containersUnavailable = true })
+            .catch((e) => {
+              next.dockerOff = (e as { statusCode?: number }).statusCode === 403
+              next.containersUnavailable = !next.dockerOff
+              if (next.dockerOff) next.containers = null
+            })
         : Promise.resolve(),
     ])
     next.loading = false
@@ -140,7 +147,8 @@ export function useFleetPoller() {
   async function loop() {
     if (stopped) return
     if (document.visibilityState === 'visible') {
-      await Promise.all(nodes.value.map((n) => pollNode(n, tick % 3 === 0)))
+      await Promise.all(nodes.value.map((n) => // Ask a machine without Docker only now and then, in case it was switched on.
+        pollNode(n, tick % (states.value[n.id]?.dockerOff ? 75 : 3) === 0)))
       tick++
     }
     timer = setTimeout(loop, 4000)

@@ -1,8 +1,7 @@
 {
   "storageTrend": {
-    "title": "Speichertrend",
     "description": "Vergleicht bis zu 30 Minuten Messwerte in diesem Tab. Keine Vorhersage und keine Aufzeichnung im Hintergrund.",
-    "observe": "Beobachten",
+    "observe": "Trend beobachten",
     "limit": "Bis zu {n} Datenträger werden beobachtet.",
     "insufficient": "Noch kein belastbarer Verlauf",
     "removable": "Kein Verlauf für Wechseldatenträger",

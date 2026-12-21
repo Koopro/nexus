@@ -47,7 +47,14 @@
       "adopt": "Adopt",
       "reboot": "Reboot",
       "shutdown": "Shut down",
-      "pause_toggle": "Pause"
+      "pause_toggle": "Pause",
+      "create": "Create",
+      "run": "Run",
+      "restore": "Restore",
+      "test": "Test",
+      "send": "Send",
+      "rotate": "Replace key",
+      "check": "Check"
     }
   }
 }

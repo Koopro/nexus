@@ -95,11 +95,11 @@ const ranges = ['1h', '24h', '7d', '30d'] as const
           <section>
             <div class="flex items-center gap-2.5">
               <StatusDot :status="statusTone(m.status)" :live="m.status === 'up'" />
-              <h1 class="text-2xl font-semibold tracking-tight">{{ t(`uptime.statusHeadline.${m.status}`) }}</h1>
+              <h2 class="text-2xl font-semibold tracking-tight">{{ t(`uptime.statusHeadline.${m.status}`) }}</h2>
             </div>
             <p class="mt-1 flex items-center gap-1.5 text-muted">
               <UIcon :name="typeIcon(m.kind)" class="size-4" />
-              <span class="truncate font-mono text-sm">{{ m.target }}</span>
+              <span class="truncate font-mono text-sm">{{ monitorTarget(m) }}</span>
               <span class="text-dimmed">· {{ t('uptime.every', { n: m.interval }) }}</span>
             </p>
             <p v-if="m.message" class="mt-2 text-sm" :class="m.status === 'down' ? 'text-error' : 'text-muted'">

@@ -98,7 +98,8 @@ async function submit() {
                   :key="i"
                   size="sm"
                   :color="form.days.includes(i) ? 'primary' : 'neutral'"
-                  :variant="form.days.includes(i) ? 'solid' : 'outline'"
+                  :variant="form.days.includes(i) ? 'subtle' : 'outline'"
+                  :aria-pressed="form.days.includes(i)"
                   :label="d"
                   @click="toggleDay(i)"
                 />

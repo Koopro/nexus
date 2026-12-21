@@ -1,7 +1,7 @@
 {
   "preflight": {
     "title": "Update-Auswirkungen prüfen",
-    "intro": "Momentaufnahme dieser Maschine. Das Update beginnt erst nach deiner Bestätigung.",
+    "intro": "Momentaufnahme dieses Geräts. Das Update beginnt erst nach deiner Bestätigung.",
     "stack": "Stack",
     "requested": "Angeforderte Image-Referenzen",
     "rollback": "Image-Rollback ist kein Daten-Rollback",

@@ -74,7 +74,7 @@ async function runNow(p: BackupPlan) {
           <div>
             <div class="flex items-center gap-2.5">
               <StatusDot :status="tone" :live="true" />
-              <h1 class="text-2xl font-semibold tracking-tight">{{ headline }}</h1>
+              <h2 class="text-2xl font-semibold tracking-tight">{{ headline }}</h2>
             </div>
             <p v-if="list.length" class="mt-1 text-muted">{{ t('backups.count', list.length) }}</p>
           </div>

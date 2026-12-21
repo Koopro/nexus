@@ -84,7 +84,7 @@
       "interval": "Prüfen alle",
       "timeout": "Zeitlimit",
       "seconds": "Sekunden",
-      "retries": "Wiederholungen",
+      "retries": "Versuche",
       "retriesHelp": "Fehlversuche, bevor er als ausgefallen gilt.",
       "notify": "Benachrichtigen",
       "notifyNone": "Niemand",

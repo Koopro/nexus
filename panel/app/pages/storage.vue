@@ -52,6 +52,11 @@ const visible = computed(() => allDisks.value.filter(d => !attentionOnly.value |
 })))
 const critical = computed(() => allDisks.value.filter(d => d.level === 'critical').length)
 const warning = computed(() => allDisks.value.filter(d => d.level === 'warning').length)
+const headline = computed(() => !allDisks.value.length
+  ? t(loading.value ? 'common.loading' : 'storage.headline.none')
+  : critical.value ? t('storage.headline.critical', critical.value) : warning.value ? t('storage.headline.warning', warning.value) : t('storage.headline.ok'))
+const tone = computed(() => !allDisks.value.length ? (loading.value ? 'loading' : 'idle') : critical.value ? 'error' : warning.value ? 'warning' : 'ok')
+const views = computed(() => [{ label: t('storage.mounts'), value: 'mounts' }, { label: t('storage.docker'), value: 'docker' }])
 
 const readyNodes = computed(() => list.value
   .filter(s => !s.loading && !!s.system && !s.error && s.containers !== null && !s.containersUnavailable)
@@ -94,7 +99,7 @@ async function measure() {
 }
 
 const parts = ['images', 'containers', 'volumes', 'build_cache'] as const
-const colors = { normal: 'neutral', warning: 'warning', critical: 'error' } as const
+const colors = { warning: 'warning', critical: 'error' } as const
 const barColors = { normal: 'bg-inverted/65', warning: 'bg-warning', critical: 'bg-error' } as const
 </script>
 
@@ -109,43 +114,31 @@ const barColors = { normal: 'bg-inverted/65', warning: 'bg-warning', critical: '
     <template #body>
       <div class="mx-auto w-full max-w-5xl min-w-0 space-y-5 py-2">
         <section>
-          <h1 class="text-2xl font-semibold tracking-tight sm:text-3xl">{{ t('storage.overview') }}</h1>
-          <p class="mt-1 text-sm text-muted sm:text-base">{{ t('storage.subtitle') }}</p>
+          <div class="flex items-center gap-2.5">
+            <StatusDot :status="tone" :live="true" />
+            <h2 class="text-2xl font-semibold tracking-tight">{{ headline }}</h2>
+          </div>
+          <p class="mt-1 text-muted">
+            <template v-if="allDisks.length">{{ t('storage.count', allDisks.length) }} · </template>{{ t('storage.subtitle') }}
+          </p>
         </section>
 
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="inline-flex items-center gap-1 rounded-lg border border-default bg-elevated/50 p-1" :aria-label="t('storage.views')">
-            <UButton size="sm" color="neutral" :variant="normalView === 'mounts' ? 'subtle' : 'ghost'" :aria-pressed="normalView === 'mounts'" :label="t('storage.mounts')" @click="normalView = 'mounts'" />
-            <UButton size="sm" color="neutral" :variant="normalView === 'docker' ? 'subtle' : 'ghost'" :aria-pressed="normalView === 'docker'" :label="t('storage.docker')" @click="normalView = 'docker'" />
-          </div>
+          <UTabs v-model="normalView" :items="views" :content="false" size="sm" color="neutral" class="w-auto" :aria-label="t('storage.views')" />
           <UButton to="/backups" size="sm" variant="ghost" color="neutral" icon="i-lucide-archive" :label="t('storage.backupTargets')" />
         </div>
 
         <template v-if="normalView === 'mounts'">
-          <div class="grid grid-cols-3 divide-x divide-default rounded-xl border border-default">
-            <div v-for="stat in [{key:'count', count:allDisks.length}, {key:'warning',count:warning}, {key:'critical',count:critical}]" :key="stat.key" class="px-3 py-3 sm:px-5 sm:py-4">
-              <p class="text-xs text-muted sm:text-sm">{{ t(`storage.stats.${stat.key}`) }}</p>
-              <p class="num mt-1 text-2xl font-semibold tabular-nums" :class="stat.count && stat.key==='critical' ? 'text-error' : stat.count && stat.key==='warning' ? 'text-warning' : ''">
-                {{ !allDisks.length && (loading || nodeUnknown) ? '–' : stat.count }}
-              </p>
+          <div class="space-y-2">
+            <div class="flex flex-wrap items-center gap-x-5 gap-y-3">
+              <USelect v-model="machine" :items="machineItems" icon="i-lucide-server" :aria-label="t('storage.machineFilter')" />
+              <USwitch v-model="attentionOnly" :label="t('storage.onlyAttention')" />
+              <USwitch v-model="trendEnabled" :label="t('storageTrend.observe')" />
             </div>
-          </div>
-
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <USelect v-model="machine" :items="machineItems" :aria-label="t('storage.machineFilter')" />
-            <USwitch v-model="attentionOnly" :label="t('storage.onlyAttention')" />
-          </div>
-
-          <div class="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-default bg-elevated/30 px-4 py-3">
-            <div class="min-w-0 flex-1 basis-52">
-              <div class="flex items-center gap-2 font-medium">
-                <UIcon name="i-lucide-chart-no-axes-combined" class="size-4 shrink-0 text-muted" />
-                <p>{{ t('storageTrend.title') }}</p>
-              </div>
-              <p class="mt-1 text-xs text-muted">{{ t('storageTrend.description') }}</p>
-              <p v-if="trendEnabled && allDisks.length > MAX_TREND_DISKS" class="mt-1 text-xs text-muted">{{ t('storageTrend.limit', { n: MAX_TREND_DISKS }) }}</p>
-            </div>
-            <USwitch v-model="trendEnabled" :label="t('storageTrend.observe')" />
+            <p v-if="trendEnabled" class="text-xs text-muted">
+              {{ t('storageTrend.description') }}
+              <template v-if="allDisks.length > MAX_TREND_DISKS">{{ t('storageTrend.limit', { n: MAX_TREND_DISKS }) }}</template>
+            </p>
           </div>
 
           <UAlert v-if="nodeUnknown" color="warning" variant="subtle" icon="i-lucide-circle-alert" :title="t('storage.unavailableCount', nodeUnknown)" />
@@ -174,7 +167,8 @@ const barColors = { normal: 'bg-inverted/65', warning: 'bg-warning', critical: '
                 </div>
                 <p class="mt-1 text-xs text-muted">{{ t('storage.free', { bytes: formatBytes(entry.available) }) }}</p>
               </div>
-              <UBadge class="justify-self-end" :color="colors[entry.level]" size="sm" variant="subtle">{{ t(`storage.level.${entry.level}`) }}</UBadge>
+              <!-- Color and a label only where a disk needs a look. -->
+              <UBadge v-if="entry.level !== 'normal'" class="justify-self-end" :color="colors[entry.level]" size="sm" variant="subtle">{{ t(`storage.level.${entry.level}`) }}</UBadge>
             </li>
           </ul>
           <p v-else class="rounded-xl border border-dashed border-default px-4 py-8 text-center text-sm text-muted">

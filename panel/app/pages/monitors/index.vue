@@ -17,6 +17,9 @@ const tabs = computed(() => [
   { label: t('uptime.tabs.pages'), value: 'pages', icon: 'i-lucide-radio-tower' },
 ])
 
+const toolbar = useTemplateRef<HTMLElement>('toolbar')
+useActiveTabInView(toolbar, tab)
+
 const list = computed(() => monitors.value ?? [])
 const counts = computed(() => ({
   up: list.value.filter((m) => m.status === 'up').length,
@@ -57,8 +60,10 @@ async function saved(m: Monitor) {
           <UButton v-if="tab === 'monitors'" icon="i-lucide-plus" :label="t('uptime.add')" @click="add" />
         </template>
       </UDashboardNavbar>
-      <UDashboardToolbar class="overflow-x-auto overflow-y-hidden">
-        <UTabs v-model="tab" :items="tabs" :content="false" variant="link" size="sm" />
+      <UDashboardToolbar class="py-0">
+        <div ref="toolbar" class="nx-scroll-x min-w-0 flex-1 overflow-x-auto pt-1.5 pb-px">
+          <UTabs v-model="tab" :items="tabs" :content="false" variant="link" size="sm" class="w-max min-w-full" />
+        </div>
       </UDashboardToolbar>
     </template>
 
@@ -68,7 +73,7 @@ async function saved(m: Monitor) {
           <section>
             <div class="flex items-center gap-2.5">
               <StatusDot :status="tone" :live="true" />
-              <h1 class="text-2xl font-semibold tracking-tight">{{ headline }}</h1>
+              <h2 class="text-2xl font-semibold tracking-tight">{{ headline }}</h2>
             </div>
             <p v-if="list.length" class="mt-1 text-muted">
               {{ t('uptime.counts', { up: counts.up, total: list.length }) }}
@@ -90,7 +95,7 @@ async function saved(m: Monitor) {
                   </p>
                   <p class="flex items-center gap-1 truncate text-xs text-muted">
                     <UIcon :name="typeIcon(m.kind)" class="size-3 shrink-0" />
-                    <span class="truncate" :class="m.status === 'down' ? 'text-error' : ''">{{ m.status === 'down' ? m.message : m.target }}</span>
+                    <span class="truncate" :class="m.status === 'down' ? 'text-error' : ''">{{ m.status === 'down' ? m.message : monitorTarget(m) }}</span>
                   </p>
                 </div>
                 <UptimeBars :beats="m.beats" :slots="40" class="col-span-3 md:col-span-1" :class="m.status === 'paused' ? 'opacity-40 grayscale' : ''" />

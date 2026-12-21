@@ -52,9 +52,21 @@
       "stop": "Stoppen",
       "start": "Starten",
       "starting": "Startet",
-      "verb": { "start": "Startet", "stop": "Stoppt", "restart": "Startet neu" },
-      "did": { "start": "{name} gestartet", "stop": "{name} gestoppt", "restart": "{name} neu gestartet" },
-      "failed": { "start": "{name} konnte nicht starten", "stop": "{name} konnte nicht stoppen", "restart": "{name} konnte nicht neu starten" },
+      "verb": {
+        "start": "Startet",
+        "stop": "Stoppt",
+        "restart": "Startet neu"
+      },
+      "did": {
+        "start": "{name} gestartet",
+        "stop": "{name} gestoppt",
+        "restart": "{name} neu gestartet"
+      },
+      "failed": {
+        "start": "{name} konnte nicht starten",
+        "stop": "{name} konnte nicht stoppen",
+        "restart": "{name} konnte nicht neu starten"
+      },
       "openPort": "{url} öffnen",
       "logsOf": "Logs von {name}",
       "consoleIn": "Konsole in {name}",
@@ -82,8 +94,16 @@
       "upFor": "Läuft seit {time}",
       "exited": "Beendet mit Code {code}",
       "ofLimit": "({pct} vom Limit)",
-      "busy": { "start": "Startet…", "stop": "Stoppt…", "restart": "Startet neu…" },
-      "tabs": { "logs": "Logs", "console": "Konsole", "details": "Details" },
+      "busy": {
+        "start": "Startet…",
+        "stop": "Stoppt…",
+        "restart": "Startet neu…"
+      },
+      "tabs": {
+        "logs": "Logs",
+        "console": "Konsole",
+        "details": "Details"
+      },
       "consoleOff": "Container-Konsolen sind auf diesem Gerät ausgeschaltet",
       "notRunning": "{name} läuft nicht",
       "startToConsole": "Starte ihn, um eine Konsole darin zu öffnen.",
@@ -124,7 +144,12 @@
       "command": "Befehl",
       "commandHint": "Leer lassen für den Standard des Images",
       "restart": "Neustart",
-      "restartOptions": { "no": "Nie", "always": "Immer", "unless-stopped": "Außer gestoppt", "on-failure": "Bei Fehler" },
+      "restartOptions": {
+        "no": "Nie",
+        "always": "Immer",
+        "unless-stopped": "Außer gestoppt",
+        "on-failure": "Bei Fehler"
+      },
       "ports": "Ports",
       "portsHint": "Host-Port → Container-Port",
       "hostPort": "Host",
@@ -169,7 +194,11 @@
       "composeMissingHint": "Stacks brauchen es. Installiere das Paket docker-compose-plugin (gehört zu Dockers offiziellen Paketen) und lade neu.",
       "running": "{running} von {total} laufen",
       "notDeployed": "Nicht gestartet",
-      "origin": { "nexus": "Nexus", "portainer": "Aus Portainer", "external": "Woanders gestartet" },
+      "origin": {
+        "nexus": "Nexus",
+        "portainer": "Aus Portainer",
+        "external": "Woanders gestartet"
+      },
       "services": "keine Dienste | 1 Dienst | {n} Dienste",
       "name": "Name des Stacks",
       "nameHint": "Kleinbuchstaben, Ziffern, - und _",
@@ -297,6 +326,18 @@
       "ip": "Feste IP",
       "noContainers": "Keine Container",
       "builtinNote": "Kommt mit Docker"
+    },
+    "status": {
+      "up": "Läuft seit {time}",
+      "running": "Läuft",
+      "exited": "Beendet",
+      "restarting": "Startet neu",
+      "created": "Angelegt",
+      "dead": "Abgestürzt",
+      "paused": "pausiert",
+      "healthy": "gesund",
+      "unhealthy": "nicht gesund",
+      "starting": "Prüfung startet"
     }
   }
 }

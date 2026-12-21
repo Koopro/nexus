@@ -47,7 +47,7 @@ function onMove(e: PointerEvent) {
 }
 const hoverLeft = computed(() => (hover.value == null ? 0 : (x(hover.value, props.times.length) / W) * 100))
 function clock(t: number) {
-  return new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+  return new Date(t * 1000).toLocaleTimeString(intlLocale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 }
 </script>
 

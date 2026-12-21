@@ -1,8 +1,7 @@
 {
   "storage": {
     "title": "Storage",
-    "overview": "Storage overview",
-    "subtitle": "Available space across your machines, with Docker usage on demand.",
+    "subtitle": "Docker usage on demand",
     "views": "Storage view",
     "mounts": "Filesystems",
     "docker": "Docker usage",
@@ -10,13 +9,7 @@
     "allMachines": "All machines",
     "machineFilter": "Select machine",
     "onlyAttention": "Only 80% or higher",
-    "stats": {
-      "count": "Filesystems",
-      "warning": "Nearly full",
-      "critical": "Critical"
-    },
     "level": {
-      "normal": "Healthy",
       "warning": "Nearly full",
       "critical": "Critical"
     },
@@ -38,6 +31,13 @@
       "volumes": "Volumes",
       "build_cache": "Build cache"
     },
-    "reclaimable": "Docker estimates {bytes} reclaimable"
+    "reclaimable": "Docker estimates {bytes} reclaimable",
+    "headline": {
+      "ok": "Plenty of space everywhere",
+      "warning": "{n} filesystem is getting full | {n} filesystems are getting full",
+      "critical": "{n} filesystem is almost full | {n} filesystems are almost full",
+      "none": "No storage data"
+    },
+    "count": "{n} filesystem | {n} filesystems"
   }
 }

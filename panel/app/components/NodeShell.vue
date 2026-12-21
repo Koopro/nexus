@@ -15,6 +15,8 @@ const status = computed(() => {
 const running = computed(() => state.value?.containers?.filter((c) => c.state === 'running').length)
 
 const { can } = useMe()
+const toolbar = useTemplateRef<HTMLElement>('toolbar')
+useActiveTabInView(toolbar)
 const tabs = computed(() => [
   { label: t('node.tabs.dashboard'), icon: 'i-lucide-gauge', to: `/nodes/${props.node}`, exact: true },
   { label: t('machineTimeline.tab'), icon: 'i-lucide-history', to: `/nodes/${props.node}/timeline` },
@@ -42,7 +44,9 @@ const tabs = computed(() => [
     <template #right><slot name="right" /></template>
   </UDashboardNavbar>
   <UDashboardToolbar class="py-0">
-    <UNavigationMenu :items="tabs" highlight class="-mx-1 min-w-0 flex-1 overflow-x-auto" :ui="{ list: 'min-w-max', item: 'shrink-0', link: 'py-3 whitespace-nowrap', linkLabel: 'overflow-visible' }" />
+    <div ref="toolbar" class="nx-scroll-x -mx-1 min-w-0 flex-1 overflow-x-auto">
+      <UNavigationMenu :items="tabs" highlight class="w-max min-w-full" :ui="{ list: 'min-w-max', item: 'shrink-0', link: 'py-3 whitespace-nowrap', linkLabel: 'overflow-visible' }" />
+    </div>
     <slot name="toolbar" />
   </UDashboardToolbar>
 </template>

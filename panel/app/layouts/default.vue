@@ -143,6 +143,7 @@ const searchGroups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => [
     items: nodes.value.flatMap((n) => [
       { label: n.name, suffix: t('node.tabs.dashboard'), icon: 'i-lucide-gauge', to: `/nodes/${n.id}` },
       { label: n.name, suffix: t('node.tabs.containers'), icon: 'i-lucide-container', to: `/nodes/${n.id}/containers` },
+      { label: n.name, suffix: t('docker.tabs.stacks'), icon: 'i-lucide-layers', to: `/nodes/${n.id}/stacks` },
       ...(can('admin') ? [{ label: n.name, suffix: t('node.tabs.terminal'), icon: 'i-lucide-square-terminal', to: `/nodes/${n.id}/terminal` }] : []),
     ]),
   },
@@ -152,7 +153,7 @@ const searchGroups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => [
     items: list.value.flatMap((s) =>
       (s.containers ?? []).map((c) => ({
         label: c.name,
-        suffix: `${s.node.name} · ${c.state}`,
+        suffix: `${s.node.name} · ${dockerState(c.state)}`,
         icon: 'i-lucide-box',
         to: `/nodes/${s.node.id}/containers/${c.id}`,
       })),
@@ -166,6 +167,8 @@ const searchGroups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => [
       { label: t('nav.dashboard'), icon: 'i-lucide-layout-dashboard', to: '/dashboard' },
       { label: t('uptime.add'), icon: 'i-lucide-activity', to: '/monitors' },
       { label: t('alerts.title'), icon: 'i-lucide-bell-ring', to: '/alerts' },
+      { label: t('databases.title'), icon: 'i-lucide-database', to: '/databases' },
+      { label: t('storage.title'), icon: 'i-lucide-hard-drive', to: '/storage' },
       { label: t('backups.title'), icon: 'i-lucide-archive', to: '/backups' },
       { label: t('nav.networkMap'), icon: 'i-lucide-network', to: '/network' },
       { label: t('wake.nav'), icon: 'i-lucide-sunrise', to: '/wake' },

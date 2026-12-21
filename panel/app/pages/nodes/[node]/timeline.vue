@@ -7,7 +7,7 @@ import { TIMELINE_LIMIT, TIMELINE_SOURCES, timelineRows, visibleTimeline } from 
 
 const route = useRoute()
 const node = computed(() => String(route.params.node))
-const { t, locale } = useI18n()
+const { t } = useI18n()
 const hours = ref<TimelineHours>(24)
 const filter = ref<TimelineFilter>('all')
 const zone = ref<'local' | 'utc'>('local')
@@ -50,7 +50,7 @@ onMounted(() => watch([node, revision], async ([machine], _, cleanup) => {
 const allRows = computed(() => timelineRows(node.value, histories.value))
 const result = computed(() => visibleTimeline(allRows.value, clock.value, hours.value, filter.value))
 const future = computed(() => allRows.value.some(row => Number.isSafeInteger(row.t) && row.t > clock.value))
-const formatter = computed(() => new Intl.DateTimeFormat(locale.value, {
+const formatter = computed(() => new Intl.DateTimeFormat(intlLocale(), {
   day: '2-digit', month: 'short', year: 'numeric',
   hour: '2-digit', minute: '2-digit', second: '2-digit',
   ...(zone.value === 'utc' ? { timeZone: 'UTC' } : {}),
@@ -74,18 +74,16 @@ const sourceIcons: Record<TimelineSource, string> = {
     <template #header><NodeShell :node="node" /></template>
     <template #body>
       <section class="mx-auto w-full max-w-5xl space-y-5 py-2">
-        <header class="flex flex-wrap items-start justify-between gap-3">
-          <div class="space-y-1">
-            <h1 class="text-2xl font-semibold tracking-tight">{{ t('machineTimeline.title') }}</h1>
-            <p class="text-sm text-muted">{{ t('machineTimeline.intro') }}</p>
-          </div>
-          <UButton icon="i-lucide-refresh-cw" color="neutral" variant="outline" :loading="loading" :label="t('machineTimeline.refresh')" @click="revision++" />
+        <header>
+          <h2 class="text-2xl font-semibold tracking-tight">{{ t('machineTimeline.title') }}</h2>
+          <p class="mt-1 text-muted">{{ t('machineTimeline.intro') }}</p>
         </header>
 
-        <div class="grid grid-cols-2 gap-3 rounded-xl border border-default bg-elevated/30 p-3 sm:grid-cols-3">
-          <UFormField :label="t('machineTimeline.period')"><USelect v-model="hours" :items="hourItems" class="w-full" /></UFormField>
-          <UFormField :label="t('machineTimeline.kind')"><USelect v-model="filter" :items="sourceItems" class="w-full" /></UFormField>
-          <UFormField :label="t('machineTimeline.zoneLabel')" class="col-span-2 sm:col-span-1"><USelect v-model="zone" :items="zoneItems" class="w-full" /></UFormField>
+        <div class="flex flex-wrap items-center gap-2">
+          <USelect v-model="hours" :items="hourItems" icon="i-lucide-calendar" :aria-label="t('machineTimeline.period')" />
+          <USelect v-model="filter" :items="sourceItems" icon="i-lucide-list-filter" :aria-label="t('machineTimeline.kind')" />
+          <USelect v-model="zone" :items="zoneItems" icon="i-lucide-globe" :aria-label="t('machineTimeline.zoneLabel')" />
+          <UButton class="ml-auto" icon="i-lucide-refresh-cw" color="neutral" variant="ghost" :loading="loading" :aria-label="t('machineTimeline.refresh')" @click="revision++" />
         </div>
 
         <UAlert v-if="unavailable.length" icon="i-lucide-circle-alert" color="warning" variant="subtle"

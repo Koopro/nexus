@@ -43,7 +43,15 @@ const rows = computed(() => list.value.flatMap((s) => (s.containers ?? []).flatM
 })).sort((a, b) => a.node.localeCompare(b.node) || a.name.localeCompare(b.name)))
 
 const running = computed(() => rows.value.filter(r => r.state === 'running').length)
-const attention = computed(() => rows.value.length - running.value)
+const failing = computed(() => rows.value.filter(r => r.state === 'unhealthy').length)
+const headline = computed(() => {
+  if (loading.value && !rows.value.length) return t('common.loading')
+  if (!rows.value.length) return t('databases.empty')
+  if (failing.value) return t('databases.headline.failing', failing.value)
+  return running.value === rows.value.length ? t('databases.headline.ok') : t('databases.headline.notRunning', rows.value.length - running.value)
+})
+const tone = computed(() => loading.value && !rows.value.length ? 'loading' : !rows.value.length ? 'idle'
+  : failing.value ? 'error' : running.value === rows.value.length ? 'ok' : 'warning')
 const matches = computed(() => {
   const term = q.value.trim().toLowerCase()
   return rows.value.filter(r => (format.value === 'all' || format.value === r.engine)
@@ -69,29 +77,27 @@ function create(engine: DatabaseEngine) {
     <template #header>
       <UDashboardNavbar :title="t('databases.title')">
         <template #leading><UDashboardSidebarCollapse /></template>
+        <template #right>
+          <UButton v-if="can('operator')" icon="i-lucide-plus" :label="t('databases.create')" @click="openCreate" />
+        </template>
       </UDashboardNavbar>
     </template>
 
     <template #body>
       <div class="mx-auto w-full max-w-5xl space-y-6 py-2">
-        <section class="flex flex-wrap items-end justify-between gap-3">
-          <div class="min-w-0">
-            <h1 class="text-2xl font-semibold tracking-tight">{{ t('databases.inventory') }}</h1>
-            <p class="mt-1 text-sm text-muted">{{ t('databases.subtitle') }}</p>
+        <section>
+          <div class="flex items-center gap-2.5">
+            <StatusDot :status="tone" :live="true" />
+            <h2 class="text-2xl font-semibold tracking-tight">{{ headline }}</h2>
           </div>
-          <UButton v-if="can('operator')" icon="i-lucide-plus" :label="t('databases.create')" @click="openCreate" />
+          <p class="mt-1 text-muted">
+            <template v-if="rows.length">{{ t('databases.runningOf', { running, total: rows.length }) }} · </template>{{ t('databases.subtitle') }}
+          </p>
         </section>
-
-        <div class="grid grid-cols-3 divide-x divide-default rounded-xl border border-default bg-default">
-          <div v-for="stat in [{ key: 'total', count: rows.length }, { key: 'running', count: running }, { key: 'notRunning', count: attention }]" :key="stat.key" class="px-3 py-3 sm:px-5 sm:py-4">
-            <p class="text-xs leading-tight text-muted sm:text-sm">{{ t(`databases.counts.${stat.key}`) }}</p>
-            <p class="num mt-1 text-2xl font-semibold tabular-nums">{{ loading && !rows.length ? '–' : stat.count }}</p>
-          </div>
-        </div>
 
         <UAlert v-if="unknownNodes" color="warning" variant="subtle" icon="i-lucide-circle-alert" :title="t('databases.sourcesUnavailable', unknownNodes)" />
         <section class="space-y-3">
-          <div class="flex flex-wrap items-center gap-2">
+          <div v-if="rows.length" class="flex flex-wrap items-center gap-2">
             <UInput v-model="q" icon="i-lucide-search" :aria-label="t('databases.search')" :placeholder="t('databases.searchPlaceholder')" class="min-w-36 flex-1 sm:flex-none" />
             <USelect v-model="format" :items="formats" :aria-label="t('databases.type')" />
           </div>
@@ -117,11 +123,14 @@ function create(engine: DatabaseEngine) {
           <USkeleton v-else-if="loading && !rows.length" class="h-24 rounded-xl" />
           <div v-else class="rounded-xl border border-dashed border-default px-5 py-10 text-center">
             <UIcon name="i-lucide-database" class="size-6 text-dimmed" />
-            <p class="mt-2 font-medium">{{ t(rows.length ? 'databases.noResults' : 'databases.empty') }}</p>
-            <p v-if="!rows.length" class="mt-1 text-sm text-muted">{{ t('databases.emptyHint') }}</p>
+            <p v-if="rows.length" class="mt-2 font-medium">{{ t('databases.noResults') }}</p>
+            <template v-else>
+              <p class="mx-auto mt-2 max-w-md text-sm text-muted">{{ t('databases.emptyHint') }}</p>
+              <UButton v-if="can('operator')" class="mt-4" icon="i-lucide-plus" :label="t('databases.create')" @click="openCreate" />
+            </template>
           </div>
         </section>
-        <p class="text-xs text-muted">{{ t('databases.statusNote') }}</p>
+        <p v-if="rows.length" class="text-xs text-muted">{{ t('databases.statusNote') }}</p>
       </div>
 
       <UModal v-model:open="createOpen" :title="t('databases.create')" :description="t('databases.chooseMachine')">

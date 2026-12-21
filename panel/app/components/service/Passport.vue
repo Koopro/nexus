@@ -160,8 +160,7 @@ const volumeRows = computed(() => props.volumes.map(volume => ({
   <div class="space-y-4 pb-5">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div>
-        <p class="mb-1 text-[11px] font-semibold tracking-widest text-primary uppercase">{{ t('passport.kicker') }}</p>
-        <h1 class="text-xl font-semibold">{{ t('passport.title') }}</h1>
+        <h2 class="text-xl font-semibold">{{ t('passport.title') }}</h2>
         <p class="mt-1 max-w-prose text-sm text-muted">{{ t('passport.summary') }}</p>
       </div>
       <div class="flex flex-wrap gap-2">
@@ -172,7 +171,7 @@ const volumeRows = computed(() => props.volumes.map(volume => ({
 
     <div class="grid gap-3 sm:grid-cols-2">
       <section class="min-w-0 space-y-3 rounded-xl border border-default p-4">
-        <h2 class="flex items-center gap-2 text-sm font-semibold"><UIcon name="i-lucide-server" class="size-4 text-primary" />{{ t('passport.location') }}</h2>
+        <h2 class="flex items-center gap-2 text-sm font-semibold"><UIcon name="i-lucide-server" class="size-4 text-muted" />{{ t('passport.location') }}</h2>
         <dl class="space-y-2 text-sm">
           <div class="flex flex-wrap justify-between gap-x-2">
             <dt class="text-muted">{{ t('passport.machine') }}</dt>
@@ -186,7 +185,7 @@ const volumeRows = computed(() => props.volumes.map(volume => ({
       </section>
 
       <section class="min-w-0 space-y-3 rounded-xl border border-default p-4">
-        <h2 class="flex items-center gap-2 text-sm font-semibold"><UIcon name="i-lucide-hard-drive" class="size-4 text-primary" />{{ t('passport.backups') }}</h2>
+        <h2 class="flex items-center gap-2 text-sm font-semibold"><UIcon name="i-lucide-hard-drive" class="size-4 text-muted" />{{ t('passport.backups') }}</h2>
         <p v-if="!mountsKnown" class="text-sm text-muted">{{ t('passport.mountsUnknown') }}</p>
         <p v-else-if="!volumeRows.length" class="text-sm text-muted">{{ t('passport.noVolumes') }}</p>
         <ul v-else class="space-y-2">
@@ -213,7 +212,7 @@ const volumeRows = computed(() => props.volumes.map(volume => ({
     <template v-else>
       <div class="grid gap-3 sm:grid-cols-2">
         <section v-for="group in relationGroups" :key="group.title" class="min-w-0 space-y-2 rounded-xl border border-default p-4">
-          <h2 class="flex items-center gap-2 text-sm font-semibold"><UIcon name="i-lucide-network" class="size-4 text-primary" />{{ group.title }}</h2>
+          <h2 class="flex items-center gap-2 text-sm font-semibold"><UIcon name="i-lucide-network" class="size-4 text-muted" />{{ group.title }}</h2>
           <p v-if="!group.targets.length" class="text-sm text-muted">{{ group.empty }}</p>
           <ul v-else class="space-y-1">
             <li v-for="link in group.links" :key="linkKey(link.target)" class="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-lg bg-elevated/45 px-3 py-2">
@@ -231,7 +230,7 @@ const volumeRows = computed(() => props.volumes.map(volume => ({
       <p class="text-xs text-muted">{{ t('passport.dependencyHint') }}</p>
 
       <section v-if="!edit" class="space-y-2 rounded-xl border border-default p-4">
-        <h2 class="flex items-center gap-2 text-sm font-semibold"><UIcon name="i-lucide-file-text" class="size-4 text-primary" />{{ t('passport.note') }}</h2>
+        <h2 class="flex items-center gap-2 text-sm font-semibold"><UIcon name="i-lucide-file-text" class="size-4 text-muted" />{{ t('passport.note') }}</h2>
         <p class="whitespace-pre-wrap break-words text-sm" :class="{ 'text-muted': !metadata.passport?.note }">{{ metadata.passport?.note || t('passport.noNote') }}</p>
       </section>
       <form v-else ref="editor" class="space-y-4 rounded-xl border border-default p-4" @submit.prevent="save">

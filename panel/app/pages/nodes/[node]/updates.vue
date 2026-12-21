@@ -222,13 +222,14 @@ function toggleNotifier(id: string, on: boolean) {
             <div class="space-y-5 px-5 py-4" :class="{ 'opacity-60': !form.enabled }">
               <div class="flex flex-wrap items-end gap-x-8 gap-y-4">
                 <UFormField :label="t('updates.schedule.days')">
-                  <div class="flex gap-1">
+                  <div class="flex flex-wrap gap-1">
                     <UButton
                       v-for="(d, i) in days"
                       :key="i"
                       size="sm"
                       :color="form.days.includes(i) ? 'primary' : 'neutral'"
-                      :variant="form.days.includes(i) ? 'solid' : 'outline'"
+                      :variant="form.days.includes(i) ? 'subtle' : 'outline'"
+                      :aria-pressed="form.days.includes(i)"
                       :label="d"
                       class="min-w-11 justify-center"
                       :disabled="!canManage"
@@ -247,7 +248,7 @@ function toggleNotifier(id: string, on: boolean) {
                 <UCheckbox v-model="form.cleanup" :label="t('updates.schedule.cleanup')" :disabled="!canManage" />
                 <div class="flex items-center gap-2 text-sm">
                   <span>{{ t('updates.schedule.verifyBefore') }}</span>
-                  <UInput v-model.number="form.verify_secs" type="number" min="5" max="600" class="w-20" :disabled="!canManage" />
+                  <UInput v-model.number="form.verify_secs" type="number" min="5" max="600" class="w-20 shrink-0" :aria-label="t('updates.schedule.verifyBefore')" :disabled="!canManage" />
                   <span>{{ t('updates.schedule.verifyAfter') }}</span>
                 </div>
               </div>

@@ -9,7 +9,7 @@ const color = computed(() => usageColor(props.value))
     <div class="flex items-baseline justify-between gap-2">
       <span class="truncate text-xs text-muted">{{ label }}</span>
       <span class="num shrink-0 font-medium" :class="[size === 'lg' ? 'text-base' : 'text-sm', color === 'error' ? 'text-error' : color === 'warning' ? 'text-warning' : '']">
-        {{ formatPercent(value) }}
+        {{ formatPercent(Math.floor(value)) }}
       </span>
     </div>
     <div class="mt-1.5 h-1 overflow-hidden rounded-full bg-accented/60">

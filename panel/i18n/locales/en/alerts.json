@@ -37,10 +37,10 @@
       "container": "Container stopped or unhealthy"
     },
     "rule": {
-      "cpu": "CPU above {n}{unit}",
-      "memory": "Memory above {n}{unit}",
-      "disk": "Disk fuller than {n}{unit}",
-      "temperature": "Hotter than {n}{unit}",
+      "cpu": "CPU above {value}",
+      "memory": "Memory above {value}",
+      "disk": "Disk fuller than {value}",
+      "temperature": "Hotter than {value}",
       "offline": "Machine offline",
       "container": "Container stopped or unhealthy"
     },

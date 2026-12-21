@@ -164,8 +164,7 @@ const published = computed(() => {
     <template #body>
       <div class="mx-auto w-full max-w-2xl space-y-6 py-2">
         <section>
-          <h1 class="text-2xl font-semibold tracking-tight">{{ t('selfupdate.title') }}</h1>
-          <p class="mt-1 text-muted">{{ t('selfupdate.intro') }}</p>
+          <p class="text-muted">{{ t('selfupdate.intro') }}</p>
         </section>
 
         <UAlert v-if="loadError" color="error" variant="subtle" icon="i-lucide-circle-alert" :title="t('common.requestFailed')" :description="loadError" />

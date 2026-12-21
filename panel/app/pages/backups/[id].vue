@@ -144,9 +144,9 @@ const menu = computed(() => [
           <section>
             <div class="flex items-center gap-2.5">
               <StatusDot :status="planTone(p)" :live="true" />
-              <h1 class="text-2xl font-semibold tracking-tight">
+              <h2 class="text-2xl font-semibold tracking-tight">
                 {{ p.running ? t('backups.running') : p.last ? (p.last.ok ? t('backups.lastOk', { when: relativeTime(p.last.finished * 1000) }) : t('backups.lastFailed')) : t('backups.never') }}
-              </h1>
+              </h2>
             </div>
             <p v-if="p.last && !p.last.ok" class="mt-1 text-error">{{ p.last.error }}</p>
             <p class="mt-1 text-muted">

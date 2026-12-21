@@ -223,10 +223,10 @@ function dot(state: string) {
             <ul v-else class="divide-y divide-default overflow-hidden rounded-xl border border-default">
               <li v-for="c in stack.containers" :key="c.id">
                 <NuxtLink :to="`/nodes/${node}/containers/${c.id}`" class="group flex items-center gap-4 px-4 py-2.5 transition hover:bg-elevated/30">
-                  <StatusDot :status="dot(c.state)" :label="c.state" />
+                  <StatusDot :status="dot(c.state)" :label="dockerState(c.state)" />
                   <span class="min-w-0 flex-1 truncate">
                     <span class="font-medium group-hover:text-primary">{{ c.service || c.name }}</span>
-                    <span class="text-sm text-muted"> · {{ c.status }}</span>
+                    <span class="text-sm text-muted"> · {{ dockerStatus(c.status) }}</span>
                   </span>
                   <span class="hidden truncate font-mono text-xs text-dimmed md:inline">{{ c.image }}</span>
                 </NuxtLink>

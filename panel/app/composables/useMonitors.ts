@@ -160,3 +160,10 @@ export function typeIcon(type: string): string {
     } as Record<string, string>
   )[type] ?? 'i-lucide-activity'
 }
+
+/** What a monitor checks, for display. The hub names containers by machine id; show the machine's name. */
+export function monitorTarget(m: Monitor): string {
+  if (m.kind !== 'docker' || !m.container) return m.target
+  const { nodes } = useNodes()
+  return `${m.container} · ${nodes.value.find((n) => n.id === m.node)?.name ?? m.node}`
+}

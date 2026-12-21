@@ -1,11 +1,10 @@
 {
   "backupCoverage": {
     "title": "Backup-Abdeckung",
-    "intro": "Vergleiche Docker-Volumes einer Maschine mit ihren Backup-Plänen und den aufgezeichneten Läufen.",
-    "machine": "Maschine",
-    "inspect": "Bestand prüfen",
+    "intro": "Vergleiche Docker-Volumes eines Geräts mit ihren Backup-Plänen und den aufgezeichneten Läufen.",
+    "machine": "Gerät",
     "refresh": "Erneut prüfen",
-    "waiting": "Wähle eine Maschine und prüfe ihren aktuellen Bestand. Es läuft keine Abfrage im Hintergrund.",
+    "waiting": "Wähle ein Gerät, um seine Volumes zu prüfen.",
     "loading": "Volumes und Backup-Pläne werden abgefragt …",
     "inventoryUnavailable": "Docker-Bestand nicht verfügbar",
     "inventoryUnavailableDetail": "Ohne erreichbare Docker-Inventarliste lässt sich die Abdeckung nicht prüfen.",
@@ -16,7 +15,7 @@
     "volumes": "Docker-Volumes",
     "filter": "Nach Status filtern",
     "all": "Alle Status",
-    "empty": "Auf dieser Maschine wurden keine Docker-Volumes gemeldet.",
+    "empty": "Auf diesem Gerät wurden keine Docker-Volumes gemeldet.",
     "noMatch": "Keine Volumes mit diesem Status.",
     "showMore": "Mehr Volumes anzeigen",
     "morePlans": "Weitere Pläne: {count}",

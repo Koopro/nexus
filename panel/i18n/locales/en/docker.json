@@ -52,9 +52,21 @@
       "stop": "Stop",
       "start": "Start",
       "starting": "Starting",
-      "verb": { "start": "Starting", "stop": "Stopping", "restart": "Restarting" },
-      "did": { "start": "{name} started", "stop": "{name} stopped", "restart": "{name} restarted" },
-      "failed": { "start": "Couldn't start {name}", "stop": "Couldn't stop {name}", "restart": "Couldn't restart {name}" },
+      "verb": {
+        "start": "Starting",
+        "stop": "Stopping",
+        "restart": "Restarting"
+      },
+      "did": {
+        "start": "{name} started",
+        "stop": "{name} stopped",
+        "restart": "{name} restarted"
+      },
+      "failed": {
+        "start": "Couldn't start {name}",
+        "stop": "Couldn't stop {name}",
+        "restart": "Couldn't restart {name}"
+      },
       "openPort": "Open {url}",
       "logsOf": "Logs of {name}",
       "consoleIn": "Console in {name}",
@@ -82,8 +94,16 @@
       "upFor": "Up {time}",
       "exited": "Exited with code {code}",
       "ofLimit": "({pct} of limit)",
-      "busy": { "start": "Starting…", "stop": "Stopping…", "restart": "Restarting…" },
-      "tabs": { "logs": "Logs", "console": "Console", "details": "Details" },
+      "busy": {
+        "start": "Starting…",
+        "stop": "Stopping…",
+        "restart": "Restarting…"
+      },
+      "tabs": {
+        "logs": "Logs",
+        "console": "Console",
+        "details": "Details"
+      },
       "consoleOff": "Container consoles are turned off on this node",
       "notRunning": "{name} isn't running",
       "startToConsole": "Start it to open a console inside.",
@@ -124,7 +144,12 @@
       "command": "Command",
       "commandHint": "Leave empty to use the image's default",
       "restart": "Restart",
-      "restartOptions": { "no": "Never", "always": "Always", "unless-stopped": "Unless stopped", "on-failure": "On failure" },
+      "restartOptions": {
+        "no": "Never",
+        "always": "Always",
+        "unless-stopped": "Unless stopped",
+        "on-failure": "On failure"
+      },
       "ports": "Ports",
       "portsHint": "Host port → container port",
       "hostPort": "Host",
@@ -169,7 +194,11 @@
       "composeMissingHint": "Stacks need it. Install the docker-compose-plugin package (part of Docker's official packages), then reload.",
       "running": "{running} of {total} running",
       "notDeployed": "Not deployed",
-      "origin": { "nexus": "Nexus", "portainer": "From Portainer", "external": "Started elsewhere" },
+      "origin": {
+        "nexus": "Nexus",
+        "portainer": "From Portainer",
+        "external": "Started elsewhere"
+      },
       "services": "no services | 1 service | {n} services",
       "name": "Stack name",
       "nameHint": "Lowercase letters, digits, - and _",
@@ -297,6 +326,18 @@
       "ip": "Fixed IP",
       "noContainers": "No containers",
       "builtinNote": "Comes with Docker"
+    },
+    "status": {
+      "up": "Up {time}",
+      "running": "Running",
+      "exited": "Exited",
+      "restarting": "Restarting",
+      "created": "Created",
+      "dead": "Dead",
+      "paused": "paused",
+      "healthy": "healthy",
+      "unhealthy": "unhealthy",
+      "starting": "health check starting"
     }
   }
 }

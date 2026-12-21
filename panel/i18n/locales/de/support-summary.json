@@ -7,7 +7,7 @@
     "excluded": "Nicht enthalten: Namen, Adressen, Zugangsdaten, Umgebungsvariablen oder Rohprotokolle.",
     "preview": "Vorschau der JSON-Datei",
     "download": "JSON herunterladen",
-    "unavailable": "Maschine nicht erreichbar",
+    "unavailable": "Gerät nicht erreichbar",
     "partial": "Die Zusammenfassung markiert fehlende Angaben als unbekannt.",
     "retry": "Erneut versuchen"
   }

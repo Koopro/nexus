@@ -2,7 +2,7 @@
   "alertViews": {
     "machine": "Machine",
     "statusLabel": "Alert status",
-    "status": { "all": "All", "open": "Open only", "recovered": "Recovered only" },
+    "status": { "all": "Any status", "open": "Open only", "recovered": "Recovered only" },
     "reset": "Clear filters",
     "save": "Save view",
     "saved": "Saved views",

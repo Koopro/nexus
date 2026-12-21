@@ -23,6 +23,14 @@ Everything below is optional and off the main path: nothing changes for a machin
 - **Nexus updates:** hold single machines back from a fleet rollout; rollback now restores the
   whole native package (binary, panel, install bundle and installer); a redacted diagnostic
   export per machine.
+- **Panel polish:** databases and storage open with a plain verdict ("2 filesystems are almost
+  full") instead of counters, backup coverage loads on its own, cron checks have hourly, daily and
+  weekly presets, and the tabs of a machine scroll to the open one on phones. Container status
+  text is translated, hints and timestamps have more contrast, and German says "Gerät" everywhere.
+- A disk at 90% now counts as a problem on the overview too, as it already did on the storage page.
+- Fixed: the terminal's Disconnect button was black on black in light mode; buttons, weekdays and
+  the user list ran out of the screen on phones; a machine with Docker switched off was reported
+  as "Docker status unavailable".
 - Fixed: Update failed with "the release has no SHA256SUMS" when the hub checked while a
   release was still being built. The page now says the release is being built, the hub checks
   again after ten minutes, Update checks once more before it starts, and *Check now* is always

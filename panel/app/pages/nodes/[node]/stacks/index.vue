@@ -43,7 +43,7 @@ function originLabel(s: StackRow) {
           :title="t('docker.stacks.composeMissing')"
           :description="t('docker.stacks.composeMissingHint')"
         />
-        <UInput v-model="q" icon="i-lucide-search" :placeholder="t('docker.filter')" class="w-full sm:w-72" />
+        <UInput v-model="q" icon="i-lucide-search" :placeholder="t('docker.filter')" :aria-label="t('docker.filter')" class="w-full sm:w-72" />
 
         <UAlert v-if="list.error.value" color="error" variant="subtle" icon="i-lucide-circle-alert" :title="list.error.value" />
         <div v-else-if="list.loading.value" class="space-y-2">

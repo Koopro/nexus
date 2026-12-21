@@ -133,15 +133,14 @@ function menu(u: User): DropdownMenuItem[][] {
     <template #body>
       <div class="mx-auto w-full max-w-3xl space-y-6 py-2">
         <section>
-          <h1 class="text-2xl font-semibold tracking-tight">{{ t('users.title') }}</h1>
-          <p class="mt-1 text-muted">{{ t('users.intro') }}</p>
+          <p class="text-muted">{{ t('users.intro') }}</p>
         </section>
 
         <ul class="divide-y divide-default rounded-xl border border-default">
           <li v-if="loading" class="px-4 py-6 text-center text-sm text-muted">{{ t('common.loading') }}</li>
           <li v-for="u in users" :key="u.id" class="flex flex-wrap items-center gap-3 px-4 py-3" :class="u.disabled ? 'opacity-60' : ''">
             <UAvatar :alt="u.username" size="md" />
-            <div class="min-w-0 flex-1">
+            <div class="min-w-0 flex-1 max-sm:basis-[calc(100%-3rem)]">
               <p class="flex items-center gap-2 font-medium">
                 <span class="truncate">{{ u.username }}</span>
                 <UBadge v-if="u.id === me?.id" color="neutral" variant="subtle" size="sm" :label="t('users.you')" />
@@ -160,7 +159,7 @@ function menu(u: User): DropdownMenuItem[][] {
               :model-value="u.role"
               :items="roleItems"
               size="sm"
-              class="w-36"
+              class="w-36 max-sm:ml-11 max-sm:mr-auto"
               :color="roleColor(u.role)"
               :aria-label="t('users.role')"
               @update:model-value="(r) => r !== u.role && edit(u, { role: r }, t('users.roleChanged', { name: u.username, role: t(`account.roles.${r}`) }))"

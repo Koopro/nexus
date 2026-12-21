@@ -22,6 +22,7 @@ function go() {
       class="w-full"
       :disabled="editing"
       :placeholder="$t('dashboard.search.placeholder', { engine: engine.name })"
+      :aria-label="$t('dashboard.search.placeholder', { engine: engine.name })"
     />
   </form>
 </template>

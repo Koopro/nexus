@@ -47,7 +47,14 @@
       "adopt": "Übernehmen",
       "reboot": "Neustarten",
       "shutdown": "Herunterfahren",
-      "pause_toggle": "Pausieren"
+      "pause_toggle": "Pausieren",
+      "create": "Anlegen",
+      "run": "Ausführen",
+      "restore": "Wiederherstellen",
+      "test": "Testen",
+      "send": "Senden",
+      "rotate": "Schlüssel ersetzen",
+      "check": "Prüfen"
     }
   }
 }

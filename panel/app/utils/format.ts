@@ -32,7 +32,13 @@ export function formatUptime(secs: number | undefined | null): string {
   const m = Math.floor((secs % 3600) / 60)
   if (d) return tr('format.uptimeDays', { d, h })
   if (h) return tr('format.uptimeHours', { h, m })
-  return tr('format.uptimeMinutes', { m })
+  return tr('format.uptimeMinutes', { m: m || '< 1' })
+}
+
+/** A length of time in its largest whole unit: 86400 is "1 day", 5400 is "90 minutes". */
+export function formatDuration(secs: number): string {
+  const [size, unit] = ([[86400, 'day'], [3600, 'hour'], [60, 'minute']] as const).find(([n]) => secs >= n && secs % n === 0) ?? [1, 'second']
+  return new Intl.NumberFormat(intlLocale(), { style: 'unit', unit, unitDisplay: 'long' }).format(secs / size)
 }
 
 export function percentOf(used: number, total: number): number {

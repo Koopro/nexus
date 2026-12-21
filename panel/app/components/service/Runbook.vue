@@ -81,7 +81,7 @@ async function save() {
     <div class="flex flex-wrap items-start justify-between gap-2">
       <div>
         <h2 id="runbook-title" class="flex items-center gap-2 text-sm font-semibold">
-          <UIcon name="i-lucide-book-open-check" class="size-4 text-primary" />{{ t('runbook.title') }}
+          <UIcon name="i-lucide-book-open-check" class="size-4 text-muted" />{{ t('runbook.title') }}
         </h2>
         <p v-if="editing || (loaded && !runbook)" class="mt-1 text-xs text-muted">{{ t('runbook.intro') }}</p>
       </div>

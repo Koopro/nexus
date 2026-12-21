@@ -49,9 +49,9 @@ const monitorItems = computed(() => props.monitors.map((m) => ({ value: m.id, la
 
 <template>
   <section>
-    <div class="flex items-start gap-4">
-      <p class="flex-1 text-sm text-muted">{{ t('uptime.pages.intro') }}</p>
-      <UButton icon="i-lucide-plus" color="neutral" variant="outline" :label="t('uptime.pages.add')" @click="edit()" />
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <p class="max-w-prose text-sm text-muted">{{ t('uptime.pages.intro') }}</p>
+      <UButton icon="i-lucide-plus" :label="t('uptime.pages.add')" @click="edit()" />
     </div>
     <ul v-if="pages?.length" class="mt-4 divide-y divide-default rounded-xl border border-default">
       <li v-for="p in pages" :key="p.id" class="flex items-center gap-3 px-4 py-3">

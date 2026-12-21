@@ -2,7 +2,7 @@
   "machineTimeline": {
     "tab": "Zeitachse",
     "title": "Was hat sich geändert?",
-    "intro": "Aufgezeichnete Ereignisse für diese Maschine, neueste zuerst.",
+    "intro": "Aufgezeichnete Ereignisse für dieses Gerät, neueste zuerst.",
     "refresh": "Aktualisieren",
     "period": "Zeitraum",
     "kind": "Kategorie",
@@ -15,7 +15,7 @@
     "incomplete": "Zeitachse nicht vollständig",
     "missing": "Nicht geladen: {sources}. Versuch es mit „Aktualisieren“ nochmal.",
     "capped": "Es werden die neuesten {n} Treffer angezeigt. Mit den Filtern kannst du die Auswahl eingrenzen.",
-    "future": "Zeitstempel in der Zukunft sind ausgeblendet. Wenn ein Eintrag fehlt, prüfe die Uhr der Maschine.",
+    "future": "Zeitstempel in der Zukunft sind ausgeblendet. Wenn ein Eintrag fehlt, prüfe die Uhr des Geräts.",
     "empty": "Keine Ereignisse für diese Auswahl",
     "emptyTip": "Wähle einen längeren Zeitraum oder eine andere Kategorie.",
     "noLoadedEvents": "Keine Treffer in den erreichbaren Quellen",

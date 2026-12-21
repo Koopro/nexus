@@ -50,6 +50,12 @@
 :root:not(.dark) {
   --ui-primary: var(--ui-color-primary-600);
   --ui-warning: var(--ui-color-warning-600);
+  /* Quiet text is still text: keep hints and timestamps at 4.5:1 or better. */
+  --ui-text-dimmed: var(--ui-color-neutral-500);
+  --ui-text-muted: var(--ui-color-neutral-600);
+}
+.dark {
+  --ui-text-dimmed: color-mix(in oklab, var(--ui-color-neutral-400) 55%, var(--ui-color-neutral-500));
 }
 
 body {
@@ -75,6 +81,24 @@ body {
 /* A list that scrolls inside a fixed tile fades out instead of cutting a row in half. */
 .nx-fade-bottom {
   mask-image: linear-gradient(to bottom, #000 calc(100% - 1.5rem), transparent);
+}
+
+/* Sideways tab bars: fade the edge that has more tabs behind it. Browsers without scroll-driven
+   animations just show no fade. */
+@property --nx-l { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --nx-r { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@keyframes nx-edges {
+  0% { --nx-l: 0px; --nx-r: 2rem; }
+  10%, 90% { --nx-l: 2rem; --nx-r: 2rem; }
+  100% { --nx-l: 2rem; --nx-r: 0px; }
+}
+.nx-scroll-x { scrollbar-width: none; }
+@supports (animation-timeline: scroll()) {
+  .nx-scroll-x {
+    mask-image: linear-gradient(to right, transparent, #000 var(--nx-l), #000 calc(100% - var(--nx-r)), transparent);
+    animation: nx-edges linear both;
+    animation-timeline: scroll(self inline);
+  }
 }
 
 /* Clickable cards: a small lift on hover, pressed back down on click. */

@@ -102,17 +102,13 @@ function remove(name: string) {
 </script>
 
 <template>
-  <div class="space-y-3 rounded-xl border border-default p-3 sm:p-4">
-    <div class="flex flex-wrap items-end gap-2">
-      <UFormField :label="t('alertViews.machine')" class="min-w-36 flex-1">
-        <USelect :model-value="filter.machine || ALL_MACHINES" :items="machineItems" class="w-full" @update:model-value="setMachine" />
-      </UFormField>
-      <UFormField :label="t('alertViews.statusLabel')" class="min-w-36 flex-1">
-        <USelect :model-value="filter.status" :items="statuses" class="w-full" @update:model-value="setStatus" />
-      </UFormField>
+  <div class="space-y-3">
+    <div class="flex flex-wrap items-center gap-2">
+      <USelect :model-value="filter.machine || ALL_MACHINES" :items="machineItems" icon="i-lucide-server" class="min-w-36 max-sm:flex-1" :aria-label="t('alertViews.machine')" @update:model-value="setMachine" />
+      <USelect :model-value="filter.status" :items="statuses" icon="i-lucide-list-filter" class="min-w-36 max-sm:flex-1" :aria-label="t('alertViews.statusLabel')" @update:model-value="setStatus" />
       <div class="flex flex-wrap gap-2">
         <UButton v-if="nonDefault" icon="i-lucide-filter-x" color="neutral" variant="ghost" :label="t('alertViews.reset')" @click="reset" />
-        <UButton v-if="key" icon="i-lucide-bookmark-plus" color="neutral" variant="outline" :label="t('alertViews.save')" :disabled="!nonDefault" @click="start" />
+        <UButton v-if="key && nonDefault" icon="i-lucide-bookmark-plus" color="neutral" variant="outline" :label="t('alertViews.save')" @click="start" />
       </div>
     </div>
 

@@ -96,7 +96,7 @@ function portLink(p: string) {
     <template #body>
       <div class="mx-auto w-full max-w-7xl space-y-5">
         <div class="flex flex-wrap items-center gap-3">
-          <UInput ref="search" v-model="q" icon="i-lucide-search" :placeholder="t('docker.containers.filter')" class="w-full sm:w-72">
+          <UInput ref="search" v-model="q" icon="i-lucide-search" :placeholder="t('docker.containers.filter')" :aria-label="t('docker.containers.filter')" class="w-full sm:w-72">
             <template #trailing><UKbd value="/" /></template>
           </UInput>
           <UTabs v-model="filter" :items="filterItems" :content="false" size="sm" color="neutral" class="w-auto" />
@@ -120,12 +120,12 @@ function portLink(p: string) {
           </header>
           <ul class="divide-y divide-default">
             <li v-for="c in g.items" :key="c.id" class="group flex items-center gap-4 px-4 py-3 transition hover:bg-elevated/30">
-              <StatusDot :status="pending[c.id] ? 'loading' : dot(c)" :label="c.state" />
+              <StatusDot :status="pending[c.id] ? 'loading' : dot(c)" :label="dockerState(c.state)" />
               <NuxtLink :to="`/nodes/${node}/containers/${c.id}`" class="min-w-0 flex-1">
                 <p class="truncate font-medium group-hover:text-primary">{{ c.compose_service && g.name ? c.compose_service : c.name }}</p>
                 <p class="truncate text-sm" :class="containerHealth(c) === 'failed' ? 'text-error' : 'text-muted'">
                   <template v-if="pending[c.id]">{{ t(`docker.containers.verb.${pending[c.id]}`) }}…</template>
-                  <template v-else>{{ c.status }}</template>
+                  <template v-else>{{ dockerStatus(c.status) }}</template>
                   <span class="hidden font-mono text-xs text-dimmed md:inline"> · {{ c.image }}</span>
                 </p>
               </NuxtLink>

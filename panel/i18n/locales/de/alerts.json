@@ -11,12 +11,12 @@
       "calm": "Alle Geräte sind in Ordnung",
       "active": "{n} Alert ist aktiv | {n} Alerts sind aktiv"
     },
-    "since": "seit {when}",
+    "since": "begann {when}",
     "rules": "Regeln",
     "grouping": {
-      "toggle": "Verknüpfte Alarme gruppieren",
+      "toggle": "Verknüpfte Alerts gruppieren",
       "hint": "Nur Ansicht. Meldungen und Verlauf bleiben unverändert.",
-      "related": "{n} verknüpfter Dienstalarm | {n} verknüpfte Dienstalarme"
+      "related": "{n} verknüpfter Dienst-Alert | {n} verknüpfte Dienst-Alerts"
     },
     "history": "Letzte Alerts",
     "allMachines": "Alle Geräte",
@@ -37,10 +37,10 @@
       "container": "Container gestoppt oder unhealthy"
     },
     "rule": {
-      "cpu": "CPU über {n}{unit}",
-      "memory": "Arbeitsspeicher über {n}{unit}",
-      "disk": "Platte voller als {n}{unit}",
-      "temperature": "Heißer als {n}{unit}",
+      "cpu": "CPU über {value}",
+      "memory": "Arbeitsspeicher über {value}",
+      "disk": "Platte voller als {value}",
+      "temperature": "Heißer als {value}",
       "offline": "Gerät offline",
       "container": "Container gestoppt oder unhealthy"
     },

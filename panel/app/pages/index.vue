@@ -35,7 +35,7 @@ const issueCount = (id: string) => issues.value.filter((i) => i.node === id).len
         <section>
           <div class="flex items-center gap-2.5">
             <StatusDot :status="tone" :live="true" />
-            <h1 class="text-2xl font-semibold tracking-tight text-balance">{{ headline }}</h1>
+            <h2 class="text-2xl font-semibold tracking-tight text-balance">{{ headline }}</h2>
           </div>
           <p class="mt-1 text-muted">
             {{ t('overview.online', { online, total: nodes.length }) }} ·

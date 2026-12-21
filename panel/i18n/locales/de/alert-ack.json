@@ -1,1 +1,1 @@
-{"alertAck":{"owner":"In Arbeit: {name}","clear":"Zurücknehmen","claim":"Ich kümmere mich","changed":"Der Alarm hat sich geändert. Ansicht aktualisiert.","failed":"Alarm konnte nicht quittiert werden."}}
+{"alertAck":{"owner":"In Arbeit: {name}","clear":"Zurücknehmen","claim":"Ich kümmere mich","changed":"Der Alert hat sich geändert. Ansicht aktualisiert.","failed":"Alert konnte nicht quittiert werden."}}

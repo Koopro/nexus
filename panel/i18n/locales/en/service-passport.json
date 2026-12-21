@@ -1,7 +1,6 @@
 {
   "passport": {
     "tab": "Service info",
-    "kicker": "DOCKER SERVICE",
     "title": "Service passport",
     "summary": "See where the service runs, where its data lives, and what it relies on.",
     "location": "Where does it run?",
