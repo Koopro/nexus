@@ -46,18 +46,27 @@ The optional product-level restore drill (N02) is a separate, manual product fea
 | N11 | Independent Nexus heartbeat | Who notices when the hub itself goes offline? | Pilot · opt-in monitor preset |
 | N12 | Visual Compose configurator | Can I configure and start a real stack without writing YAML from scratch? | Implemented · initial visual draft builder |
 | N13 | Image discovery | Which Docker Hub image should I use for this service? | Implemented · optional public Hub metadata |
-| N14 | Quick notification-only maintenance | Can I restart a machine without silencing its checks? | Approved |
-| N15 | Grouped incident view | Which container alerts belong with a reported host outage? | Approved |
-| N16 | Service runbooks | What do I check first during a service outage? | Approved |
-| N17 | Backup coverage | Which Docker volumes have no matching plan or recorded successful run? | Approved |
-| N18 | Saved views | Can I return to a filtered view in one click? | Approved |
-| N19 | Node rollout hold | Which Nexus machines should the next fleet update skip? | Approved |
-| N20 | Storage usage trend | Which filesystem is filling fastest? | Approved |
-| N21 | Compare saved Compose vs. live | Is my running stack different from its saved plan? | Approved |
-| N22 | Acknowledge active alerts | Is someone already handling this incident? | Approved |
-| N23 | Stack live logs | Where did this multi-container problem first appear? | Approved |
-| N24 | Homepage label import | Can I reuse my app shortcuts instead of entering them again? | Approved |
-| N25 | Cronjob check-in | Did this scheduled script finish, fail, or never run? | Approved |
+| N14 | Quick notification-only maintenance | Can I restart a machine without silencing its checks? | Implemented · mutes notifications only |
+| N15 | Grouped incident view | Which container alerts belong with a reported host outage? | Implemented · explicit links only |
+| N16 | Service runbooks | What do I check first during a service outage? | Implemented · manual checklist |
+| N17 | Backup coverage | Which Docker volumes have no matching plan or recorded successful run? | Implemented · on-demand check |
+| N18 | Saved views | Can I return to a filtered view in one click? | Implemented · Alerts page, browser-local |
+| N19 | Node rollout hold | Which Nexus machines should the next fleet update skip? | Implemented · enforced at rollout |
+| N20 | Storage usage trend | Which filesystem is filling fastest? | Pilot · observed in the open tab only, history is N28 |
+| N21 | Compare saved Compose vs. live | Is my running stack different from its saved plan? | Implemented · supported plans only |
+| N22 | Acknowledge active alerts | Is someone already handling this incident? | Implemented · until recovery or hub restart |
+| N23 | Stack live logs | Where did this multi-container problem first appear? | Implemented · selected containers |
+| N24 | Homepage label import | Can I reuse my app shortcuts instead of entering them again? | Implemented · manual import |
+| N25 | Cronjob check-in | Did this scheduled script finish, fail, or never run? | Implemented · opt-in check-ins |
+| N26 | Encrypted backups | Can someone with access to my NAS read my passwords? | Draft · next |
+| N27 | Disk health | Which disk is about to fail? | Draft · next |
+| N28 | Metrics history | What did this machine look like last week? | Draft · next |
+| N29 | Uptime Kuma import | Can I move my monitors without retyping them? | Draft |
+| N30 | Scoped API keys | Can a script read Nexus without getting full control? | Draft |
+| N31 | systemd services | Which service outside Docker has crashed? | Draft |
+| N32 | UPS shutdown | Do my machines shut down cleanly in a power cut? | Draft |
+| N33 | Stacks from Git | Can my Compose files live in a repository? | Draft |
+| N34 | Image vulnerability check | Does this image have known security holes? | Draft |
 
 ## First-pass designs
 
@@ -277,6 +286,87 @@ one two-service stack before deciding which advanced Compose controls need forms
   configured notification channels handle missing reports. A single Nexus hub cannot
   independently observe its own outage. No shell execution, arbitrary event payloads,
   collector or need to expose the hub publicly.
+
+### N26–N34 · Budget first
+
+On 20 December 2026 CI measured a 15,724 KB binary (limit 16,000 KB) and an 802 KB panel (limit
+840 KB). N26–N28 come first. Measure each one before starting the next; the full list needs
+space freed elsewhere. All of them are optional, like everything above.
+
+### N26 · Encrypted backups
+
+- **Screen:** An **Encrypt archives** switch with a passphrase in the backup plan, and a clear
+  marker on encrypted archives.
+- **Behavior:** Archives are plain `.tar.gz` today and can hold `.env` files and the Nexus
+  settings. Encrypt with an authenticated cipher before anything reaches the destination, and
+  reuse crypto already in the binary. Restore refuses a wrong passphrase or a changed file before
+  writing anything. Say plainly that a lost passphrase means a lost backup, and document how to
+  decrypt without a running hub.
+- **Not in v1:** Re-encrypting old archives, key servers or deduplication.
+- **Done when:** An encrypted archive restores on a fresh machine with only the file and the
+  passphrase, and a tampered one is rejected with the target unchanged.
+
+### N27 · Disk health
+
+- **Screen:** A **Health** view on the Storage page with disks, RAID arrays and ZFS pools per
+  machine, plus an alert rule for a failing disk or degraded array.
+- **Behavior:** Read SMART through an installed `smartctl`, RAID from the kernel and ZFS through
+  the installed tools. Check rarely and don't wake sleeping disks. Show **Not available** when a
+  tool or permission is missing, never a healthy state.
+- **Not in v1:** Starting self-tests, repairs or bundling `smartctl`.
+- **Done when:** Recorded output of a failing disk and a degraded array each raise one alert, and
+  a machine without `smartctl` says so.
+
+### N28 · Metrics history
+
+- **Screen:** 24-hour, 7-day and 30-day ranges on the existing machine charts and the storage trend.
+- **Behavior:** Machines keep ten minutes in memory today. Also write five-minute averages and
+  peaks to a small file with a fixed maximum size on each machine. Show gaps as gaps.
+- **Not in v1:** A time series database, per-container history or forecasts.
+- **Done when:** The history survives a restart, the file stays within its limit after a
+  simulated month, and idle memory stays within budget.
+
+### N29 · Uptime Kuma import
+
+- **Behavior:** Read a version 1 JSON export, preview the monitors and create the selected ones.
+  Version 2 has no JSON export; its metrics page only gives name, type and address, so mark the
+  rest as defaults to review. Never import passwords or tokens silently; list what was skipped.
+- **Not in v1:** History, status pages or reading Kuma's database.
+
+### N30 · Scoped API keys
+
+- **Behavior:** Named keys with the viewer or operator role and an expiry date, shown once, stored
+  as a hash, revocable and recorded in the audit log. Scripts then no longer need a node token,
+  which has full access.
+- **Not in v1:** Admin keys, custom permission sets or OAuth.
+
+### N31 · systemd services
+
+- **Behavior:** List services per machine with their state, alert when a selected one fails, and
+  let operators restart selected ones. Off by default on every machine; Nexus's own service is
+  excluded from actions.
+- **Not in v1:** Editing unit files, timers or a full journal viewer.
+
+### N32 · UPS shutdown
+
+- **Behavior:** Read battery state from an existing NUT server. After a set time on battery or
+  below a set charge, shut machines down in a chosen order with the hub last. Needs the existing
+  power switch on each machine; a lost NUT connection alerts and never triggers a shutdown.
+- **Not in v1:** UPS drivers, or starting machines again automatically.
+
+### N33 · Stacks from Git
+
+- **Behavior:** Link a stack to a repository, branch and folder. Fetch on request, show the
+  existing change review (N10), then deploy. Store read-only credentials on the machine that uses
+  them, and never overwrite local edits silently.
+- **Not in v1:** Automatic deploys, public webhooks or pushing back to the repository.
+
+### N34 · Image vulnerability check
+
+- **Behavior:** Run Trivy on demand in its own short-lived container on the chosen machine and
+  show counts by severity with available fixes. Explain the download size first. Prefer scanning
+  an exported image over giving the scanner the Docker socket.
+- **Not in v1:** Scheduled scans, blocking updates or bundling a vulnerability database.
 
 ## Add an idea
 
