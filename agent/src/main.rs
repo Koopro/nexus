@@ -243,11 +243,12 @@ fn init(
 }
 
 async fn serve(config_path: PathBuf) -> anyhow::Result<()> {
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| "nexus=info,tower_http=warn".into()),
-        )
+    use tracing_subscriber::{filter::Targets, prelude::*};
+    // `Targets` instead of `EnvFilter`: the same `target=level` list without a regex engine.
+    let filter = std::env::var("RUST_LOG").ok().and_then(|v| v.parse::<Targets>().ok());
+    tracing_subscriber::registry()
+        .with(tracing_subscriber::fmt::layer())
+        .with(filter.unwrap_or_else(|| "nexus=info,tower_http=warn".parse().expect("valid filter")))
         .init();
 
     let cfg = Config::load(&config_path)?;

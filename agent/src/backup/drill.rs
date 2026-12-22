@@ -101,6 +101,7 @@ impl Request {
     pub fn valid(&self) -> bool {
         self.file.len() <= 150
             && valid_archive_name(&self.file)
+            && !self.file.ends_with(super::model::ENCRYPTED)
             && name(&self.volume, 128, true)
             && name(&self.database, 32, false)
             && name(&self.collection, 63, false)

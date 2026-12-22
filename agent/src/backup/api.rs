@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 
 use super::{
     coverage_run, drill, engine, last_success,
-    model::{Destination, Plan, RestoreItem, RestoreSpec, Spec},
+    model::{Destination, ENCRYPTED, Plan, RestoreItem, RestoreSpec, Spec},
     node_call, now, start_restore, start_run,
 };
 use crate::{
@@ -109,7 +109,7 @@ async fn create(State(st): State<AppState>, Json(mut p): Json<Plan>) -> AppResul
     p.prefix = format!("{}-{}", slug(&p.name), p.id);
     p.updated = now();
     p.freshness_scope = 0;
-    p.destination.keep_secrets(None);
+    p.keep_secrets(None);
     p.validate().map_err(AppError::bad_request)?;
     check_node(&st, &p.node).await?;
     let mut plans = st.backups.plans.write().await;
@@ -130,7 +130,7 @@ async fn update(State(st): State<AppState>, Path(id): Path<String>, Json(mut p):
     let old = &plans[pos];
     p.id = id;
     p.prefix = old.prefix.clone();
-    p.destination.keep_secrets(Some(&old.destination));
+    p.keep_secrets(Some(old));
     // Only a changed schedule restarts its clock; pausing and renaming keep it.
     p.updated = if p.schedule.mode != old.schedule.mode
         || p.schedule.time != old.schedule.time
@@ -240,7 +240,9 @@ async fn archives(State(st): State<AppState>, Path(id): Path<String>) -> AppResu
                 history
                     .iter()
                     .rev()
-                    .find(|r| r.file == name && r.ok && r.freshness_scope == p.freshness_scope)
+                    .find(|r| {
+                        r.file == name && !name.ends_with(ENCRYPTED) && r.ok && r.freshness_scope == p.freshness_scope
+                    })
                     .filter(|r| {
                         r.size == a["size"].as_u64().unwrap_or_default() && (1..=drill::MAX_ARCHIVE).contains(&r.size)
                     })
@@ -273,6 +275,9 @@ struct RestoreBody {
     /// Restore on another machine than the plan's (e.g. moving to new hardware).
     #[serde(default)]
     node: Option<String>,
+    /// For an archive made with an earlier passphrase than the plan's.
+    #[serde(default)]
+    passphrase: String,
 }
 
 async fn restore(
@@ -295,6 +300,11 @@ async fn restore(
         file: b.file,
         items: b.items,
         stop_containers: b.stop_containers,
+        passphrase: if b.passphrase.is_empty() {
+            p.passphrase.clone()
+        } else {
+            b.passphrase
+        },
     };
     tracing::warn!(plan = %p.id, file = %spec.file, %node, "restore started");
     Ok(Json(json!({ "job": start_restore(&st, &p, &node, spec) })))
@@ -405,8 +415,9 @@ fn enabled(st: &AppState) -> AppResult<()> {
     Ok(())
 }
 
-async fn agent_run(State(st): State<AppState>, Json(spec): Json<Spec>) -> AppResult<Json<Value>> {
+async fn agent_run(State(st): State<AppState>, Json(body): Json<Value>) -> AppResult<Json<Value>> {
     enabled(&st)?;
+    let spec = Spec::from_wire(body).map_err(AppError::bad_request)?;
     let target = format!("backup-run:{}", spec.prefix);
     if let Some(job) = st.manage.jobs.running_for(&target) {
         return Ok(Json(json!({ "job": job })));

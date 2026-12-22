@@ -23,6 +23,9 @@ pub struct Plan {
     /// Stop the containers that use a saved volume or stack while it is copied.
     #[serde(default)]
     pub stop_containers: bool,
+    /// Encrypts archives (age format, see `age.rs`). Empty leaves them readable.
+    #[serde(default)]
+    pub passphrase: String,
     /// Notifier ids (from monitoring) told when a run fails.
     #[serde(default)]
     pub notifiers: Vec<String>,
@@ -482,6 +485,13 @@ impl Plan {
         self.items.dedup();
         self.destination.validate()?;
         self.schedule.validate()?;
+        let len = self.passphrase.chars().count();
+        if len > 0 && !(MIN_PASSPHRASE..=200).contains(&len) {
+            return Err(format!("the passphrase must have {MIN_PASSPHRASE} to 200 characters"));
+        }
+        if self.passphrase.chars().any(char::is_control) {
+            return Err("the passphrase must be on one line".into());
+        }
         if self.max_age_hours > 8760 {
             return Err("maximum backup age must be 0 to 8760 hours".into());
         }
@@ -494,7 +504,18 @@ impl Plan {
     pub fn redacted(&self) -> Self {
         let mut p = self.clone();
         p.destination = p.destination.redacted();
+        if !p.passphrase.is_empty() {
+            p.passphrase = MASK.into();
+        }
         p
+    }
+
+    /// Puts stored secrets back where the browser sent the mask.
+    pub fn keep_secrets(&mut self, old: Option<&Plan>) {
+        self.destination.keep_secrets(old.map(|o| &o.destination));
+        if self.passphrase == MASK {
+            self.passphrase = old.map(|o| o.passphrase.clone()).unwrap_or_default();
+        }
     }
 
     pub fn spec(&self) -> Spec {
@@ -505,9 +526,12 @@ impl Plan {
             destination: self.destination.clone(),
             retention: self.retention.clone(),
             stop_containers: self.stop_containers,
+            passphrase: self.passphrase.clone(),
         }
     }
 }
+
+const MIN_PASSPHRASE: usize = 12;
 
 /// What the machine holding the data needs for one run.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -520,6 +544,31 @@ pub struct Spec {
     pub retention: Retention,
     #[serde(default)]
     pub stop_containers: bool,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub passphrase: String,
+}
+
+impl Spec {
+    /// The request body for a machine. A machine with an older Nexus would ignore the passphrase
+    /// and write a readable archive, so an encrypted run is wrapped in a way it refuses.
+    pub fn wire(&self) -> serde_json::Result<serde_json::Value> {
+        let v = serde_json::to_value(self)?;
+        Ok(if self.passphrase.is_empty() {
+            v
+        } else {
+            serde_json::json!({ "encrypted": v })
+        })
+    }
+
+    pub fn from_wire(mut v: serde_json::Value) -> Result<Self, String> {
+        let wrapped = v.get_mut("encrypted").map(serde_json::Value::take);
+        let must_encrypt = wrapped.is_some();
+        let spec: Spec = serde_json::from_value(wrapped.unwrap_or(v)).map_err(|e| e.to_string())?;
+        if must_encrypt && spec.passphrase.is_empty() {
+            return Err("an encrypted backup needs a passphrase".into());
+        }
+        Ok(spec)
+    }
 }
 
 /// One item to put back, and where.
@@ -540,6 +589,8 @@ pub struct RestoreSpec {
     pub items: Vec<RestoreItem>,
     #[serde(default)]
     pub stop_containers: bool,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub passphrase: String,
 }
 
 /// An archive at the destination.
@@ -551,14 +602,18 @@ pub struct Archive {
     pub time: i64,
 }
 
-/// Archive names are `<prefix>_<YYYY-MM-DD_HHMMSS>.tar.gz` in UTC.
+/// Added to the name of an encrypted archive.
+pub const ENCRYPTED: &str = ".age";
+
+/// Archive names are `<prefix>_<YYYY-MM-DD_HHMMSS>.tar.gz` in UTC, plus `.age` when encrypted.
 pub fn archive_name(prefix: &str, t: i64) -> String {
     let ts = jiff::Timestamp::from_second(t).unwrap_or(jiff::Timestamp::UNIX_EPOCH);
     format!("{prefix}_{}.tar.gz", ts.strftime("%Y-%m-%d_%H%M%S"))
 }
 
 pub fn archive_time(prefix: &str, name: &str) -> Option<i64> {
-    let stamp = name.strip_prefix(prefix)?.strip_prefix('_')?.strip_suffix(".tar.gz")?;
+    let stamp = name.strip_prefix(prefix)?.strip_prefix('_')?;
+    let stamp = stamp.strip_suffix(ENCRYPTED).unwrap_or(stamp).strip_suffix(".tar.gz")?;
     let dt = jiff::civil::DateTime::strptime("%Y-%m-%d_%H%M%S", stamp).ok()?;
     Some(
         dt.to_zoned_datetime(jiff::tz::TimeZone::UTC)
@@ -570,7 +625,7 @@ pub fn archive_time(prefix: &str, name: &str) -> Option<i64> {
 
 pub fn valid_archive_name(name: &str) -> bool {
     !name.is_empty()
-        && name.ends_with(".tar.gz")
+        && name.strip_suffix(ENCRYPTED).unwrap_or(name).ends_with(".tar.gz")
         && !name.starts_with('.')
         && name.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c))
 }
@@ -578,6 +633,28 @@ pub fn valid_archive_name(name: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_encrypted_run_is_refused_by_machines_that_cannot_encrypt() {
+        #[derive(Debug, Deserialize)]
+        #[allow(dead_code)]
+        struct Alpha5Spec {
+            plan: String,
+        }
+        let mut spec: Spec = serde_json::from_str(
+            r#"{"plan":"p","prefix":"p-1","items":[],"destination":{"type":"local","path":"/b"}}"#,
+        )
+        .unwrap();
+        assert!(serde_json::from_value::<Alpha5Spec>(spec.wire().unwrap()).is_ok());
+        assert!(spec.wire().unwrap().get("passphrase").is_none());
+        spec.passphrase = "correct horse battery".into();
+        let wire = spec.wire().unwrap();
+        assert!(serde_json::from_value::<Alpha5Spec>(wire.clone()).is_err());
+        assert_eq!(Spec::from_wire(wire).unwrap().passphrase, spec.passphrase);
+        spec.passphrase.clear();
+        let stripped = serde_json::json!({ "encrypted": spec.wire().unwrap() });
+        assert!(Spec::from_wire(stripped).is_err());
+    }
 
     fn sched(mode: &str, time: &str, days: Vec<u8>) -> Schedule {
         Schedule {
@@ -640,6 +717,12 @@ mod tests {
         assert_eq!(archive_time("daily-ab12cd", &n), Some(1_797_517_609));
         assert_eq!(archive_time("daily", &n), None);
         assert!(!valid_archive_name("../x.tar.gz"));
+        assert_eq!(
+            archive_time("daily-ab12cd", &format!("{n}{ENCRYPTED}")),
+            archive_time("daily-ab12cd", &n)
+        );
+        assert!(valid_archive_name(&format!("{n}{ENCRYPTED}")));
+        assert!(!valid_archive_name("x.age"));
     }
 
     #[test]

@@ -1,6 +1,6 @@
 //! Making and restoring archives on the machine that holds the data.
 //!
-//! One run writes one `.tar.gz`:
+//! One run writes one `.tar.gz`, or `.tar.gz.age` when the plan has a passphrase:
 //!
 //! ```text
 //! manifest.json            what is inside, from which machine, when
@@ -36,8 +36,9 @@ use futures_util::StreamExt;
 use serde_json::{Value, json};
 
 use super::{
+    age::{self, Sink},
     dest,
-    model::{Archive, Destination, Item, RestoreSpec, Spec, archive_name, valid_archive_name},
+    model::{Archive, Destination, ENCRYPTED, Item, RestoreSpec, Spec, archive_name, valid_archive_name},
     quiesce,
 };
 use crate::{AppState, manage::JobLog};
@@ -53,14 +54,17 @@ fn now() -> i64 {
     jiff::Timestamp::now().as_second()
 }
 
-type Tar = tar::Builder<GzEncoder<BufWriter<fs::File>>>;
+type Tar = tar::Builder<GzEncoder<BufWriter<Sink>>>;
 
 /// Runs a backup and returns `{ file, size, host_key, warnings, items }`.
 pub async fn run(state: &AppState, spec: &Spec, log: &JobLog) -> anyhow::Result<Value> {
     let dir = scratch(state);
     tokio::fs::create_dir_all(&dir).await?;
     let started = now();
-    let name = archive_name(&spec.prefix, started);
+    let mut name = archive_name(&spec.prefix, started);
+    if !spec.passphrase.is_empty() {
+        name.push_str(ENCRYPTED);
+    }
     let path = dir.join(&name);
     log.line(format!("Backup \"{}\" on {}", spec.plan, state.cfg.display_name()));
 
@@ -123,8 +127,10 @@ async fn build(
     log: &JobLog,
 ) -> anyhow::Result<()> {
     let file = fs::File::create(path).with_context(|| format!("cannot create {}", path.display()))?;
+    let passphrase = spec.passphrase.clone();
+    let sink = tokio::task::spawn_blocking(move || Sink::new(file, &passphrase)).await??;
     let mut tar = tar::Builder::new(GzEncoder::new(
-        BufWriter::with_capacity(1 << 20, file),
+        BufWriter::with_capacity(1 << 20, sink),
         Compression::fast(),
     ));
     tar.follow_symlinks(false);
@@ -193,8 +199,8 @@ async fn build(
         let tar = t.lock().unwrap().take().unwrap();
         let gz = tar.into_inner()?;
         let buf = gz.finish()?;
-        let file = buf.into_inner().map_err(|e| e.into_error())?;
-        file.sync_all()?;
+        let sink = buf.into_inner().map_err(|e| e.into_error())?;
+        sink.finish()?.sync_all()?;
         Ok(())
     })
     .await??;
@@ -515,10 +521,25 @@ pub async fn restore(state: &AppState, spec: &RestoreSpec, log: &JobLog) -> anyh
     log.line(format!("Downloading {}", spec.file));
     let got = session.get(&spec.file, &local).await;
     session.close().await;
-    let res = match got {
-        Ok(()) => restore_from(state, spec, &local, log).await,
-        Err(err) => Err(err),
-    };
+    let res = async {
+        got?;
+        if spec.file.ends_with(ENCRYPTED) {
+            log.line("Decrypting");
+            // The whole archive is checked before anything is put back.
+            let (sealed, open) = (local.clone(), local.with_extension("open"));
+            let passphrase = spec.passphrase.clone();
+            let res = tokio::task::spawn_blocking(move || {
+                let res = age::decrypt_file(&sealed, &open, &passphrase).and_then(|()| Ok(fs::rename(&open, &sealed)?));
+                if res.is_err() {
+                    let _ = fs::remove_file(&open);
+                }
+                res
+            });
+            res.await??;
+        }
+        restore_from(state, spec, &local, log).await
+    }
+    .await;
     let _ = tokio::fs::remove_file(&local).await;
     res?;
     log.line("Restore finished");
@@ -911,7 +932,10 @@ mod tests {
         let arch = base.join("x.tar.gz");
         {
             let f = fs::File::create(&arch).unwrap();
-            let mut tar: Tar = tar::Builder::new(GzEncoder::new(BufWriter::new(f), Compression::fast()));
+            let mut tar: Tar = tar::Builder::new(GzEncoder::new(
+                BufWriter::new(Sink::new(f, "").unwrap()),
+                Compression::fast(),
+            ));
             tar.follow_symlinks(false);
             let mut w = Vec::new();
             append_tree(&mut tar, &src, Path::new("paths/srv/app"), &[], &mut w).unwrap();

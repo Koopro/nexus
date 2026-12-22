@@ -52,6 +52,8 @@ export interface BackupPlanConfig {
   schedule: BackupSchedule
   retention: { keep_last: number; keep_days: number }
   stop_containers: boolean
+  /** Empty: readable archives. The hub only sends a placeholder back. */
+  passphrase: string
   notifiers: string[]
   notify_success: boolean
   paused: boolean
@@ -120,6 +122,8 @@ export function useBackups() {
   }).length)
   return { plans, refresh, failing, attention, freshness, available }
 }
+
+export const isEncrypted = (a: BackupArchive) => a.name.endsWith('.age')
 
 export function itemKey(i: BackupItem): string {
   return i.kind === 'path' ? `path:${i.path}` : i.kind === 'nexus' ? 'nexus' : `${i.kind}:${i.name}`

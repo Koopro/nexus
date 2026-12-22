@@ -6,6 +6,7 @@
 //! passes through the hub), follows that machine's job, keeps the history and sends alerts
 //! through the monitoring notifiers.
 
+mod age;
 pub mod api;
 mod dest;
 mod drill;
@@ -236,7 +237,15 @@ pub fn start_run(state: &AppState, plan: &Plan, trigger: &str) -> String {
             let st = st.clone();
             let plan = plan.clone();
             move |log| async move {
-                let res = on_node(&st, &plan.node, "run", serde_json::to_value(plan.spec())?, &log).await;
+                let mut res = on_node(&st, &plan.node, "run", plan.spec().wire()?, &log).await;
+                if !plan.passphrase.is_empty()
+                    && plan.node != LOCAL
+                    && res.as_ref().is_err_and(|e| format!("{e:#}").contains("missing field"))
+                {
+                    res = Err(anyhow!(
+                        "update Nexus on this machine first: its version cannot encrypt backups"
+                    ));
+                }
                 finish(&st, &plan, &trigger, started, &res).await;
                 res.map(Some)
             }
@@ -373,7 +382,7 @@ async fn on_node(st: &AppState, node: &str, what: &str, body: Value, log: &JobLo
             bail!("backups are turned off on this machine (features.backup)");
         }
         return match what {
-            "run" => engine::run(st, &serde_json::from_value(body)?, log).await,
+            "run" => engine::run(st, &model::Spec::from_wire(body).map_err(|e| anyhow!(e))?, log).await,
             _ => engine::restore(st, &serde_json::from_value(body)?, log).await,
         };
     }

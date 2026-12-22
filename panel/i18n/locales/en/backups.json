@@ -57,13 +57,28 @@
     "history": "History",
     "noHistory": "Nothing has run yet.",
     "took": "{s} s",
-    "trigger": { "schedule": "scheduled", "manual": "by hand" },
+    "trigger": {
+      "schedule": "scheduled",
+      "manual": "by hand"
+    },
     "deleteTitle": "Delete {name}?",
     "deleteText": "The plan and its history go away. Archives already saved at the destination stay there.",
     "deleteFailed": "Could not delete the plan",
-    "items": { "nexus": "Nexus settings" },
-    "dest": { "local": "Folder", "smb": "SMB share", "nfs": "NFS", "sftp": "SFTP" },
-    "schedule": { "off": "Only by hand", "hours": "Every few hours", "daily": "Daily", "weekly": "Weekly" },
+    "items": {
+      "nexus": "Nexus settings"
+    },
+    "dest": {
+      "local": "Folder",
+      "smb": "SMB share",
+      "nfs": "NFS",
+      "sftp": "SFTP"
+    },
+    "schedule": {
+      "off": "Only by hand",
+      "hours": "Every few hours",
+      "daily": "Daily",
+      "weekly": "Weekly"
+    },
     "form": {
       "namePlaceholder": "Nightly to the NAS",
       "machine": "Machine",
@@ -114,7 +129,12 @@
       "addChannel": "Add a channel",
       "notifySuccess": "Also when a backup worked",
       "add": "Add backup",
-      "saveFailed": "Could not save the backup"
+      "saveFailed": "Could not save the backup",
+      "encrypt": "Encrypt archives",
+      "encryptHelp": "Someone with access to the destination cannot read the archives without the passphrase.",
+      "passphrase": "Passphrase",
+      "passphraseHelp": "At least 12 characters. Used for new archives; older ones keep the passphrase they were made with.",
+      "passphraseWarn": "Without the passphrase the backup is lost. Keep it outside Nexus, for example in a password manager."
     },
     "drill": {
       "button": "Restore drill",
@@ -173,7 +193,10 @@
       "confirm": "Type {word} to confirm",
       "word": "restore",
       "start": "Restore",
-      "failed": "Could not start the restore"
-    }
+      "failed": "Could not start the restore",
+      "passphrase": "Different passphrase",
+      "passphraseHelp": "Only needed if the archive was made with an earlier passphrase."
+    },
+    "encrypted": "Encrypted"
   }
 }

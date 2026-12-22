@@ -57,13 +57,28 @@
     "history": "Verlauf",
     "noHistory": "Bisher ist nichts gelaufen.",
     "took": "{s} s",
-    "trigger": { "schedule": "geplant", "manual": "von Hand" },
+    "trigger": {
+      "schedule": "geplant",
+      "manual": "von Hand"
+    },
     "deleteTitle": "{name} löschen?",
     "deleteText": "Der Plan und sein Verlauf werden gelöscht. Bereits gespeicherte Archive bleiben am Ziel erhalten.",
     "deleteFailed": "Plan konnte nicht gelöscht werden",
-    "items": { "nexus": "Nexus-Einstellungen" },
-    "dest": { "local": "Ordner", "smb": "SMB-Freigabe", "nfs": "NFS", "sftp": "SFTP" },
-    "schedule": { "off": "Nur von Hand", "hours": "Alle paar Stunden", "daily": "Täglich", "weekly": "Wöchentlich" },
+    "items": {
+      "nexus": "Nexus-Einstellungen"
+    },
+    "dest": {
+      "local": "Ordner",
+      "smb": "SMB-Freigabe",
+      "nfs": "NFS",
+      "sftp": "SFTP"
+    },
+    "schedule": {
+      "off": "Nur von Hand",
+      "hours": "Alle paar Stunden",
+      "daily": "Täglich",
+      "weekly": "Wöchentlich"
+    },
     "form": {
       "namePlaceholder": "Nachts aufs NAS",
       "machine": "Gerät",
@@ -114,7 +129,12 @@
       "addChannel": "Kanal hinzufügen",
       "notifySuccess": "Auch wenn ein Backup geklappt hat",
       "add": "Backup hinzufügen",
-      "saveFailed": "Backup konnte nicht gespeichert werden"
+      "saveFailed": "Backup konnte nicht gespeichert werden",
+      "encrypt": "Archive verschlüsseln",
+      "encryptHelp": "Wer Zugriff auf das Ziel hat, kann die Archive ohne Passphrase nicht lesen.",
+      "passphrase": "Passphrase",
+      "passphraseHelp": "Mindestens 12 Zeichen. Gilt für neue Archive, ältere behalten ihre bisherige Passphrase.",
+      "passphraseWarn": "Ohne die Passphrase ist das Backup verloren. Bewahre sie außerhalb von Nexus auf, zum Beispiel im Passwortmanager."
     },
     "drill": {
       "button": "Restore-Probe",
@@ -173,7 +193,10 @@
       "confirm": "Tippe {word} zur Bestätigung",
       "word": "wiederherstellen",
       "start": "Wiederherstellen",
-      "failed": "Wiederherstellung konnte nicht gestartet werden"
-    }
+      "failed": "Wiederherstellung konnte nicht gestartet werden",
+      "passphrase": "Andere Passphrase",
+      "passphraseHelp": "Nur nötig, wenn das Archiv mit einer früheren Passphrase erstellt wurde."
+    },
+    "encrypted": "Verschlüsselt"
   }
 }

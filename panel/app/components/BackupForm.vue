@@ -19,6 +19,7 @@ function blank(): BackupPlanConfig {
     schedule: { mode: 'daily', every_hours: 6, time: '03:00', days: [1, 2, 3, 4, 5, 6, 7], tz: browserTz },
     retention: { keep_last: 7, keep_days: 0 },
     stop_containers: false,
+    passphrase: '',
     notifiers: props.notifiers.filter((n) => n.default_on).map((n) => n.id!),
     notify_success: false,
     paused: false,
@@ -90,6 +91,9 @@ function setType(type: DestinationType) {
   }[type] as Destination
   result.value = null
 }
+const encrypt = ref(Boolean(form.passphrase))
+// The hub sends a short placeholder instead of the stored passphrase.
+const passphraseStored = computed(() => !!props.plan?.passphrase && form.passphrase === props.plan.passphrase)
 const useKey = ref(Boolean(form.destination.private_key))
 
 // ---- When
@@ -109,7 +113,7 @@ function payload(): Record<string, unknown> {
     if (useKey.value) d.password = ''
     else d.private_key = ''
   }
-  return { ...form, destination: d, items: form.items, max_age_hours: form.max_age_hours || 0 }
+  return { ...form, destination: d, items: form.items, passphrase: encrypt.value ? form.passphrase : '', max_age_hours: form.max_age_hours || 0 }
 }
 
 const testing = ref(false)
@@ -274,6 +278,14 @@ async function save() {
         :title="result.ok ? t('backups.form.testOk') : t('backups.form.testFailed')"
         :description="result.message || undefined"
       />
+
+      <USwitch v-model="encrypt" :label="t('backups.form.encrypt')" :description="t('backups.form.encryptHelp')" />
+      <template v-if="encrypt">
+        <UFormField :label="t('backups.form.passphrase')" :help="t('backups.form.passphraseHelp')" required>
+          <UInput v-model="form.passphrase" type="password" class="w-full" autocomplete="new-password" required :minlength="passphraseStored ? undefined : 12" />
+        </UFormField>
+        <p class="flex gap-1.5 text-xs text-warning"><UIcon name="i-lucide-triangle-alert" class="mt-0.5 size-3.5 shrink-0" />{{ t('backups.form.passphraseWarn') }}</p>
+      </template>
     </fieldset>
 
     <fieldset class="space-y-3">

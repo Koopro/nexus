@@ -9,6 +9,7 @@ const { nodes } = useNodes()
 const rows = reactive(props.archive.items.map((item) => ({ item, on: true, target: '' })))
 const node = ref(props.plan.node)
 const stop = ref(true)
+const passphrase = ref('')
 const confirm = ref('')
 const reviewing = ref(false)
 const nodeItems = computed(() => nodes.value.map((n) => ({ value: n.id, label: n.name })))
@@ -51,6 +52,7 @@ async function start() {
       body: {
         file: props.archive.name,
         node: node.value,
+        passphrase: passphrase.value,
         stop_containers: canPause.value && stop.value,
         items: picked.value.map((r) => ({ ...r.item, target: r.target.trim() })),
       },
@@ -87,6 +89,10 @@ async function start() {
         </UFormField>
         <USwitch v-if="canPause" v-model="stop" :label="t('backups.restore.stop')" />
       </div>
+
+      <UFormField v-if="isEncrypted(archive)" :label="t('backups.restore.passphrase')" :hint="t('uptime.form.optional')" :help="t('backups.restore.passphraseHelp')">
+        <UInput v-model="passphrase" type="password" class="w-full" autocomplete="off" />
+      </UFormField>
 
       <div class="flex justify-end gap-2 pt-2">
         <UButton type="button" color="neutral" variant="ghost" :label="t('common.cancel')" @click="emit('cancel')" />
