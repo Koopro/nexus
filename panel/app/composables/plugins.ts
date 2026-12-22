@@ -140,3 +140,54 @@ export function usePlugins(ms = 30000) {
   }, ms)
   return { ...poll, nodes }
 }
+
+/** The few values a package names for start page tiles and alerts. */
+export interface PSummary {
+  id: string
+  name: string
+  package: string
+  icon: string
+  error: string | null
+  items: { label: PText; value: PCell['value']; format: string; alert: boolean | null; message: PText }[]
+}
+
+/** Shared by all plugin tiles: one request per machine and minute, only while a tile shows it. */
+const summaryTimers = new Map<string, { users: number; timer: ReturnType<typeof setInterval> }>()
+export function usePluginSummaries() {
+  const summaries = useState<Record<string, { list: PSummary[] | null; error: string | null }>>('plugin-summaries', () => ({}))
+  async function load(node: string) {
+    let next: { list: PSummary[] | null; error: string | null }
+    try {
+      next = { list: await api<PSummary[]>(pluginPath(node, 'summary')), error: null }
+    } catch (e) {
+      next = { list: null, error: apiError(e) }
+    }
+    summaries.value = { ...summaries.value, [node]: next }
+  }
+  function start(node: string) {
+    const shared = summaryTimers.get(node)
+    if (shared) {
+      shared.users++
+      return
+    }
+    void load(node)
+    summaryTimers.set(node, { users: 1, timer: setInterval(() => document.visibilityState === 'visible' && load(node), 60000) })
+  }
+  function stop(node: string) {
+    const shared = summaryTimers.get(node)
+    if (!shared || --shared.users > 0) return
+    clearInterval(shared.timer)
+    summaryTimers.delete(node)
+  }
+  /** Keeps a machine's summary fresh while the calling component is on the page. */
+  function watchNode(node: () => string) {
+    let current = ''
+    onMounted(() => start((current = node())))
+    watch(node, (n) => {
+      stop(current)
+      start((current = n))
+    })
+    onBeforeUnmount(() => stop(current))
+  }
+  return { summaries, watchNode }
+}

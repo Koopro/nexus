@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Widget } from '~/composables/useDashboard'
+import type { POverview } from '~/composables/plugins'
 
 /** Settings of one tile. Edits a copy; `save` hands the result back. */
 const open = defineModel<boolean>('open', { default: false })
@@ -39,6 +40,31 @@ watch(
   { immediate: true },
 )
 const wakeItems = computed(() => (wakeApi.data.value?.targets ?? []).map((x) => ({ label: x.name, value: x.id })))
+// Plugin connections of every machine, read once when that tile is edited.
+const pluginItems = ref<{ label: string; value: string }[] | null>(null)
+watch(
+  () => open.value && w.value?.type === 'plugin',
+  async (need) => {
+    if (!need) return
+    const all = await Promise.all(
+      nodes.value.map(async (n) => {
+        const data = await api<POverview>(pluginPath(n.id)).catch(() => null)
+        return (data?.connections ?? []).map((c) => ({ label: nodes.value.length > 1 ? `${c.name} · ${n.name}` : c.name, value: `${n.id}/${c.id}` }))
+      }),
+    )
+    pluginItems.value = all.flat()
+  },
+  { immediate: true },
+)
+const pluginChoice = computed({
+  get: () => (w.value?.type === 'plugin' && w.value.connection ? `${w.value.node}/${w.value.connection}` : undefined),
+  set: (v: string | undefined) => {
+    if (w.value?.type !== 'plugin' || !v) return
+    const at = v.lastIndexOf('/')
+    w.value.node = v.slice(0, at)
+    w.value.connection = v.slice(at + 1)
+  },
+})
 const engineItems = [
   ...Object.entries(SEARCH_ENGINES).map(([value, e]) => ({ label: e.name, value })),
 ]
@@ -55,6 +81,7 @@ const valid = computed(() => {
   if (!x) return false
   if (x.type === 'app') return !!x.name.trim() && !!x.url.trim()
   if (x.type === 'bookmarks') return x.links.every((l) => l.name.trim() && l.url.trim())
+  if (x.type === 'plugin') return !!x.connection
   if (x.type === 'search') return !!x.engine.trim() && (x.engine in SEARCH_ENGINES || x.engine.includes('%s'))
   return true
 })
@@ -122,6 +149,13 @@ function submit() {
           </UFormField>
           <UFormField :label="t('wake.widget.devices')" :help="t('wake.widget.devicesHelp')">
             <USelectMenu v-model="w.targets" :items="wakeItems" value-key="value" multiple class="w-full" :placeholder="t('wake.widget.all')" />
+          </UFormField>
+        </template>
+
+        <template v-else-if="w.type === 'plugin'">
+          <UFormField :label="t('dashboard.edit.connection')" required>
+            <USelect v-if="!pluginItems || pluginItems.length" v-model="pluginChoice" :items="pluginItems ?? []" :loading="!pluginItems" class="w-full" />
+            <p v-else class="text-sm text-muted">{{ t('dashboard.plugin.none') }} <NuxtLink to="/plugins" class="text-primary hover:underline">{{ t('dashboard.plugin.setUp') }}</NuxtLink></p>
           </UFormField>
         </template>
 

@@ -370,6 +370,11 @@ fn merge(prev: NetworkMap, r: scan::ScanResult, now: u64) -> NetworkMap {
 }
 
 impl Discovery {
+    /// The last map, for new-device alerts.
+    pub async fn map(&self) -> NetworkMap {
+        self.map.read().await.clone()
+    }
+
     /// Devices of the last scan, for other features that look for specific services.
     pub async fn devices(&self) -> Vec<model::Device> {
         self.map.read().await.devices.clone()

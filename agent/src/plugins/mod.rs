@@ -8,15 +8,21 @@
 //! machine's connections through the usual `/api/nodes/{id}/plugins/...` proxy, so an app
 //! that only one machine can reach is used from that machine.
 //!
-//! Nothing runs in the background: requests go out when someone opens a plugin page, presses a
-//! button or saves a form.
+//! Requests go out when someone opens a plugin page or the start page with a plugin tile, presses
+//! a button or saves a form. Only a plugin alert rule on the hub reads in the background: the
+//! few `summary` values of each package, every five minutes.
 
 pub mod api;
 pub mod net;
 pub mod official;
 pub mod package;
 
-use std::{collections::BTreeMap, net::IpAddr, path::PathBuf, sync::Arc};
+use std::{
+    collections::BTreeMap,
+    net::IpAddr,
+    path::PathBuf,
+    sync::{Arc, atomic::Ordering},
+};
 
 use reqwest::header::HeaderValue;
 use serde::{Deserialize, Serialize};
@@ -88,7 +94,13 @@ struct Saved {
 pub struct Plugins {
     path: PathBuf,
     saved: RwLock<Saved>,
+    /// The last summary, so several open panels and the alert check ask each app once a minute.
+    summary: tokio::sync::Mutex<Option<(std::time::Instant, Value)>>,
+    /// Set on every save. Not the lock above: a save holds `saved`, which a summary waits for.
+    summary_stale: std::sync::atomic::AtomicBool,
 }
+
+const SUMMARY_TTL: std::time::Duration = std::time::Duration::from_secs(50);
 
 pub fn sha256(text: &str) -> String {
     hex::encode(Sha256::digest(text.as_bytes()))
@@ -125,6 +137,8 @@ impl Plugins {
         let me = Self {
             path,
             saved: RwLock::new(saved),
+            summary: Default::default(),
+            summary_stale: Default::default(),
         };
         me.migrate(data_dir)?;
         Ok(Arc::new(me))
@@ -134,7 +148,34 @@ impl Plugins {
         let bytes = serde_json::to_vec_pretty(s)?;
         let path = self.path.clone();
         tokio::task::spawn_blocking(move || crate::setup::write_private(&path, &bytes)).await??;
+        self.summary_stale.store(true, Ordering::Relaxed);
         Ok(())
+    }
+
+    /// The `summary` values of every connection, for start page tiles and alerts.
+    pub async fn summary(&self) -> Value {
+        // Held while asking: a second caller waits for the first one's answer.
+        let mut cached = self.summary.lock().await;
+        if !self.summary_stale.swap(false, Ordering::Relaxed)
+            && let Some((at, v)) = &*cached
+            && at.elapsed() < SUMMARY_TTL
+        {
+            return v.clone();
+        }
+        let open: Vec<(Conn, Arc<Package>)> = {
+            let s = self.saved.read().await;
+            s.connections
+                .iter()
+                .filter_map(|c| {
+                    let p = s.packages.iter().find(|p| p.id == c.package)?.package.clone()?;
+                    Some((c.clone(), p))
+                })
+                .collect()
+        };
+        let all = futures_util::future::join_all(open.iter().map(|(c, p)| summarize(c, p))).await;
+        let v = Value::Array(all);
+        *cached = Some((std::time::Instant::now(), v.clone()));
+        v
     }
 
     /// Package and connection for a request, with the token header ready.
@@ -366,6 +407,27 @@ fn last_lines(text: &str, n: usize) -> String {
         .join("\n");
     tail.truncate(tail.floor_char_boundary(64 * 1024));
     tail
+}
+
+async fn summarize(c: &Conn, p: &Package) -> Value {
+    let mut cache: BTreeMap<&str, Result<Value, String>> = BTreeMap::new();
+    let mut error = None;
+    let mut items = vec![];
+    for s in &p.summary {
+        if !cache.contains_key(s.get.as_str()) {
+            let r = get_json(c, p, &s.get).await;
+            if let Err(e) = &r {
+                error.get_or_insert_with(|| e.clone());
+            }
+            cache.insert(&s.get, r);
+        }
+        let (value, alert) = match &cache[s.get.as_str()] {
+            Ok(a) => s.read(a),
+            Err(_) => (Value::Null, s.read(&Value::Null).1),
+        };
+        items.push(json!({ "label": s.label, "value": scalar(Some(&value)), "format": s.format, "alert": alert, "message": s.alert }));
+    }
+    json!({ "id": c.id, "name": c.name, "package": c.package, "icon": p.icon, "error": error, "items": items })
 }
 
 /// Fetches what a page shows and turns it into plain values for the panel.

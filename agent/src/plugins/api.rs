@@ -69,6 +69,7 @@ async fn dispatch(
     }
     let id = || parts.get(1).map(|s| (*s).to_owned()).unwrap_or_default();
     let v = match (parts.as_slice(), get, post, put, delete) {
+        (["summary"], true, ..) => store(&st)?.summary().await,
         (["review"], _, true, _, _) => review(&st, parse(&body)?).await?,
         (["packages"], _, true, _, _) => install(&st, parse(&body)?).await?,
         (["packages", _], _, _, true, _) => edit_package(&st, id(), parse(&body)?).await?,

@@ -75,6 +75,10 @@
       "wake": {
         "name": "Wake-on-LAN",
         "desc": "Wecke PCs und Server mit einem Klick auf."
+      },
+      "plugin": {
+        "name": "Plugin",
+        "desc": "Die wichtigsten Werte einer verbundenen App, z. B. laufende Streams."
       }
     },
     "add": {
@@ -102,7 +106,8 @@
       "text": "Text",
       "engine": "Suchmaschine",
       "engineHint": "Oder eine URL mit %s für den Suchbegriff",
-      "size": "Größe (Spalten × Zeilen)"
+      "size": "Größe (Spalten × Zeilen)",
+      "connection": "Verbundene App"
     },
     "icon": {
       "auto": "Automatisch: aus dem Namen oder der Website",
@@ -110,6 +115,13 @@
       "search": "Icons suchen, z. B. jellyfin",
       "noMatch": "Kein Icon mit diesem Namen. Du kannst oben auch eine Bild-URL einfügen.",
       "offline": "Die Icon-Liste ist vom Hub aus nicht erreichbar. Gib oben einen Icon-Namen oder eine Bild-URL ein."
+    },
+    "plugin": {
+      "failed": "Die App antwortet gerade nicht.",
+      "gone": "Diese Verbindung gibt es nicht mehr.",
+      "noValues": "Dieses Plugin nennt keine Werte für die Startseite.",
+      "none": "Noch keine App verbunden.",
+      "setUp": "App verbinden"
     }
   }
 }

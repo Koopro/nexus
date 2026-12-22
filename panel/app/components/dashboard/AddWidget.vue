@@ -18,6 +18,7 @@ const types: { type: WidgetType; icon: string }[] = [
   { type: 'search', icon: 'i-lucide-search' },
   { type: 'notes', icon: 'i-lucide-sticky-note' },
   { type: 'wake', icon: 'i-lucide-sunrise' },
+  { type: 'plugin', icon: 'i-lucide-puzzle' },
 ]
 
 function hostOf(url: string | null, local: boolean) {

@@ -158,7 +158,7 @@ const greeting = computed(() => {
               class="group relative min-w-0 overflow-hidden rounded-xl border bg-default transition-[border-color,box-shadow]"
               :class="[
                 editing ? 'cursor-grab border-dashed border-accented active:cursor-grabbing' : 'border-default',
-                !editing && (w.type === 'app' || w.type === 'machine') ? 'nx-lift hover:border-accented hover:shadow-md' : '',
+                !editing && (w.type === 'app' || w.type === 'machine' || w.type === 'plugin') ? 'nx-lift hover:border-accented hover:shadow-md' : '',
               ]"
               :style="{ '--w': w.w, '--h': w.h }"
             >
@@ -171,6 +171,7 @@ const greeting = computed(() => {
               <DashboardWidgetNotes v-else-if="w.type === 'notes'" :widget="w" />
               <DashboardWidgetSearch v-else-if="w.type === 'search'" :widget="w" :editing="editing" />
               <DashboardWidgetWake v-else-if="w.type === 'wake'" :widget="w" :editing="editing" />
+              <DashboardWidgetPlugin v-else-if="w.type === 'plugin'" :widget="w" :editing="editing" />
 
               <div v-if="editing" data-no-drag class="nx-reveal absolute top-1.5 right-1.5 z-10 flex gap-0.5 rounded-lg bg-default/90 p-0.5 shadow-sm ring ring-default backdrop-blur">
                 <UTooltip :text="t('dashboard.resize')">

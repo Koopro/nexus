@@ -34,7 +34,10 @@
       "disk": "Disk space",
       "temperature": "Temperature",
       "offline": "Machine offline",
-      "container": "Container stopped or unhealthy"
+      "container": "Container stopped or unhealthy",
+      "restarts": "Container keeps restarting",
+      "newdevice": "New device on the network",
+      "plugin": "Problem reported by a plugin"
     },
     "rule": {
       "cpu": "CPU above {value}",
@@ -42,7 +45,10 @@
       "disk": "Disk fuller than {value}",
       "temperature": "Hotter than {value}",
       "offline": "Machine offline",
-      "container": "Container stopped or unhealthy"
+      "container": "Container stopped or unhealthy",
+      "restarts": "Container keeps restarting",
+      "newdevice": "New device on the network",
+      "plugin": "Problem reported by a plugin"
     },
     "firing": {
       "cpu": "High CPU load",
@@ -50,7 +56,10 @@
       "disk": "Disk {subject} almost full",
       "temperature": "Running hot",
       "offline": "Offline",
-      "container": "Container {subject} stopped or unhealthy"
+      "container": "Container {subject} stopped or unhealthy",
+      "restarts": "Container {subject} keeps restarting",
+      "newdevice": "New device on the network: {subject}",
+      "plugin": "{subject}"
     },
     "resolved": {
       "cpu": "CPU load back to normal",
@@ -58,7 +67,10 @@
       "disk": "Disk {subject} back to normal",
       "temperature": "Temperature back to normal",
       "offline": "Back online",
-      "container": "Container {subject} is fine again"
+      "container": "Container {subject} is fine again",
+      "restarts": "Container {subject} runs steadily again",
+      "newdevice": "New device on the network: {subject}",
+      "plugin": "{subject} is fine again"
     },
     "form": {
       "metric": "Alert when",
@@ -76,14 +88,21 @@
       "filter": {
         "disk": "Disks",
         "temperature": "Sensors",
-        "container": "Containers"
+        "container": "Containers",
+        "restarts": "Containers",
+        "plugin": "Connections"
       },
       "filterHelp": "Comma-separated, * matches anything. Empty means all.",
       "repeat": "Repeat every",
       "repeatHelp": "Minutes, while it lasts. 0 sends it once.",
       "enabled": "Active",
       "noChannels": "No notification channels yet.",
-      "addChannel": "Add a channel"
+      "addChannel": "Add a channel",
+      "note": {
+        "restarts": "From 4 starts in 15 minutes. Over once the container runs for 5 minutes.",
+        "newdevice": "Sent once per device the network scan does not know yet. The scan runs every 15 minutes.",
+        "plugin": "For example \"Jellyfin needs a restart\". Nexus asks connected apps every 5 minutes."
+      }
     }
   }
 }

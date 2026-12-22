@@ -241,6 +241,67 @@ pub struct Package {
     pub actions: BTreeMap<String, Action>,
     #[serde(default)]
     pub forms: BTreeMap<String, Form>,
+    /// A few values that say how the app is doing: the tile on the start page and alerts.
+    #[serde(default)]
+    pub summary: Vec<Summary>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Summary {
+    pub label: Text,
+    pub get: String,
+    /// JSON pointer to the value. With `items`, unused: the value is how many items match.
+    #[serde(default)]
+    pub field: String,
+    #[serde(default)]
+    pub format: Format,
+    /// Pointer to a list to count (`""`: the answer itself).
+    #[serde(default)]
+    pub items: Option<String>,
+    #[serde(default)]
+    pub filter: Vec<Filter>,
+    /// A problem when the value equals this...
+    #[serde(default)]
+    pub alert_if: Option<Value>,
+    /// ...or is a number above this.
+    #[serde(default)]
+    pub alert_above: Option<f64>,
+    /// What the alert says; the label when missing.
+    #[serde(default)]
+    pub alert: Option<Text>,
+}
+
+impl Summary {
+    /// The value to show, and whether it is a problem (None: never one).
+    pub fn read(&self, answer: &Value) -> (Value, Option<bool>) {
+        let v = match &self.items {
+            Some(p) => answer.pointer(p).and_then(Value::as_array).map_or(Value::Null, |l| {
+                Value::from(l.iter().filter(|r| self.filter.iter().all(|f| f.keep(r))).count())
+            }),
+            None => answer.pointer(&self.field).cloned().unwrap_or(Value::Null),
+        };
+        let watched = self.alert_if.is_some() || self.alert_above.is_some();
+        let bad =
+            self.alert_if.as_ref() == Some(&v) || self.alert_above.is_some_and(|m| v.as_f64().is_some_and(|n| n > m));
+        (v, watched.then_some(bad))
+    }
+
+    fn check(&self) -> Result<(), String> {
+        self.label.check(60, "summary label")?;
+        if let Some(a) = &self.alert {
+            a.check(120, "summary alert")?;
+        }
+        let pointers = pointer_ok(&self.field) && self.items.as_deref().is_none_or(pointer_ok);
+        if !pointers || self.filter.len() > 5 || !self.filter.iter().all(|f| pointer_ok(&f.field)) {
+            return Err("summary: bad field, items or filter".into());
+        }
+        // Either one value or a count, so a mistake doesn't show up as an empty tile.
+        if self.items.is_some() != self.field.is_empty() || (self.items.is_none() && !self.filter.is_empty()) {
+            return Err("summary: give a field, or items with filters".into());
+        }
+        Ok(())
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -696,6 +757,13 @@ impl Package {
             }
             request_ok(&act.request, &act.params, ws, &format!("action {id}"))?;
         }
+        if self.summary.len() > 6 {
+            return Err("at most 6 summary values".into());
+        }
+        for s in &self.summary {
+            self.source_ok(&s.get)?;
+            s.check()?;
+        }
         let mut seen = HashSet::new();
         for page in &self.pages {
             if !valid_id(&page.id) || !seen.insert(&page.id) {
@@ -949,6 +1017,9 @@ mod tests {
             Box::new(|v| v["connection"]["protocol"] = json!("mqtt")),
             Box::new(|v| v["name"] = json!({ "en": 1 })),
             Box::new(|v| v["forms"]["general"]["save"]["body"] = json!({})),
+            Box::new(|v| v["summary"] = json!([{ "label": "X", "get": "/a/{id}", "field": "/x" }])),
+            Box::new(|v| v["summary"] = json!([{ "label": "X", "get": "/a", "field": "/x", "items": "" }])),
+            Box::new(|v| v["summary"] = json!([{ "label": "X", "get": "/a" }])),
         ];
         for (i, f) in bad.iter().enumerate() {
             let mut v = sample();
@@ -966,6 +1037,26 @@ mod tests {
         assert!(f(json!({ "field": "/n", "exists": false })));
         assert!(f(json!({ "field": "/p", "equals": false })));
         assert!(!f(json!({ "field": "/missing", "exists": true })));
+    }
+
+    #[test]
+    fn summary_values_and_problems() {
+        let read = |v: Value, a: Value| serde_json::from_value::<Summary>(v).unwrap().read(&a);
+        let restart = json!({ "label": "R", "get": "/i", "field": "/r", "alert_if": true });
+        assert_eq!(read(restart.clone(), json!({ "r": true })), (json!(true), Some(true)));
+        assert_eq!(
+            read(restart.clone(), json!({ "r": false })),
+            (json!(false), Some(false))
+        );
+        assert_eq!(read(restart, json!({})), (Value::Null, Some(false)));
+        let failed = json!({ "label": "F", "get": "/i", "items": "/l", "alert_above": 1,
+                             "filter": [{ "field": "/s", "equals": "bad" }] });
+        let list = json!({ "l": [{ "s": "bad" }, { "s": "ok" }, { "s": "bad" }] });
+        assert_eq!(read(failed, list.clone()), (json!(2), Some(true)));
+        assert_eq!(
+            read(json!({ "label": "N", "get": "/i", "items": "/l" }), list),
+            (json!(3), None)
+        );
     }
 
     #[test]

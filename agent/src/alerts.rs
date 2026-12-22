@@ -1,9 +1,12 @@
 //! Device alerts: rules for high CPU, memory, full disks, temperature, machines going offline and
-//! containers that stop or turn unhealthy. The hub checks every machine every [`INTERVAL`] and
+//! containers that stop, turn unhealthy or keep restarting, plus new devices on the network and
+//! problems that plugins report. The hub checks every machine every [`INTERVAL`] and
 //! sends alerts through the notification channels set up for uptime monitors.
 //!
 //! Rules live in `data_dir/alerts.json`; fired and resolved alerts are appended to
 //! `data_dir/alerts-events.jsonl` (the last [`MAX_EVENTS`] are kept).
+
+mod watch;
 
 use std::{
     collections::{BTreeMap, HashMap, HashSet, VecDeque},
@@ -19,7 +22,10 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use tokio::{io::AsyncWriteExt, sync::RwLock};
+use tokio::{
+    io::AsyncWriteExt,
+    sync::{Mutex, RwLock},
+};
 
 use crate::{
     AppState,
@@ -51,6 +57,12 @@ pub enum Metric {
     Temperature,
     Offline,
     Container,
+    /// A container that keeps crashing and starting again.
+    Restarts,
+    /// A device the network scan has not seen before. Said once, never "resolved".
+    NewDevice,
+    /// A value a plugin's package marks as a problem.
+    Plugin,
 }
 
 impl Metric {
@@ -151,6 +163,8 @@ fn default_rules(notifiers: Vec<String>) -> Vec<Rule> {
         rule(Metric::Temperature, 80.0, 120),
         rule(Metric::Offline, 0.0, 120),
         rule(Metric::Container, 0.0, 60),
+        rule(Metric::Restarts, 0.0, 0),
+        rule(Metric::Plugin, 0.0, 0),
     ]
 }
 
@@ -274,6 +288,9 @@ pub struct Alerts {
     seen_running: RwLock<HashSet<(String, String)>>,
     /// Machines this hub reached at least once; offline alerts only for those.
     seen_online: RwLock<HashSet<String>>,
+    restarts: Mutex<watch::Restarts>,
+    plugins: Mutex<watch::PluginFacts>,
+    newcomers: Mutex<watch::Newcomers>,
 }
 
 impl Alerts {
@@ -302,6 +319,9 @@ impl Alerts {
             events: RwLock::new(events),
             seen_running: RwLock::default(),
             seen_online: RwLock::default(),
+            restarts: Mutex::default(),
+            plugins: Mutex::default(),
+            newcomers: Mutex::new(watch::Newcomers::load(data_dir.join("alerts-devices.json"))),
         })
     }
 
@@ -371,7 +391,11 @@ impl Alerts {
         let machines = machines(state).await;
         let want_containers: HashSet<&str> = machines
             .iter()
-            .filter(|(id, _)| rules.iter().any(|r| r.metric == Metric::Container && r.applies_to(id)))
+            .filter(|(id, _)| {
+                rules
+                    .iter()
+                    .any(|r| matches!(r.metric, Metric::Container | Metric::Restarts) && r.applies_to(id))
+            })
             .map(|(id, _)| id.as_str())
             .collect();
         let observed = futures_util::future::join_all(
@@ -382,6 +406,35 @@ impl Alerts {
         .await;
 
         let t = now();
+        let mut restarts = self.restarts.lock().await;
+        let mut plugins = self.plugins.lock().await;
+        for ((id, _), obs) in machines.iter().zip(&observed) {
+            if let Some(cs) = obs.as_ref().and_then(|o| o.containers.as_ref()) {
+                restarts.observe(id, cs, t);
+            }
+        }
+        if rules.iter().any(|r| r.metric == Metric::Plugin) {
+            let due: Vec<&str> = machines
+                .iter()
+                .zip(&observed)
+                .filter(|((id, _), o)| {
+                    let wanted = rules.iter().any(|r| r.metric == Metric::Plugin && r.applies_to(id));
+                    o.is_some() && wanted && plugins.due(id, t)
+                })
+                .map(|((id, _), _)| id.as_str())
+                .collect();
+            let answers = futures_util::future::join_all(due.iter().map(|id| watch::plugin_summary(state, id))).await;
+            for (id, a) in due.iter().zip(answers) {
+                plugins.put(id, t, a);
+            }
+        } else {
+            plugins.clear();
+        }
+        let memory = Memory {
+            restarts: &restarts,
+            plugins: &plugins,
+            t,
+        };
         let mut findings: Vec<Finding> = Vec::new();
         let mut unreachable: HashSet<&str> = HashSet::new();
         {
@@ -392,7 +445,7 @@ impl Alerts {
                     Some(o) => {
                         online.insert(id.clone());
                         for r in rules.iter().filter(|r| r.applies_to(id)) {
-                            evaluate(r, id, name, o, &running, &mut findings);
+                            evaluate(r, id, name, o, &running, &memory, &mut findings);
                         }
                         if let Some(cs) = &o.containers {
                             // A stopped container stays "seen running" until it is removed, so
@@ -505,6 +558,11 @@ impl Alerts {
             }
         }
 
+        drop(restarts);
+        drop(plugins);
+
+        self.new_devices(state, &rules, &machines, t, &mut out).await;
+
         if out.is_empty() {
             return;
         }
@@ -547,6 +605,40 @@ impl Alerts {
         }
         if let Err(e) = append(&self.events_path, &lines).await {
             tracing::warn!("could not write alert history: {e}");
+        }
+    }
+
+    /// Devices that joined a network since the last look, one message per rule.
+    async fn new_devices(
+        &self,
+        state: &AppState,
+        rules: &[Rule],
+        machines: &[(String, String)],
+        t: i64,
+        out: &mut Vec<(Rule, AlertEvent)>,
+    ) {
+        let rules: Vec<&Rule> = rules.iter().filter(|r| r.metric == Metric::NewDevice).collect();
+        let mut newcomers = self.newcomers.lock().await;
+        if rules.is_empty() {
+            newcomers.forget();
+            return;
+        }
+        let ids: Vec<&str> = machines.iter().map(|(id, _)| id.as_str()).collect();
+        for d in newcomers.check(state, &ids, t).await {
+            let name = machines.iter().find(|(id, _)| *id == d.machine).map(|(_, n)| n.clone());
+            for r in rules.iter().filter(|r| r.applies_to(&d.machine)) {
+                let ev = AlertEvent {
+                    time: t,
+                    rule: r.id.clone(),
+                    metric: Metric::NewDevice,
+                    machine: d.machine.clone(),
+                    machine_name: name.clone().unwrap_or_default(),
+                    subject: d.subject.clone(),
+                    firing: true,
+                    message: d.message.clone(),
+                };
+                out.push(((*r).clone(), ev));
+            }
         }
     }
 
@@ -617,7 +709,9 @@ fn event(f: &Finding, firing: bool, message: String, t: i64) -> AlertEvent {
 fn to_alert(ev: &AlertEvent) -> Alert {
     let what = headline(ev.metric, &ev.subject, ev.firing);
     Alert {
-        event: if ev.firing {
+        event: if ev.metric == Metric::NewDevice {
+            Event::Notice
+        } else if ev.firing {
             Event::DeviceAlert
         } else {
             Event::DeviceResolved
@@ -634,7 +728,8 @@ fn to_alert(ev: &AlertEvent) -> Alert {
 fn subject_label(metric: Metric, subject: &str) -> String {
     match metric {
         Metric::Disk => format!("disk {subject}"),
-        Metric::Container => format!("container {subject}"),
+        Metric::Container | Metric::Restarts => format!("container {subject}"),
+        Metric::Plugin => subject.into(),
         Metric::Temperature if !subject.is_empty() => format!("sensor {subject}"),
         _ => "the machine".into(),
     }
@@ -649,6 +744,10 @@ fn headline(metric: Metric, subject: &str, firing: bool) -> String {
         (Metric::Temperature, true) => "running hot".into(),
         (Metric::Offline, true) => "offline".into(),
         (Metric::Container, true) => format!("container {subject} has a problem"),
+        (Metric::Restarts, true) => format!("container {subject} keeps restarting"),
+        (Metric::NewDevice, _) => format!("new device {subject}"),
+        (Metric::Plugin, _) => subject.into(),
+        (Metric::Restarts, false) => format!("container {subject} runs steadily again"),
         (Metric::Cpu, false) => "CPU load back to normal".into(),
         (Metric::Memory, false) => "memory back to normal".into(),
         (Metric::Disk, false) => format!("disk {subject} back to normal"),
@@ -822,12 +921,20 @@ fn matches_filter(filter: &str, name: &str) -> bool {
     filter.is_empty() || filter.split(',').map(str::trim).any(|f| !f.is_empty() && glob(f, name))
 }
 
+/// What earlier checks remember, for rules that look at more than one reading.
+struct Memory<'a> {
+    restarts: &'a watch::Restarts,
+    plugins: &'a watch::PluginFacts,
+    t: i64,
+}
+
 fn evaluate(
     r: &Rule,
     machine: &str,
     name: &str,
     o: &Observation,
     running: &HashSet<(String, String)>,
+    memory: &Memory,
     out: &mut Vec<Finding>,
 ) {
     let mut push = |subject: String, service_key: Option<String>, value: f64, level: Level, message: String| {
@@ -906,6 +1013,27 @@ fn evaluate(
                     level(v, limit),
                     format!("{} at {v:.0}{unit} (limit {limit:.0}{unit})", t.label),
                 );
+            }
+        }
+        // Judged on its own, see `new_devices`.
+        Metric::NewDevice => {}
+        Metric::Plugin => {
+            for f in memory.plugins.get(machine) {
+                if matches_filter(&r.filter, &f.subject) {
+                    push(f.subject.clone(), None, 0.0, f.level, f.message.clone());
+                }
+            }
+        }
+        Metric::Restarts => {
+            let Some(cs) = &o.containers else { return };
+            for c in cs.iter().filter(|c| matches_filter(&r.filter, &c.name)) {
+                let (level, n) = memory.restarts.level(machine, c, memory.t);
+                let message = if level == Level::Clear {
+                    format!("container {} runs steadily again", c.name)
+                } else {
+                    format!("container {} started {n} times in 15 minutes", c.name)
+                };
+                push(c.name.clone(), None, 0.0, level, message);
             }
         }
         Metric::Container => {
@@ -1168,7 +1296,12 @@ mod tests {
 
     fn eval(r: &Rule, o: &Observation, running: &HashSet<(String, String)>) -> Vec<Finding> {
         let mut out = Vec::new();
-        evaluate(r, "pi", "Pi", o, running, &mut out);
+        let memory = Memory {
+            restarts: &Default::default(),
+            plugins: &Default::default(),
+            t: 0,
+        };
+        evaluate(r, "pi", "Pi", o, running, &memory, &mut out);
         out
     }
 
@@ -1350,7 +1483,7 @@ mod tests {
     #[test]
     fn defaults_cover_every_kind() {
         let rules = default_rules(vec!["n1".into()]);
-        assert_eq!(rules.len(), 6);
+        assert_eq!(rules.len(), 8);
         for mut r in rules {
             assert!(r.validate().is_ok(), "{:?}", r.metric);
         }

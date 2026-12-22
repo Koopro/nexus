@@ -199,7 +199,7 @@ async function remove(id: string) {
           <h2 class="text-sm font-medium text-muted">{{ t('alerts.history') }}</h2>
           <ul class="mt-2 divide-y divide-default overflow-hidden rounded-xl border border-default text-sm">
             <li v-for="(e, i) in visibleEvents" :key="i" class="flex items-center gap-3 px-4 py-2">
-              <StatusDot :status="e.firing ? 'error' : 'ok'" />
+              <StatusDot :status="e.metric === 'newdevice' ? 'warning' : e.firing ? 'error' : 'ok'" />
               <span class="min-w-0 flex-1 truncate">
                 <span class="font-medium">{{ e.machine_name }}</span> · {{ headline(e.metric, e.subject, e.firing) }}
               </span>

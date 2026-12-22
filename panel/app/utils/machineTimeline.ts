@@ -27,7 +27,7 @@ function label(value: string) {
   return typeof value === 'string' ? value.replace(/[\p{Cc}\p{Cf}]/gu, '').trim().slice(0, 160) : ''
 }
 
-const metrics = new Set(['offline', 'cpu', 'memory', 'disk', 'temperature', 'container'])
+const metrics = new Set(['offline', 'cpu', 'memory', 'disk', 'temperature', 'container', 'restarts', 'newdevice', 'plugin'])
 
 /** A deliberate allowlist: never project raw messages, errors, paths, or any audit entry. */
 export function timelineRows(node: string, histories: Histories): TimelineRow[] {
@@ -37,7 +37,7 @@ export function timelineRows(node: string, histories: Histories): TimelineRow[] 
         source: 'incidents', key: `incident-${i}`, t: e.time,
         titleKey: e.firing && e.metric === 'container' ? 'machineTimeline.outcome.containerDown'
           : `alerts.${e.firing ? 'firing' : 'resolved'}.${e.metric}`,
-        subject: label(e.subject), link: '/alerts#alert-history', tone: e.firing ? 'error' : 'success',
+        subject: label(e.subject), link: '/alerts#alert-history', tone: e.metric === 'newdevice' ? 'warning' : e.firing ? 'error' : 'success',
       }] : []),
     ...(histories.updates ?? []).flatMap((e, i): TimelineRow[] =>
       e.kind === 'updated' || e.kind === 'failed' || e.kind === 'rolled_back' ? [{

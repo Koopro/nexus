@@ -5,7 +5,7 @@ import { LOCAL_LETTER_ICON } from '~/utils/homepageImport'
  * gray tone, corners). Saved on the hub (PUT /api/dashboard) so every browser sees the same.
  */
 
-export type WidgetType = 'app' | 'bookmarks' | 'clock' | 'health' | 'machine' | 'containers' | 'notes' | 'search' | 'wake'
+export type WidgetType = 'app' | 'bookmarks' | 'clock' | 'health' | 'machine' | 'containers' | 'notes' | 'search' | 'wake' | 'plugin'
 
 interface Base {
   id: string
@@ -68,6 +68,12 @@ export interface WakeWidget extends Base {
   /** Saved Wake-on-LAN devices to show; empty for all. */
   targets?: string[]
 }
+export interface PluginWidget extends Base {
+  type: 'plugin'
+  /** Machine and connection id. */
+  node: string
+  connection: string
+}
 export type Widget =
   | AppWidget
   | BookmarksWidget
@@ -78,6 +84,7 @@ export type Widget =
   | NotesWidget
   | SearchWidget
   | WakeWidget
+  | PluginWidget
 
 export interface Appearance {
   primary: string
@@ -121,6 +128,7 @@ export const WIDGET_SIZES: Record<WidgetType, [number, number][]> = {
   notes: [[2, 2], [2, 3], [3, 2], [4, 3]],
   search: [[4, 1], [3, 1], [6, 1], [2, 1]],
   wake: [[2, 2], [2, 3], [3, 2], [4, 2]],
+  plugin: [[2, 2], [2, 1], [3, 2]],
 }
 
 export function newWidget(type: WidgetType, extra: Partial<Widget> = {}): Widget {
@@ -139,6 +147,7 @@ export function newWidget(type: WidgetType, extra: Partial<Widget> = {}): Widget
     notes: { ...base, type: 'notes', text: '' },
     search: { ...base, type: 'search', engine: 'duckduckgo' },
     wake: { ...base, type: 'wake' },
+    plugin: { ...base, type: 'plugin', node: '', connection: '' },
   }
   return { ...byType[type], ...extra } as Widget
 }

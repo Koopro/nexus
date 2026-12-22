@@ -13,6 +13,9 @@ const defaults: Record<AlertMetric, { threshold: number; for_secs: number }> = {
   temperature: { threshold: 80, for_secs: 120 },
   offline: { threshold: 0, for_secs: 120 },
   container: { threshold: 0, for_secs: 60 },
+  restarts: { threshold: 0, for_secs: 0 },
+  newdevice: { threshold: 0, for_secs: 0 },
+  plugin: { threshold: 0, for_secs: 0 },
 }
 
 const form = reactive<AlertRule>({
@@ -48,7 +51,11 @@ const notifierItems = computed(() => props.notifiers.map((n) => ({ value: n.id!,
 const unit = computed(() => (form.metric === 'temperature' ? '°C' : '%'))
 const max = computed(() => (form.metric === 'temperature' ? 150 : 100))
 const filterLabel = computed(() => t(`alerts.form.filter.${form.metric}`))
-const showFilter = computed(() => ['disk', 'temperature', 'container'].includes(form.metric))
+const showFilter = computed(() => ['disk', 'temperature', 'container', 'restarts', 'plugin'].includes(form.metric))
+// A new device is said once: there is nothing to wait out or repeat.
+const lasting = computed(() => form.metric !== 'newdevice')
+const FILTER_PLACEHOLDER: Partial<Record<AlertMetric, string>> = { disk: '/, /mnt/data', temperature: 'cpu_thermal', container: 'jellyfin, *-db', restarts: 'jellyfin, *-db', plugin: 'Jellyfin*' }
+const note = computed(() => (['restarts', 'newdevice', 'plugin'].includes(form.metric) ? t(`alerts.form.note.${form.metric}`) : undefined))
 
 const saving = ref(false)
 async function submit() {
@@ -70,7 +77,7 @@ async function submit() {
 
 <template>
   <form class="space-y-4" @submit.prevent="submit">
-    <UFormField :label="t('alerts.form.metric')">
+    <UFormField :label="t('alerts.form.metric')" :help="note">
       <USelect v-model="form.metric" :items="metricItems" class="w-full" />
     </UFormField>
 
@@ -78,7 +85,7 @@ async function submit() {
       <UFormField v-if="hasThreshold(form.metric)" :label="`${t('alerts.form.threshold')} (${unit})`" :help="t(`alerts.form.thresholdHelp.${form.metric}`)">
         <UInputNumber v-model="form.threshold" :min="form.metric === 'temperature' ? 20 : 1" :max="max" class="w-full" />
       </UFormField>
-      <UFormField :label="t('alerts.form.for')" :help="t('alerts.form.forHelp')">
+      <UFormField v-if="lasting" :label="t('alerts.form.for')" :help="t('alerts.form.forHelp')">
         <UInputNumber v-model="forMinutes" :min="0" :max="1440" :step="0.5" class="w-full" />
       </UFormField>
     </div>
@@ -88,7 +95,7 @@ async function submit() {
     </UFormField>
 
     <UFormField v-if="showFilter" :label="filterLabel" :hint="t('uptime.form.optional')" :help="t('alerts.form.filterHelp')">
-      <UInput v-model="form.filter" class="w-full font-mono" :placeholder="form.metric === 'disk' ? '/, /mnt/data' : form.metric === 'container' ? 'jellyfin, *-db' : 'cpu_thermal'" />
+      <UInput v-model="form.filter" class="w-full font-mono" :placeholder="FILTER_PLACEHOLDER[form.metric]" />
     </UFormField>
 
     <UFormField :label="t('uptime.form.notify')">
@@ -97,7 +104,7 @@ async function submit() {
     </UFormField>
 
     <div class="grid grid-cols-2 gap-3">
-      <UFormField :label="t('alerts.form.repeat')" :help="t('alerts.form.repeatHelp')">
+      <UFormField v-if="lasting" :label="t('alerts.form.repeat')" :help="t('alerts.form.repeatHelp')">
         <UInputNumber v-model="form.repeat_mins" :min="0" :max="10080" :step="15" class="w-full" />
       </UFormField>
       <UFormField :label="t('alerts.form.enabled')">
