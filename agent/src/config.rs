@@ -110,7 +110,7 @@ pub struct Features {
     /// Allow reboot and shutdown.
     #[serde(default)]
     pub power: bool,
-    /// No longer used: Home Assistant is a plugin since 1.0.0-alpha.6 (`plugins`). Still
+    /// No longer used: Home Assistant is a plugin since 1.0.0-alpha.5 (`plugins`). Still
     /// accepted so existing config files keep loading.
     #[serde(default, skip_serializing)]
     #[allow(dead_code)]

@@ -1,19 +1,5 @@
 # Changelog
 
-## 1.0.0-alpha.6 (2026-12-22)
-
-- **Home Assistant plugin:** status, update entities with install and "back up and install",
-  backups with "back up now", lights, switches, fans and helpers to toggle, automations,
-  scripts and scenes to run, sensors, the log and the core settings (name, location, region)
-  as a form. Replaces the built-in Home Assistant page: every instance with a token becomes a
-  connection of the plugin on the first start. Containers, image updates and network discovery
-  of Home Assistant stay where they already were (Docker, Updates, Network map).
-- **Plugins:** packages can use Home Assistant's WebSocket API (`protocol`, `ws:` reads, `WS`
-  requests), show the end of a log (`log` block), and save forms over WebSocket with only the
-  changed fields. A wrong parameter is now refused with 400 instead of 502.
-- Old plugin token files (`*.migrated`) stay out of the Nexus settings backup.
-- The `homeassistant` setting under `[features]` is no longer used (still accepted).
-
 ## 1.0.0-alpha.5 (2026-12-22)
 
 - **Plugins:** use other apps from Nexus without opening their own dashboards. A plugin is a
@@ -30,6 +16,18 @@
   "run now", users, restart, and the general and transcoding settings as forms with a review of
   the change. Replaces the playback card: `jellyfin-health.toml` becomes a read-only connection
   on the first start.
+- **Home Assistant plugin:** status, update entities with install and "back up and install",
+  backups with "back up now", lights, switches, fans and helpers to toggle, automations,
+  scripts and scenes to run, sensors, the log and the core settings (name, location, region)
+  as a form. Replaces the built-in Home Assistant page: every instance with a token becomes a
+  connection of the plugin on the first start. Containers, image updates and network discovery
+  of Home Assistant stay where they already were (Docker, Updates, Network map).
+- **Writing plugins:** besides HTTP requests, packages can use Home Assistant's WebSocket API
+  (`protocol`, `ws:` reads, `WS` requests, forms that send only the changed fields) and show
+  the end of a log (`log` block).
+- The old settings files that moved into plugins (`*.migrated`) stay out of the Nexus settings
+  backup.
+- The `homeassistant` setting under `[features]` is no longer used (still accepted).
 
 ## 1.0.0-alpha.4 (2026-12-22)
 

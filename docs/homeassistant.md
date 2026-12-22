@@ -23,7 +23,7 @@ if those were never set up, use "Full backup on Home Assistant".
 
 ## Coming from the built-in page
 
-Up to 1.0.0-alpha.5 Nexus had its own Home Assistant page. On the first start of a newer
+Up to 1.0.0-alpha.4 Nexus had its own Home Assistant page. On the first start of a newer
 version, every instance that had a token becomes a connection of the Home Assistant plugin,
 with the same name, address and token, and `homeassistant.json` is renamed to
 `homeassistant.json.migrated` (delete it once the plugin works). Instances without a token had
