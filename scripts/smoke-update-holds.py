@@ -115,7 +115,7 @@ container_exec = false
 database_browser = false
 host_shell = false
 power = false
-homeassistant = false
+plugins = false
 backup = false
 [discovery]
 enabled = false

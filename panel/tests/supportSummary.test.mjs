@@ -16,7 +16,7 @@ test('serializes only literal keys and narrowly typed values and never serialize
   assert.doesNotMatch(exact,/DO_NOT_EXPORT|host_name|hostname|\btoken\b/)
   assert.deepEqual(JSON.parse(exact), {
     format:'nexus-diagnostic-summary-v1',connection:'reachable',nexus_version:'1.0.0-alpha.11',architecture:'aarch64',
-    features:{docker:true,docker_manage:null,container_exec:null,database_browser:null,host_shell:null,power:null,homeassistant:null,backup:false,discovery:true},
+    features:{docker:true,docker_manage:null,container_exec:null,database_browser:null,host_shell:null,power:null,backup:false,plugins:null,discovery:true},
     docker:{status:'reported',version:'29.1.3',api_version:'1.52'},
   })
 })
