@@ -41,6 +41,11 @@ impl Cidr {
         (prefix <= max).then_some(Self { addr: ip, prefix })
     }
 
+    /// Whether every address of `other` is in here too.
+    pub fn covers(&self, other: &Cidr) -> bool {
+        self.prefix <= other.prefix && self.contains(other.addr)
+    }
+
     pub fn contains(&self, ip: IpAddr) -> bool {
         let ip = canonical(ip);
         match (self.addr, ip) {

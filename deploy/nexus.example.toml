@@ -33,6 +33,8 @@ dir = "/usr/share/nexus/panel"
 # Turn on when the panel is served over HTTPS (for example behind Caddy or Traefik).
 secure_cookies = false
 session_hours = 168
+# The panel answers to http://nexus.local:8790 on your network. "" turns that off.
+# local_name = "nexus"
 # Other origins allowed to make changes with a session cookie. Only for `pnpm dev`.
 # allowed_origins = ["http://localhost:3000"]
 

@@ -111,7 +111,12 @@ machine and a web panel on one of them, and it needs less memory than any one of
       their own dashboards. Packages hold no code, are signed
       and only do what an admin approved. <a href="docs/plugins.md">Write your own</a>.
     </td>
-    <td valign="top"></td>
+    <td valign="top">
+      <img src="docs/assets/icons/apps.svg" width="22" align="left">&nbsp;<b>Apps in one click</b><br>
+      Jellyfin, Immich, Nextcloud, Home Assistant and more, installed without knowing Docker,
+      ports or IP addresses. <a href="docs/apps.md">Pick one</a>, answer a question or two and
+      press Open when it is ready.
+    </td>
   </tr>
   <tr>
     <td valign="top">
@@ -172,12 +177,21 @@ curl -fsSL https://github.com/Koopro/nexus/releases/latest/download/install.sh |
 
 Prefer to read it first? `curl -fLO …/install.sh`, look through it, then `sudo sh install.sh hub`.
 
-It ends with the panel address and a one-time setup code. Open the address, enter the code and
-create your admin account. A short guide takes you through the rest.
+If Docker is missing, it offers to install that too. It ends with a link: open it on your PC or
+phone and choose a password. After that the panel is also at **http://nexus.local:8790**, so there
+is no IP address to remember.
 
-**2. Every other machine.** In the panel, go to **Add a machine**. It gives you one command with
-a token already in it. Run it on the Pi or NAS and press **Connect**. The machine downloads Nexus
-from your hub, so it doesn't need internet access.
+The setup then asks how you want to use Nexus. *I just want it to work* shows the few pages you need
+day to day and explains problems in plain words; *I know my way around* shows them all. You can switch
+any time in the menu behind your name.
+
+**2. Every other machine.** In the panel, go to **Add a machine** and copy the one command it shows.
+Run it on the Pi or NAS, and the machine appears in the panel by itself. It downloads Nexus from
+your hub, so it doesn't need internet access.
+
+**From work or on the road:** open **Remote access** in the panel and press one button. It connects
+your own devices through Tailscale, a private encrypted network, without opening router ports.
+Rented servers join the same way ([docs/remote-access.md](docs/remote-access.md)).
 
 <details>
 <summary><b>With Docker instead</b></summary>
@@ -208,6 +222,7 @@ sudo nexusctl update             # newest version (other machines fetch it from 
 sudo nexusctl status             # version, role, service state, address
 sudo nexusctl setup-code         # show the hub's setup code again
 sudo nexusctl logs               # follow the log
+sudo nexusctl private            # rented server: only your own Tailscale devices reach Nexus
 sudo nexusctl uninstall          # remove Nexus, keep its settings and data
 sudo nexusctl uninstall --purge  # remove everything
 ```
@@ -272,7 +287,7 @@ reach the browser. Logs and consoles stream over WebSockets along the same path.
 ## Security
 
 Nexus can run commands on your machines, so treat it like SSH: keep it on your LAN or behind a
-VPN such as Tailscale or WireGuard, and don't forward its port to the internet. Host shell and
+VPN (the panel sets up Tailscale for you), and don't forward its port to the internet. Host shell and
 reboot stay off until you turn them on, and so do the database browser and restore drill.
 Nexus runs as root and talks to the Docker socket, so give admin and operator roles only to
 people you would give SSH. Sign-in supports two-factor codes and is rate-limited,
@@ -286,6 +301,8 @@ and every setting are in [docs/configuration.md](docs/configuration.md).
 | --- | --- |
 | [Configuration and security](docs/configuration.md) | every setting in `nexus.toml`, hardening |
 | [Users, roles and 2FA](docs/users.md) | accounts, roles, two-factor sign-in, audit log |
+| [Remote access](docs/remote-access.md) | Nexus from outside your home, rented servers |
+| [Apps](docs/apps.md) | installing apps in one click, folders, passwords, removing |
 | [Docker](docs/docker.md) | stacks, images, networks, moving off Portainer, live stack logs |
 | [Compose workspace](docs/compose-workspace.md) | optional visual drafts, scoped review, read-only live comparison and image discovery |
 | [Service passports](docs/service-passport.md) | direct service dependencies, volume backup plans, operator notes and optional runbooks |

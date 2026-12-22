@@ -47,7 +47,9 @@
       "watching": "Überwachung",
       "tools": "Werkzeuge",
       "admin": "Verwaltung"
-    }
+    },
+    "simpleOn": "Zur einfachen Ansicht",
+    "simpleOff": "Alles anzeigen"
   },
   "format": {
     "percent": "{n} %",
@@ -74,7 +76,15 @@
     "exitCode": "Exit-Code {code}",
     "readLogs": "Logs lesen",
     "unhealthy": "{name} ist nicht gesund",
-    "inspect": "Prüfen"
+    "inspect": "Prüfen",
+    "help": {
+      "unreachable": "Vielleicht ist es aus, startet neu oder hat keine Netzwerkverbindung. Prüfe, ob es an ist und das Kabel steckt.",
+      "diskFull": "Ist es ganz voll, funktionieren Apps nicht mehr. Lösche Dateien, die du nicht mehr brauchst.",
+      "memory": "Alles kann langsam werden. Stoppe eine App, die du gerade nicht brauchst.",
+      "hot": "Sorge dafür, dass Luft herankommt und der Lüfter läuft.",
+      "crashed": "Diese App hat sich selbst beendet. Neu starten hilft oft. Wenn nicht, steht der Grund im Log.",
+      "unhealthy": "Die App läuft, antwortet aber nicht wie erwartet. Warte ein paar Minuten und starte sie dann neu."
+    }
   },
   "status": {
     "ok": "OK",

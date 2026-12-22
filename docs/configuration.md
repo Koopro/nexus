@@ -24,6 +24,14 @@ database_browser = false  # hub only: PostgreSQL/MongoDB record browser (see dat
 restore_drill = false     # hub only: isolated database restore drill (see restore-drill.md)
 ```
 
+## The name on your network
+
+The hub answers to **http://nexus.local:8790** by itself (mDNS), so nobody needs its IP address.
+When another machine already has that name, it takes `nexus-2.local` and so on;
+`sudo nexusctl status` shows which. Set your own with `local_name = "home"` under `[panel]`, or
+turn it off with `local_name = ""`. The name works inside one network only, and not through a VPN.
+In a Docker container it needs host networking, as in the supplied `compose.yaml`.
+
 ## Security
 
 Nexus can run commands on your machines, so treat it like SSH:

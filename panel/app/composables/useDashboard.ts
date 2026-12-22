@@ -93,6 +93,8 @@ export interface Appearance {
   radius: number
   /** Where "/" leads after sign-in. */
   start: 'overview' | 'dashboard'
+  /** Simple view (see useSimple). */
+  simple?: boolean
 }
 
 export interface DashboardDoc {

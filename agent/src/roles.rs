@@ -72,6 +72,10 @@ pub fn required(method: &Method, path: &str) -> Option<Role> {
         if p == "/api/v1/shell" {
             return Some(Role::Admin);
         }
+        // Installs Tailscale and shows its sign-in link.
+        if p == "/api/v1/remote" {
+            return Some(Role::Admin);
+        }
         // Making and restoring archives: the hub's backup plans call these.
         if p.starts_with("/api/v1/backup/") {
             return Some(Role::Admin);
@@ -85,6 +89,10 @@ pub fn required(method: &Method, path: &str) -> Option<Role> {
             return Some(Role::Operator);
         }
         if matches!(p.as_str(), "/api/v1/images/discovery" | "/api/v1/images/discovery/tags") {
+            return Some(Role::Operator);
+        }
+        // Folder names and free ports, for whoever may install apps.
+        if p.starts_with("/api/v1/apps/") {
             return Some(Role::Operator);
         }
         // Registry logins hold passwords.
@@ -147,6 +155,11 @@ mod tests {
         assert_eq!(r(Method::POST, "/api/nodes"), Some(Admin));
         assert_eq!(r(Method::DELETE, "/api/nodes/pi"), Some(Admin));
         assert_eq!(r(Method::GET, "/api/nodes"), Some(Viewer));
+        assert_eq!(r(Method::POST, "/api/nodes/invite"), Some(Admin));
+        assert_eq!(r(Method::GET, "/api/nodes/pi/apps/folders"), Some(Operator));
+        assert_eq!(r(Method::GET, "/api/v1/apps/port"), Some(Operator));
+        assert_eq!(r(Method::GET, "/api/nodes/local/remote"), Some(Admin));
+        assert_eq!(r(Method::POST, "/api/v1/remote"), Some(Admin));
         assert_eq!(r(Method::GET, "/api/users"), Some(Admin));
         assert_eq!(r(Method::GET, "/api/audit"), Some(Admin));
         assert_eq!(r(Method::POST, "/api/account/password"), None);

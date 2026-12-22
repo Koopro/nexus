@@ -179,6 +179,7 @@ pub async fn status(State(state): State<AppState>, headers: HeaderMap, jar: Cook
         "secure_cookies": state.cfg.panel.secure_cookies,
         "discovery": state.cfg.discovery.enabled,
         "features": state.cfg.features,
+        "local_name": crate::discovery::local_name::current(),
     }))
 }
 

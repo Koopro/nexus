@@ -34,6 +34,10 @@ All routes need `Authorization: Bearer <agent_token>` or a panel session.
 | POST | `/api/v1/plugins/connections/{id}/admin/{action}` | Run an *admin* action; admins |
 | GET, POST | `/api/v1/plugins/connections/{id}/forms/{form}` | Load a settings form; save changed fields `{"values": {"/Pointer": v}}`; admins |
 
+| GET, POST | `/api/v1/remote` | Remote access through Tailscale: state, address and sign-in link; install it and start the sign-in; admins |
+| GET | `/api/v1/apps/port?want=8096` | That port or the next free one, this machine's addresses, and on a rented server the address to publish on (`bind`) or a warning (`open`); operators |
+| GET | `/api/v1/apps/folders?path=/mnt` | Names of the folders in there, without system and hidden ones; operators |
+
 On the hub, `/api/nodes/{node}/…` maps to `/api/v1/…` on that node (`local` is the hub itself),
 plus `/api/auth/{login,logout,me}`, `/api/nodes` to list, add and remove nodes, and the dashboard:
 `GET`/`PUT /api/dashboard` (layout and look, stored in `data_dir/dashboard.json`),
@@ -41,6 +45,12 @@ plus `/api/auth/{login,logout,me}`, `/api/nodes` to list, add and remove nodes, 
 [dashboard-icons](https://github.com/homarr-labs/dashboard-icons) or the URL, then served from
 `data_dir/icons`), `GET /api/dashboard/icons` (names for the icon picker) and
 `POST /api/dashboard/ping` (`{"urls": [...]}`, is each app answering).
+
+Machines can add themselves. An admin's panel announces a random token with
+`POST /api/nodes/invite` (`{"token": "<64 hex characters>"}`), and the install command carries it.
+When the install is done, the machine calls `POST /api/join` with `Authorization: Bearer <token>`,
+and the hub connects back to the address the call came from, on port 8790. The hub keeps only the
+token's hash. An invitation works once and ends after 24 hours; without one the call is refused.
 
 Terminal WebSockets carry keystrokes and output as binary frames, and resizes as text frames:
 `{"type":"resize","cols":120,"rows":32}`.

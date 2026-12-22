@@ -8,6 +8,8 @@ export interface SetupStatus {
   secure_cookies?: boolean
   discovery?: boolean
   features?: Features
+  /** Name the hub answers to on the LAN, such as nexus.local. */
+  local_name?: string | null
 }
 
 export function useSetup() {

@@ -121,6 +121,26 @@ fn skip_interface(name: &str) -> bool {
     .any(|p| n.starts_with(p))
 }
 
+/// Every IPv4 address of this machine with its interface, without Docker's own networks.
+pub fn interface_ips() -> Vec<(String, Ipv4Addr)> {
+    let Ok(nets) = sysinfo::Networks::new_with_refreshed_list() else {
+        return vec![];
+    };
+    let mut out = Vec::new();
+    for (name, data) in nets.iter() {
+        let name = name.to_string_lossy().into_owned();
+        if skip_interface(&name) && !name.starts_with("tailscale") {
+            continue;
+        }
+        for n in data.ip_networks() {
+            if let IpAddr::V4(v4) = n.addr {
+                out.push((name.clone(), v4));
+            }
+        }
+    }
+    out
+}
+
 fn is_lan(ip: Ipv4Addr) -> bool {
     ip.is_private() && !ip.is_loopback() && !ip.is_link_local()
 }

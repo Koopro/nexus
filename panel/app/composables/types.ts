@@ -66,3 +66,20 @@ export interface ContainerStats {
   net_tx: number
   pids: number
 }
+
+/** `GET /api/v1/remote`: reaching a machine through Tailscale. */
+export interface RemoteStatus {
+  step: 'off' | 'starting' | 'installing' | 'login' | 'on'
+  container: boolean
+  ip: string | null
+  name: string | null
+  login: string | null
+  expires: string | null
+  port: number
+  blocked: boolean
+  open: boolean
+  /** The hub itself is not in a home network. */
+  away: boolean
+  lan: string | null
+  error: string | null
+}

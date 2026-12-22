@@ -1,0 +1,32 @@
+{
+  "remote": {
+    "title": "Remote access",
+    "off": "Nexus can only be reached in your home network",
+    "intro": "With remote access you open Nexus and your apps from work or on the road, and you can add rented servers.",
+    "start": "Set it up",
+    "startNote": "Nexus downloads the installer from tailscale.com and runs it on this machine.",
+    "starting": "One moment…",
+    "installing": "Installing Tailscale…",
+    "installingHint": "This usually takes a minute.",
+    "login": "Now sign in to Tailscale",
+    "loginText": "Sign in or create an account and confirm this machine. This page notices by itself when you are done.",
+    "loginButton": "Sign in",
+    "on": "Nexus can be reached from anywhere",
+    "onText": "But only by devices signed in to your Tailscale account.",
+    "step1": "Install Tailscale on your phone or laptop and sign in with the same account.",
+    "download": "Download Tailscale",
+    "step2": "Open this address there and bookmark it:",
+    "copy": "Copy address",
+    "work": "If you may not install anything on your work PC, use your phone.",
+    "expires": "This machine's sign-in ends on {date}, and remote access stops then. To prevent that, open Tailscale's machine list, click the three dots next to this machine and choose Disable key expiry.",
+    "machines": "Open machine list",
+    "failed": "That didn't work",
+    "blocked": "Nexus doesn't let these devices in yet. Add \"100.64.0.0/10\" to allow_from in /etc/nexus/nexus.toml and restart Nexus.",
+    "open": "This server can be reached from the whole internet",
+    "openText": "Run this command there. After that only your own devices can reach Nexus, at the address it shows:",
+    "container": "Nexus runs in Docker here and can't install Tailscale itself. Run this on the machine and sign in with the link that appears:",
+    "how1": "It uses Tailscale, a private, encrypted network between your own devices only.",
+    "how2": "There is nothing to change on your router, and Nexus is not open to the internet.",
+    "how3": "You need a Tailscale account. It is free for personal use."
+  }
+}

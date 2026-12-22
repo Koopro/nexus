@@ -46,6 +46,12 @@
     "startDashboard": "Deine Apps, Lesezeichen und Widgets.",
     "boardTitle": "Name des Dashboards",
     "boardTitleHint": "Steht in der Kopfzeile",
-    "openBoard": "Dashboard öffnen und anordnen"
+    "openBoard": "Dashboard öffnen und anordnen",
+    "viewTitle": "Wie viel angezeigt wird",
+    "simple": "Einfach",
+    "simpleHint": "Deine Apps, Backups und was Aufmerksamkeit braucht, in einfachen Worten.",
+    "full": "Alles",
+    "fullHint": "Alle Seiten, für alle, die sich mit Docker und Netzwerken auskennen.",
+    "simpleNote": "Es wird nichts abgeschaltet. Ausgeblendete Seiten findest du weiter mit Strg+K."
   }
 }

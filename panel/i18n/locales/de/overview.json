@@ -10,6 +10,6 @@
     "on": "auf {name}",
     "addMachine": "Gerät hinzufügen",
     "addPi": "Raspberry Pi oder NAS hinzufügen",
-    "addPiHint": "Installiere Nexus dort und verbinde es dann mit Adresse und Token."
+    "addPiHint": "Füge dort einen Befehl ein, dann erscheint es hier von selbst."
   }
 }

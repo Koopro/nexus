@@ -16,7 +16,8 @@
       "intro": "How it works",
       "machines": "Machines",
       "network": "Network",
-      "security": "Security"
+      "security": "Security",
+      "view": "Your choice"
     },
     "pw": {
       "tooShort": "At least {min} characters ({n} so far)",
@@ -29,7 +30,8 @@
       "submit": "Create account and continue",
       "codeHelp": "Printed at the end of the install. On the server, show it again with {cat} or {journal} (Docker: {docker}).",
       "username": "Your user name",
-      "usernameHint": "You can add more people later"
+      "usernameHint": "You can add more people later",
+      "codeFromLink": "The setup code came with the link."
     },
     "net": {
       "scanFailed": "Could not start a scan",
@@ -94,6 +96,26 @@
     },
     "continue": "Continue",
     "later": "Do this later",
-    "finish": "Finish setup"
+    "finish": "Finish setup",
+    "view": {
+      "title": "How well do you know servers?",
+      "text": "Nexus shows more or less to match. You can change it any time under your name in the sidebar.",
+      "simple": "I just want it to work",
+      "simpleText": "You pick apps, Nexus takes care of the technical part.",
+      "full": "I know my way around",
+      "fullText": "All pages: Docker, network map, databases and more.",
+      "recommended": "Good to start with"
+    },
+    "start": {
+      "title": "Everything is ready",
+      "text": "Three things worth knowing, then pick your first app.",
+      "address": "Your address",
+      "addressText": "Open {url} on any device in your home network to get back here. On a phone, add it to the home screen.",
+      "safe": "Safe at home",
+      "safeText": "Nexus is only reachable in your home network. Leave it that way: don't open it to the internet in your router.",
+      "backup": "Think of a copy",
+      "backupText": "Once your first app runs, set up a backup, for example to a second disk or a NAS.",
+      "go": "Pick my first app"
+    }
   }
 }

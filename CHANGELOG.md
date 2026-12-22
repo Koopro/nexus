@@ -1,7 +1,26 @@
 # Changelog
 
-## Unreleased
+## 1.0.0-alpha.7 (2026-12-22)
 
+- **Apps in one click:** the new *Apps* page installs Jellyfin, Immich, Nextcloud, Home Assistant,
+  Paperless-ngx, Audiobookshelf, Navidrome, FreshRSS, Stirling PDF and a Minecraft server. It asks
+  a question or two in plain words, finds a free port, makes strong passwords and says when the app
+  is ready to open. Immich and Minecraft are not yet tested all the way to a running app.
+- **Setup without IP addresses:** the installer offers to install Docker, ends with a link that
+  already contains the setup code, and the panel answers to `http://nexus.local:8790`
+  (`panel.local_name` changes the name or turns it off).
+- **Add a machine with one command:** run it on the other machine and it appears in the panel by
+  itself. No name or address to type.
+- **Remote access:** a new page connects your own devices through Tailscale, a private encrypted
+  network, so you can open Nexus and your apps from work or on the road. One button and a sign-in,
+  no router ports.
+- **Rented servers:** *Add a machine* has a command for servers outside your home. There, Nexus and
+  the apps you install can be reached by your own devices only. The installer offers the same when
+  the hub itself has a public address, and `sudo nexusctl private` does it later.
+- **Simple view:** choose it during setup or in the menu behind your name. It shows only the pages
+  you need day to day and explains problems and what to do in plain words.
+- The panel no longer ships the extended Latin letters of its code font (14 KB); the system's font
+  shows those.
 - Fixed: *What's new* on the Nexus updates page shows the release notes with their formatting
   (headings, lists, bold, code, links) instead of raw Markdown. HTML in the notes stays plain
   text, images are not loaded and only https links can be clicked.

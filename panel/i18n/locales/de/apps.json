@@ -1,0 +1,124 @@
+{
+  "apps": {
+    "title": "Apps",
+    "where": "Gerät",
+    "yours": "Deine Apps",
+    "first": "Was möchtest du haben?",
+    "more2": "Weitere Apps",
+    "intro": "Such dir eine App aus. Nexus richtet alles ein und sagt Bescheid, wenn sie fertig ist.",
+    "install": "Installieren",
+    "installTitle": "{app} installieren",
+    "open": "Öffnen",
+    "start": "Starten",
+    "stop": "Stoppen",
+    "update": "Aktualisieren",
+    "details": "Technische Details",
+    "remove": "Entfernen",
+    "more": "Mehr zu {app}",
+    "nothingToAsk": "Nichts auszufüllen. Drück auf Installieren, den Rest macht Nexus.",
+    "lowMemory": "{app} braucht etwa {need} GB Arbeitsspeicher, dieses Gerät hat {have}. Es könnte langsam laufen oder abbrechen.",
+    "fixedPortTaken": "{app} braucht Port {port}, aber etwas auf diesem Gerät benutzt ihn schon. Vielleicht ist es bereits installiert?",
+    "downloading": "Wird heruntergeladen und eingerichtet…",
+    "downloadingHint": "Das kann einige Minuten dauern. Du kannst das Fenster schließen, es läuft weiter.",
+    "starting": "{app} startet, das kann beim ersten Mal ein paar Minuten dauern…",
+    "slow": "Das dauert ungewöhnlich lange. Schau unter Deine Apps nach, ob die App läuft, und starte sie dort neu.",
+    "ready": "{app} ist fertig",
+    "failed": "Das hat nicht geklappt",
+    "address": "Adresse",
+    "showDetails": "Technische Details zeigen",
+    "hideDetails": "Technische Details ausblenden",
+    "actionFailed": "{app}: Das hat nicht geklappt",
+    "problem": {
+      "space": "Die Festplatte ist voll. Schaffe Platz und versuche es dann unter Deine Apps noch einmal.",
+      "limit": "Gerade zu viele Downloads von Docker Hub. Versuche es in ein paar Stunden unter Deine Apps noch einmal.",
+      "port": "Ein anderes Programm benutzt schon denselben Port. Entferne die App und installiere sie neu, dann nimmt Nexus einen freien.",
+      "offline": "Die App konnte nicht heruntergeladen werden. Prüfe, ob das Gerät online ist, und versuche es dann unter Deine Apps noch einmal.",
+      "other": "Der Grund steht in den technischen Details. Du kannst es unter Deine Apps noch einmal versuchen."
+    },
+    "state": {
+      "busy": "Wird bearbeitet…",
+      "running": "Läuft",
+      "partly": "Startet oder hat Probleme",
+      "stopped": "Läuft nicht"
+    },
+    "folder": {
+      "path": "Ordner",
+      "browse": "Auswählen",
+      "up": "Eine Ebene höher",
+      "top": "Dieses Gerät",
+      "use": "Diesen Ordner nehmen",
+      "empty": "Hier sind keine Ordner",
+      "newName": "Name für einen neuen Ordner",
+      "create": "Neuer Ordner",
+      "help": "Auf dem Gerät, auf dem Nexus läuft. Gibt es ihn noch nicht, wird er angelegt.",
+      "bad": "Nimm einen vollen Pfad wie /srv/media, ohne Sonderzeichen."
+    },
+    "login": {
+      "user": "Benutzername",
+      "password": "Passwort",
+      "help": "Damit meldest du dich in der App an. Schreib es dir auf.",
+      "badUser": "Nur Buchstaben, Ziffern, Punkte und Striche",
+      "badPassword": "Mindestens 10 Zeichen, ohne ' und \\"
+    },
+    "eula": "Ich akzeptiere die {link}",
+    "eulaLink": "Minecraft-Lizenzbedingungen",
+    "noDocker": "Eins fehlt noch: Docker",
+    "noDockerHow": "Apps laufen in Docker, und das ist auf diesem Gerät noch nicht bereit. Führe das dort in einem Terminal aus und lade die Seite neu:",
+    "backupHint": "Sicher sind deine Daten erst mit einer Kopie an einem anderen Ort: {link}.",
+    "backupLink": "Backup einrichten",
+    "removeTitle": "{app} entfernen?",
+    "removeText": "Das löscht die App mit allem, was darin gespeichert ist, etwa Konten, Einstellungen und Daten. Es lässt sich nicht rückgängig machen.",
+    "removeKeep": "Ordner, die du selbst ausgewählt hast, zum Beispiel mit Filmen oder Fotos, bleiben. Willst du die App nur anhalten, nimm Stoppen.",
+    "removeSure": "Ja, App und Daten löschen",
+    "catalog": {
+      "jellyfin": {
+        "text": "Deine eigenen Filme und Serien, auf Fernseher, Handy und im Browser.",
+        "folder": "Ordner mit deinen Filmen und Serien",
+        "next": "Öffne es und lege gleich dein Konto an. Wenn nach einer Medienbibliothek gefragt wird, wähle den Ordner /media."
+      },
+      "immich": {
+        "text": "Sichert die Fotos vom Handy, wie Google Fotos, nur bei dir zu Hause.",
+        "folder": "Ordner für deine Fotos",
+        "next": "Öffne es und lege gleich dein Konto an. Installiere dann die Immich-App auf dem Handy und gib dort die Adresse dieser Seite ein."
+      },
+      "nextcloud": {
+        "text": "Deine eigene Cloud: Dateien, Kalender und Kontakte auf allen Geräten.",
+        "next": "Melde dich mit diesem Namen und Passwort an."
+      },
+      "home-assistant": {
+        "text": "Licht, Heizung, Sensoren und andere Smart-Home-Geräte an einem Ort.",
+        "next": "Öffne es und lege gleich dein Konto an. Viele Geräte im Haus findet es von selbst."
+      },
+      "paperless-ngx": {
+        "text": "Briefe und Rechnungen einmal scannen und über jedes Wort darin wiederfinden.",
+        "folder": "Ordner für neue Scans",
+        "next": "Melde dich mit diesem Namen und Passwort an. Alles, was du in den Scan-Ordner legst, wird gelesen und einsortiert."
+      },
+      "audiobookshelf": {
+        "text": "Hörbücher und Podcasts, die sich merken, wo du aufgehört hast.",
+        "folder": "Ordner mit deinen Hörbüchern",
+        "next": "Öffne es und lege gleich dein Konto an. Füge dann eine Bibliothek mit dem Ordner /audiobooks hinzu."
+      },
+      "navidrome": {
+        "text": "Deine Musiksammlung als Streaming-Dienst.",
+        "folder": "Ordner mit deiner Musik",
+        "next": "Öffne es und lege gleich dein Konto an. Deine Musik erscheint von selbst."
+      },
+      "freshrss": {
+        "text": "Neuigkeiten von all deinen Lieblingsseiten auf einer Seite.",
+        "next": "Öffne es und folge gleich der kurzen Einrichtung. Wenn nach einer Datenbank gefragt wird, wähle SQLite."
+      },
+      "stirling-pdf": {
+        "text": "PDFs zusammenfügen, teilen, unterschreiben und umwandeln. Dateien bleiben bei dir zu Hause.",
+        "next": "Öffne es und zieh ein PDF hinein. Es gibt keine Anmeldung: Alle in deinem Heimnetz können es benutzen."
+      },
+      "minecraft": {
+        "text": "Eure eigene Welt für Freunde und Familie (Java Edition).",
+        "next": "Wähle in Minecraft Mehrspieler, dann Server hinzufügen, und gib diese Adresse ein. Der erste Start dauert ein paar Minuten."
+      }
+    },
+    "teaser": "Filme, Fotos, deine eigene Cloud und mehr mit einem Klick installieren.",
+    "openServer": "Dieses Gerät ist aus dem ganzen Internet erreichbar, {app} wäre es dann auch. Führe dort zuerst sudo nexusctl private aus, dann erreichen es nur deine eigenen Geräte.",
+    "homeOnly": "{app} braucht dein Heimnetz und passt nicht auf einen gemieteten Server. Installiere es auf einem Gerät zu Hause."
+  }
+}

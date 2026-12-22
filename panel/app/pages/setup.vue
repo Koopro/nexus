@@ -10,21 +10,28 @@ const { t } = useI18n()
 const route = useRoute()
 const { me } = useMe()
 
-type Step = 'password' | 'intro' | 'machines' | 'network' | 'security'
+type Step = 'password' | 'view' | 'start' | 'intro' | 'machines' | 'network' | 'security'
 // The password step stays in the list once done, so the progress reads true.
 const hadPasswordStep = !!status.value?.needs_password
+// "I just want it to work" skips the parts about agents, networks and nexus.toml.
+const { simple, setSimple } = useSimple()
 const steps = computed(() =>
   [
     hadPasswordStep && { id: 'password' as Step, label: t('setup.steps.password') },
-    { id: 'intro' as Step, label: t('setup.steps.intro') },
-    { id: 'machines' as Step, label: t('setup.steps.machines') },
-    { id: 'network' as Step, label: t('setup.steps.network') },
-    { id: 'security' as Step, label: t('setup.steps.security') },
+    { id: 'view' as Step, label: t('setup.steps.view') },
+    ...(simple.value
+      ? [{ id: 'start' as Step, label: t('setup.start.title') }]
+      : [
+          { id: 'intro' as Step, label: t('setup.steps.intro') },
+          { id: 'machines' as Step, label: t('setup.steps.machines') },
+          { id: 'network' as Step, label: t('setup.steps.network') },
+          { id: 'security' as Step, label: t('setup.steps.security') },
+        ]),
   ].filter(Boolean) as { id: Step; label: string }[],
 )
 const initial = String(route.query.step ?? '')
 const step = ref<Step>(
-  status.value?.needs_password ? 'password' : (steps.value.find((s) => s.id === initial)?.id ?? 'intro'),
+  status.value?.needs_password ? 'password' : (steps.value.find((s) => s.id === initial)?.id ?? 'view'),
 )
 const index = computed(() => steps.value.findIndex((s) => s.id === step.value))
 function go(delta: number) {
@@ -41,10 +48,32 @@ watch(
   { immediate: true },
 )
 
+const viewBusy = ref(false)
+async function chooseView(on: boolean) {
+  viewBusy.value = true
+  try {
+    await setSimple(on)
+    step.value = on ? 'start' : 'intro'
+  } catch (e) {
+    toast.add({ title: t('setup.saveFailed'), description: apiError(e), color: 'error' })
+  } finally {
+    viewBusy.value = false
+  }
+}
+// The name everyone can remember, if the hub has one; else the address that works right now.
+const homeUrl = computed(() => (status.value?.local_name ? `http://${status.value.local_name}${location.port ? `:${location.port}` : ''}` : location.origin))
+
 // Step 1: password
 const pw = reactive({ code: '', username: 'admin', password: '', confirm: '' })
 const pwBusy = ref(false)
 const pwError = ref<string | null>(null)
+// The installer's link carries the code behind the #, so nobody has to type it.
+// Picked up by the auth middleware, which sees the link first.
+const linkCode = useState<string>('setup-link-code', () => '')
+const codeFromLink = ref(step.value === 'password' && !!linkCode.value)
+if (codeFromLink.value) pw.code = linkCode.value
+// Not left in the address bar, where it would end up in the history or a screenshot.
+onMounted(() => location.hash && history.replaceState(history.state, '', location.pathname))
 const MIN = 10
 const pwProblem = computed(() => {
   if (!pw.password) return null
@@ -63,9 +92,12 @@ async function setPassword() {
     useMe().me.value = null
     await load()
     Object.assign(pw, { code: '', username: 'admin', password: '', confirm: '' })
-    step.value = 'intro'
+    step.value = 'view'
   } catch (e) {
     pwError.value = apiError(e)
+    // An old link: show the field, so a new code can go in.
+    codeFromLink.value = false
+    linkCode.value = ''
   } finally {
     pwBusy.value = false
   }
@@ -142,11 +174,11 @@ const checks = computed(() => {
 })
 
 const finishing = ref(false)
-async function finish() {
+async function finish(to = '/') {
   finishing.value = true
   try {
     await setGuideDone(true)
-    await navigateTo('/')
+    await navigateTo(to)
   } catch (e) {
     toast.add({ title: t('setup.saveFailed'), description: apiError(e), color: 'error' })
   } finally {
@@ -188,7 +220,10 @@ async function skip() {
         <h1 class="text-2xl font-semibold tracking-tight">{{ t('setup.pw.welcome') }}</h1>
         <p class="mt-1 text-muted">{{ t('setup.pw.intro') }}</p>
         <form class="mt-8 space-y-4" @submit.prevent="setPassword">
-          <UFormField :label="t('setup.pw.code')" :ui="{ hint: 'text-xs' }">
+          <p v-if="codeFromLink" class="flex items-center gap-2 text-sm text-muted">
+            <UIcon name="i-lucide-circle-check" class="size-4 text-primary" />{{ t('setup.pw.codeFromLink') }}
+          </p>
+          <UFormField v-else :label="t('setup.pw.code')" :ui="{ hint: 'text-xs' }">
             <UInput v-model="pw.code" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false" autofocus size="lg" class="w-full font-mono uppercase" />
             <template #help>
               <i18n-t keypath="setup.pw.codeHelp" tag="span" class="text-xs">
@@ -210,6 +245,48 @@ async function skip() {
           <UAlert v-if="pwError" color="error" variant="subtle" :title="pwError" icon="i-lucide-circle-alert" />
           <UButton type="submit" block size="lg" :loading="pwBusy" :disabled="!pwReady" :label="pwBusy ? t('common.saving') : t('setup.pw.submit')" />
         </form>
+      </section>
+
+      <!-- 2. Simple or everything -->
+      <section v-else-if="step === 'view'" class="mt-10">
+        <h1 class="text-2xl font-semibold tracking-tight">{{ t('setup.view.title') }}</h1>
+        <p class="mt-1 text-muted">{{ t('setup.view.text') }}</p>
+        <div class="mt-8 grid gap-3 sm:grid-cols-2">
+          <button
+            v-for="v in [{ on: true, id: 'simple', icon: 'i-lucide-sprout' }, { on: false, id: 'full', icon: 'i-lucide-layout-list' }]"
+            :key="v.id"
+            type="button"
+            :disabled="viewBusy"
+            class="flex flex-col items-start rounded-xl border border-default p-5 text-left transition-colors hover:border-accented hover:bg-elevated/50"
+            @click="chooseView(v.on)"
+          >
+            <UIcon :name="v.icon" class="size-5 text-primary" />
+            <span class="mt-3 block font-medium">{{ t(`setup.view.${v.id}`) }}</span>
+            <span class="mt-1 block text-sm text-muted">{{ t(`setup.view.${v.id}Text`) }}</span>
+            <span v-if="v.on" class="mt-3 block text-xs text-primary">{{ t('setup.view.recommended') }}</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 3. Simple: three facts, then the apps -->
+      <section v-else-if="step === 'start'" class="mt-10">
+        <h1 class="text-2xl font-semibold tracking-tight">{{ t('setup.start.title') }}</h1>
+        <p class="mt-1 text-muted">{{ t('setup.start.text') }}</p>
+        <ul class="mt-6 space-y-3">
+          <li v-for="x in [{ id: 'address', icon: 'i-lucide-house' }, { id: 'safe', icon: 'i-lucide-shield-check' }, { id: 'backup', icon: 'i-lucide-archive' }]" :key="x.id" class="flex gap-3 rounded-xl border border-default p-4">
+            <UIcon :name="x.icon" class="mt-0.5 size-5 shrink-0 text-primary" />
+            <div class="min-w-0">
+              <p class="font-medium">{{ t(`setup.start.${x.id}`) }}</p>
+              <i18n-t :keypath="`setup.start.${x.id}Text`" tag="p" class="mt-0.5 text-sm text-muted">
+                <template #url><span class="select-all break-all font-medium text-default">{{ homeUrl }}</span></template>
+              </i18n-t>
+            </div>
+          </li>
+        </ul>
+        <div class="mt-8 flex justify-between">
+          <UButton color="neutral" variant="ghost" icon="i-lucide-arrow-left" :label="t('common.back')" @click="go(-1)" />
+          <UButton trailing-icon="i-lucide-arrow-right" :label="t('setup.start.go')" :loading="finishing" @click="finish('/apps')" />
+        </div>
       </section>
 
       <!-- 2. How it works -->
@@ -331,7 +408,7 @@ async function skip() {
         </ul>
         <div class="mt-8 flex justify-between">
           <UButton color="neutral" variant="ghost" icon="i-lucide-arrow-left" :label="t('common.back')" @click="go(-1)" />
-          <UButton icon="i-lucide-check" :label="t('setup.finish')" :loading="finishing" @click="finish" />
+          <UButton icon="i-lucide-check" :label="t('setup.finish')" :loading="finishing" @click="finish()" />
         </div>
       </section>
     </div>

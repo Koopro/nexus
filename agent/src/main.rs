@@ -18,6 +18,7 @@ mod monitor;
 mod nodes;
 mod plugins;
 mod power;
+mod remote;
 mod report;
 mod roles;
 mod security;
@@ -337,7 +338,9 @@ async fn serve(config_path: PathBuf) -> anyhow::Result<()> {
         manage::update_alerts::start(&state);
         report::start(&state);
         selfupdate::SelfUpdate::start(&state);
+        discovery::local_name::start(&state);
     }
+    remote::prepare(&state);
     // Every machine runs its own update schedule, so updates happen while the hub is off too.
     manage::autoupdate::start(&state);
 
@@ -409,6 +412,7 @@ fn agent_api(state: AppState) -> Router {
         .route("/api/v1/system", get(system_snapshot))
         .route("/api/v1/system/history", get(system_history))
         .route("/api/v1/containers", get(docker::list))
+        .route("/api/v1/remote", get(remote::status).post(remote::connect))
         .route("/api/v1/dashboard-apps/homepage", get(docker::homepage_preview))
         .route("/api/v1/containers/{id}", get(docker::inspect))
         .route("/api/v1/containers/{id}/stats", get(docker::stats))
@@ -438,6 +442,7 @@ pub fn build_app(state: AppState) -> Router {
         let local = api.clone();
         let hub = Router::new()
             .route("/api/nodes", get(nodes::list).post(nodes::add))
+            .route("/api/nodes/invite", post(nodes::invite))
             .route("/api/nodes/{id}", delete(nodes::remove))
             .route("/api/setup/guide", post(setup::set_guide))
             .route("/api/account", get(accounts::get))
@@ -485,6 +490,7 @@ pub fn build_app(state: AppState) -> Router {
             .route("/api/auth/login/2fa", post(auth::login_2fa))
             .route("/api/auth/logout", post(auth::logout))
             .route("/api/auth/me", get(auth::me))
+            .route("/api/join", post(nodes::join))
             .route("/api/setup", get(setup::status))
             .route("/api/setup/password", post(setup::set_password))
             .merge(monitor::api::public_routes())

@@ -4,7 +4,11 @@
 //! goes to this process's own API; for any other node it is forwarded with that node's token,
 //! so node tokens never reach the browser.
 
-use std::{path::PathBuf, time::Duration};
+use std::{
+    net::SocketAddr,
+    path::PathBuf,
+    time::{Duration, Instant},
+};
 
 use axum::{
     Json, Router,
@@ -13,12 +17,13 @@ use axum::{
         FromRequestParts, Path, Request, State,
         ws::{self, WebSocketUpgrade},
     },
-    http::{HeaderValue, StatusCode, Uri, header},
+    http::{HeaderMap, HeaderValue, StatusCode, Uri, header},
     response::{IntoResponse, Response},
 };
 use futures_util::{SinkExt, StreamExt};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 use tokio::sync::RwLock;
 use tokio_tungstenite::tungstenite::{self, client::IntoClientRequest};
 use tower::ServiceExt;
@@ -41,6 +46,7 @@ pub struct Node {
 pub struct Registry {
     path: PathBuf,
     nodes: RwLock<Vec<Node>>,
+    pub invites: Invites,
 }
 
 impl Registry {
@@ -54,6 +60,7 @@ impl Registry {
         Ok(Self {
             path,
             nodes: RwLock::new(nodes),
+            invites: Invites::default(),
         })
     }
 
@@ -123,22 +130,28 @@ fn slug(name: &str) -> String {
 }
 
 pub async fn add(State(state): State<AppState>, Json(body): Json<AddNode>) -> AppResult<Json<Value>> {
-    let url = body.url.trim().trim_end_matches('/').to_string();
+    if body.name.trim().is_empty() {
+        return Err(AppError::bad_request("name is required"));
+    }
+    let id = connect(&state, Some(body.name.trim()), &body.url, body.token.trim()).await?;
+    Ok(Json(json!({ "id": id })))
+}
+
+/// Checks that a Nexus answers at `url` and takes `token`, then saves it. Without a name, the
+/// machine's own is used. A machine that is already listed keeps its entry and gets the token.
+async fn connect(state: &AppState, name: Option<&str>, url: &str, token: &str) -> AppResult<String> {
+    let url = url.trim().trim_end_matches('/').to_string();
     let parsed =
         reqwest::Url::parse(&url).map_err(|_| AppError::bad_request("URL must look like http://192.168.1.50:8790"))?;
     if !matches!(parsed.scheme(), "http" | "https") {
         return Err(AppError::bad_request("URL must start with http:// or https://"));
-    }
-    let name = body.name.trim();
-    if name.is_empty() {
-        return Err(AppError::bad_request("name is required"));
     }
 
     // Prove the node answers and the token is right before saving it.
     let info = state
         .http
         .get(format!("{url}/api/v1/info"))
-        .bearer_auth(body.token.trim())
+        .bearer_auth(token)
         .send()
         .await
         .map_err(|e| AppError::new(StatusCode::BAD_GATEWAY, format!("could not reach {url}: {e}")))?;
@@ -151,26 +164,134 @@ pub async fn add(State(state): State<AppState>, Json(body): Json<AddNode>) -> Ap
             format!("node answered {}", info.status()),
         ));
     }
+    let own_name = match name {
+        Some(n) => n.to_owned(),
+        None => {
+            let info: Value = info.json().await.unwrap_or_default();
+            let n: String = info["name"].as_str().unwrap_or_default().chars().take(60).collect();
+            if n.trim().is_empty() {
+                "node".into()
+            } else {
+                n.trim().to_owned()
+            }
+        }
+    };
 
     let mut nodes = state.registry.nodes.write().await;
-    let base = slug(name);
+    let mut next = nodes.clone();
+    // Only when the machine reports itself: adding by hand always makes a new entry.
+    if name.is_none()
+        && let Some(n) = next.iter_mut().find(|n| n.url == url)
+    {
+        n.token = token.into();
+        let id = n.id.clone();
+        state.registry.save(&next).await?;
+        *nodes = next;
+        return Ok(id);
+    }
+    let base = slug(&own_name);
     let mut id = base.clone();
     let mut i = 2;
     while id == LOCAL || nodes.iter().any(|n| n.id == id) {
         id = format!("{base}-{i}");
         i += 1;
     }
-    let node = Node {
+    next.push(Node {
         id: id.clone(),
-        name: name.into(),
+        name: own_name,
         url,
-        token: body.token.trim().into(),
-    };
-    let mut next = nodes.clone();
-    next.push(node);
+        token: token.into(),
+    });
     state.registry.save(&next).await?;
     *nodes = next;
     tracing::info!(node = %id, "node added");
+    Ok(id)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Machines that add themselves
+//
+// The panel makes a random token, puts it in the install command and tells the hub to expect it.
+// At the end of the install the machine calls `/api/join` with that token, and the hub connects
+// back to the address the call came from. So nobody has to look up or type an IP address, and
+// without a token an admin made, the call does nothing.
+
+const INVITE_TTL: Duration = Duration::from_secs(24 * 3600);
+const MAX_INVITES: usize = 20;
+/// Port a new agent listens on (see `config::initial`).
+const AGENT_PORT: u16 = 8790;
+
+/// Tokens of machines being installed, as SHA-256, with when they were made. Kept in memory:
+/// after a hub restart the panel sends its open invitation again.
+#[derive(Default)]
+pub struct Invites(std::sync::Mutex<Vec<([u8; 32], Instant)>>);
+
+fn token_hash(token: &str) -> [u8; 32] {
+    Sha256::digest(token.as_bytes()).into()
+}
+
+impl Invites {
+    fn add(&self, token: &str) {
+        let hash = token_hash(token);
+        let mut all = self.0.lock().unwrap();
+        all.retain(|(h, t)| t.elapsed() < INVITE_TTL && *h != hash);
+        if all.len() >= MAX_INVITES {
+            all.remove(0);
+        }
+        all.push((hash, Instant::now()));
+    }
+    fn has(&self, token: &str) -> bool {
+        let hash = token_hash(token);
+        let all = self.0.lock().unwrap();
+        all.iter().any(|(h, t)| t.elapsed() < INVITE_TTL && *h == hash)
+    }
+    fn remove(&self, token: &str) {
+        let hash = token_hash(token);
+        self.0.lock().unwrap().retain(|(h, _)| *h != hash);
+    }
+}
+
+#[derive(Deserialize)]
+pub struct Invite {
+    token: String,
+}
+
+/// `POST /api/nodes/invite` (admin): expect a machine with this token.
+pub async fn invite(State(state): State<AppState>, Json(body): Json<Invite>) -> AppResult<Json<Value>> {
+    let t = body.token.trim();
+    if t.len() != 64 || !t.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(AppError::bad_request("the token must be 64 hexadecimal characters"));
+    }
+    state.registry.invites.add(t);
+    Ok(Json(json!({ "ok": true })))
+}
+
+/// `POST /api/join`, no sign-in: a freshly installed agent reports in with its invited token.
+pub async fn join(
+    State(state): State<AppState>,
+    crate::accounts::ClientIp(ip): crate::accounts::ClientIp,
+    headers: HeaderMap,
+) -> AppResult<Json<Value>> {
+    let token = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer "))
+        .map(str::trim)
+        .unwrap_or_default();
+    if !state.registry.invites.has(token) {
+        return Err(AppError::new(
+            StatusCode::UNAUTHORIZED,
+            "This hub does not expect a machine with this token. Copy a new command from the panel.",
+        ));
+    }
+    // Behind a reverse proxy the call seems to come from this machine; then the address is unknown.
+    let Some(ip) = ip.filter(|i| !i.is_loopback() && !i.is_unspecified()) else {
+        return Err(AppError::bad_request("The hub can't see this machine's address."));
+    };
+    let url = format!("http://{}", SocketAddr::new(ip, AGENT_PORT));
+    let id = connect(&state, None, &url, token).await?;
+    state.registry.invites.remove(token);
+    state.audit.event(None, Some(ip), "node.joined", Some(&id), true);
     Ok(Json(json!({ "id": id })))
 }
 
@@ -419,7 +540,23 @@ async fn proxy_ws(ws: WebSocketUpgrade, target: String, token: String, scoped: b
 
 #[cfg(test)]
 mod tests {
-    use super::{safe_rest, slug, stack_log_path};
+    use super::{Invites, safe_rest, slug, stack_log_path};
+
+    #[test]
+    fn invites_are_exact_and_single_use() {
+        let i = Invites::default();
+        let t = "a".repeat(64);
+        assert!(!i.has(&t));
+        i.add(&t);
+        i.add(&t);
+        assert!(i.has(&t) && !i.has("") && !i.has(&"b".repeat(64)));
+        i.remove(&t);
+        assert!(!i.has(&t));
+        for n in 0..30 {
+            i.add(&format!("{n:064}"));
+        }
+        assert!(!i.has(&format!("{:064}", 0)) && i.has(&format!("{:064}", 29)));
+    }
 
     #[test]
     fn only_stack_log_relays_have_the_scoped_transport_policy() {

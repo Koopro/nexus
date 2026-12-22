@@ -47,7 +47,9 @@
       "watching": "Monitoring",
       "tools": "Tools",
       "admin": "Administration"
-    }
+    },
+    "simpleOn": "Switch to simple view",
+    "simpleOff": "Show everything"
   },
   "format": {
     "percent": "{n}%",
@@ -74,7 +76,15 @@
     "exitCode": "exit code {code}",
     "readLogs": "Read logs",
     "unhealthy": "{name} is unhealthy",
-    "inspect": "Inspect"
+    "inspect": "Inspect",
+    "help": {
+      "unreachable": "It may be switched off, restarting or have lost its network connection. Check that it is on and plugged in.",
+      "diskFull": "When it is completely full, apps stop working. Delete files you no longer need.",
+      "memory": "Everything may get slow. Stop an app you are not using.",
+      "hot": "Make sure air can get to it and the fan is turning.",
+      "crashed": "This app stopped by itself. Starting it again often helps. If not, its log says why.",
+      "unhealthy": "The app runs but does not answer as it should. Give it a few minutes, then restart it."
+    }
   },
   "status": {
     "ok": "OK",

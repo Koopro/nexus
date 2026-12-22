@@ -10,6 +10,7 @@ onMounted(() => {
   if (!doc.value) load().catch((e) => toast.add({ title: t('dashboard.loadFailed'), description: apiError(e), color: 'error' }))
 })
 
+const { simple } = useSimple()
 const look = computed(() => doc.value?.appearance ?? DEFAULT_APPEARANCE)
 const title = ref('')
 watch(() => doc.value?.title, (v) => (title.value = v ?? ''), { immediate: true })
@@ -39,6 +40,10 @@ const modes = computed(() => [
   { value: 'light', label: t('appearance.mode.light'), icon: 'i-lucide-sun' },
   { value: 'dark', label: t('appearance.mode.dark'), icon: 'i-lucide-moon' },
 ])
+const viewItems = computed(() => [
+  { value: 'simple', label: t('appearance.simple'), description: t('appearance.simpleHint') },
+  { value: 'full', label: t('appearance.full'), description: t('appearance.fullHint') },
+])
 const startItems = computed(() => [
   { value: 'overview', label: t('nav.overview'), description: t('appearance.startOverview') },
   { value: 'dashboard', label: t('nav.dashboard'), description: t('appearance.startDashboard') },
@@ -59,6 +64,12 @@ const startItems = computed(() => [
       <div class="mx-auto w-full max-w-2xl space-y-10 py-2">
         <section>
           <p class="text-muted">{{ t('appearance.intro') }}</p>
+        </section>
+
+        <section class="space-y-3">
+          <h2 class="font-semibold">{{ t('appearance.viewTitle') }}</h2>
+          <URadioGroup :model-value="simple ? 'simple' : 'full'" :items="viewItems" variant="card" @update:model-value="(v) => update({ simple: v === 'simple' })" />
+          <p class="text-xs text-muted">{{ t('appearance.simpleNote') }}</p>
         </section>
 
         <section class="space-y-3">

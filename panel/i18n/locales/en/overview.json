@@ -10,6 +10,6 @@
     "on": "on {name}",
     "addMachine": "Add machine",
     "addPi": "Add your Raspberry Pi or NAS",
-    "addPiHint": "Install Nexus there, then connect it with its address and token."
+    "addPiHint": "Paste one command there and it shows up here by itself."
   }
 }

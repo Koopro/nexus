@@ -26,6 +26,17 @@
     "testing": "Testing connection…",
     "connect": "Connect",
     "connected": "{name} is connected",
-    "unreachableHint": "Is the install finished, and is port 8790 open on that machine?"
+    "unreachableHint": "Is the install finished, and is port 8790 open on that machine?",
+    "waiting": "Waiting for the machine. It shows up here by itself when the install is done.",
+    "byHand": "It does not show up? Connect by address",
+    "inviteFailed": "The hub could not prepare for the new machine, so connect it by address when the install is done.",
+    "howTerminal": "How do I open a terminal there?",
+    "howTerminalText": "With a screen and keyboard on that machine, open the program called Terminal. From a Windows PC or Mac, open Terminal here and type ssh, your user name there, an {'@'} and the machine's name, for example: ssh pi{'@'}raspberrypi.local. Then paste the command with a right click and press Enter. While you type a password, nothing is shown. That is normal.",
+    "where": "Where is the machine?",
+    "home": "At my home",
+    "away": "Rented server or another place",
+    "awayFirst": "To reach a machine outside your home network, Nexus needs remote access first. It takes a few minutes and is only needed once.",
+    "awaySetup": "Set up remote access",
+    "awayNote": "During the install, a link from Tailscale appears. Open it and sign in with the same account you used for remote access. After that, only your own devices can reach Nexus on this server."
   }
 }

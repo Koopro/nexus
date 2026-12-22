@@ -22,6 +22,8 @@ export interface Issue {
   to: string
   /** What following the link does, shown as the row's call to action. */
   action: string
+  /** What it means and what to do, for the simple view. */
+  help: string
 }
 
 /** Exit code from a Docker status line like "Exited (137) 2 hours ago". */
@@ -59,24 +61,24 @@ export function useFleet() {
     for (const s of list.value) {
       const base = { node: s.node.id, nodeName: s.node.name }
       if (s.error && !s.loading) {
-        out.push({ ...base, level: 'error', title: tr('issues.unreachable'), to: `/nodes/${s.node.id}`, action: tr('issues.troubleshoot') })
+        out.push({ ...base, level: 'error', help: tr('issues.help.unreachable'), title: tr('issues.unreachable'), to: `/nodes/${s.node.id}`, action: tr('issues.troubleshoot') })
         continue
       }
       const sys = s.system
       if (sys) {
         for (const d of sys.disks) {
           const pct = percentOf(d.total - d.available, d.total)
-          if (pct >= 90) out.push({ ...base, level: 'error', title: tr('issues.diskFull', { disk: diskName(d.mount), pct: formatPercent(Math.floor(pct)) }), to: `/nodes/${s.node.id}`, action: tr('issues.viewStorage') })
+          if (pct >= 90) out.push({ ...base, level: 'error', help: tr('issues.help.diskFull'), title: tr('issues.diskFull', { disk: diskName(d.mount), pct: formatPercent(Math.floor(pct)) }), to: `/nodes/${s.node.id}`, action: tr('issues.viewStorage') })
         }
         const mem = percentOf(sys.memory.used, sys.memory.total)
-        if (mem >= 90) out.push({ ...base, level: 'warning', title: tr('issues.memory', { pct: formatPercent(mem) }), to: `/nodes/${s.node.id}`, action: tr('issues.viewDashboard') })
+        if (mem >= 90) out.push({ ...base, level: 'warning', help: tr('issues.help.memory'), title: tr('issues.memory', { pct: formatPercent(mem) }), to: `/nodes/${s.node.id}`, action: tr('issues.viewDashboard') })
         const hot = sys.temperatures.find((t) => t.celsius >= 80)
-        if (hot) out.push({ ...base, level: 'warning', title: tr('issues.hot', { label: hot.label, temp: formatNumber(hot.celsius) }), to: `/nodes/${s.node.id}`, action: tr('issues.viewDashboard') })
+        if (hot) out.push({ ...base, level: 'warning', help: tr('issues.help.hot'), title: tr('issues.hot', { label: hot.label, temp: formatNumber(hot.celsius) }), to: `/nodes/${s.node.id}`, action: tr('issues.viewDashboard') })
       }
       for (const c of s.containers ?? []) {
         const h = containerHealth(c)
-        if (h === 'failed') out.push({ ...base, level: 'error', title: tr('issues.crashed', { name: c.name, why: exitCode(c) != null ? tr('issues.exitCode', { code: exitCode(c) }) : c.state }), to: `/nodes/${s.node.id}/containers/${c.id}?tab=logs`, action: tr('issues.readLogs') })
-        if (h === 'unhealthy') out.push({ ...base, level: 'warning', title: tr('issues.unhealthy', { name: c.name }), to: `/nodes/${s.node.id}/containers/${c.id}`, action: tr('issues.inspect') })
+        if (h === 'failed') out.push({ ...base, level: 'error', help: tr('issues.help.crashed'), title: tr('issues.crashed', { name: c.name, why: exitCode(c) != null ? tr('issues.exitCode', { code: exitCode(c) }) : c.state }), to: `/nodes/${s.node.id}/containers/${c.id}?tab=logs`, action: tr('issues.readLogs') })
+        if (h === 'unhealthy') out.push({ ...base, level: 'warning', help: tr('issues.help.unhealthy'), title: tr('issues.unhealthy', { name: c.name }), to: `/nodes/${s.node.id}/containers/${c.id}`, action: tr('issues.inspect') })
       }
     }
     return out.sort((a, b) => (a.level === b.level ? 0 : a.level === 'error' ? -1 : 1))

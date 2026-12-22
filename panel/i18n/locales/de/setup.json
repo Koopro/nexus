@@ -16,7 +16,8 @@
       "intro": "So funktioniert es",
       "machines": "Geräte",
       "network": "Netzwerk",
-      "security": "Sicherheit"
+      "security": "Sicherheit",
+      "view": "Deine Wahl"
     },
     "pw": {
       "tooShort": "Mindestens {min} Zeichen ({n} bisher)",
@@ -29,7 +30,8 @@
       "submit": "Konto anlegen und weiter",
       "codeHelp": "Wird am Ende der Installation angezeigt. Auf dem Server zeigst du ihn erneut mit {cat} oder {journal} an (Docker: {docker}).",
       "username": "Dein Benutzername",
-      "usernameHint": "Weitere Personen fügst du später hinzu"
+      "usernameHint": "Weitere Personen fügst du später hinzu",
+      "codeFromLink": "Der Einrichtungscode kam mit dem Link."
     },
     "net": {
       "scanFailed": "Scan konnte nicht gestartet werden",
@@ -94,6 +96,26 @@
     },
     "continue": "Weiter",
     "later": "Später erledigen",
-    "finish": "Einrichtung abschließen"
+    "finish": "Einrichtung abschließen",
+    "view": {
+      "title": "Wie gut kennst du dich mit Servern aus?",
+      "text": "Nexus zeigt dir passend dazu mehr oder weniger. Ändern kannst du das jederzeit unter deinem Namen in der Seitenleiste.",
+      "simple": "Es soll einfach funktionieren",
+      "simpleText": "Du suchst dir Apps aus, um die Technik kümmert sich Nexus.",
+      "full": "Ich kenne mich aus",
+      "fullText": "Alle Seiten: Docker, Netzwerkkarte, Datenbanken und mehr.",
+      "recommended": "Gut für den Anfang"
+    },
+    "start": {
+      "title": "Alles ist bereit",
+      "text": "Drei Dinge solltest du wissen, dann suchst du dir deine erste App aus.",
+      "address": "Deine Adresse",
+      "addressText": "Öffne {url} auf jedem Gerät in deinem Heimnetz, um hierher zurückzukommen. Auf dem Handy kannst du es zum Startbildschirm hinzufügen.",
+      "safe": "Zu Hause sicher",
+      "safeText": "Nexus ist nur in deinem Heimnetz erreichbar. Lass es dabei: Gib es im Router nicht fürs Internet frei.",
+      "backup": "Denk an eine Kopie",
+      "backupText": "Sobald deine erste App läuft, richte ein Backup ein, zum Beispiel auf eine zweite Festplatte oder ein NAS.",
+      "go": "Erste App aussuchen"
+    }
   }
 }

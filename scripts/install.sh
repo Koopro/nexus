@@ -17,6 +17,9 @@
 #   NEXUS_AGENT_TOKEN   token for a new agent; one is made if not given
 #   NEXUS_FROM          a hub's address; download from that hub instead of the release URL
 #   NEXUS_RELEASE_URL   where release files live (default: GitHub releases of Koopro/nexus)
+#   NEXUS_DOCKER        yes: also install Docker if it is missing; no: don't ask
+#   NEXUS_TAILSCALE     yes: make this machine private: set up Tailscale and let only your own
+#                       devices reach Nexus; no: don't ask on a machine with a public address
 #   NEXUS_TARBALL       install this nexus-linux-ARCH.tar.gz file
 set -eu
 umask 022
@@ -47,6 +50,7 @@ Nexus installer
   nexusctl uninstall          remove Nexus, keep settings and data
   nexusctl uninstall --purge  remove Nexus with its settings and data
   nexusctl status             service state, version, address
+  nexusctl private            reach Nexus only through Tailscale (for rented servers)
   nexusctl setup-code         show the hub's one-time setup code
   nexusctl logs               follow the service log
   nexusctl version            installed version
@@ -275,8 +279,132 @@ wait_until_up() {
 }
 
 address() {
-  ip="$(hostname -I 2>/dev/null | awk '{print $1}')"
+  ip=""
+  if is_private; then ip="$(tailscale_ip)"; fi
+  [ -n "$ip" ] || ip="$(hostname -I 2>/dev/null | awk '{print $1}')"
   say "http://${ip:-$(hostname)}:$PORT"
+}
+
+# Asks on the terminal, also when this script itself comes through a pipe. No terminal: no.
+confirm() {
+  # In a subshell: sh ends the whole script when this fails for `:`.
+  (: < /dev/tty) 2>/dev/null || return 1
+  printf '%s [Y/n] ' "$1" > /dev/tty
+  read -r answer < /dev/tty || return 1
+  case "$answer" in "" | [YyJj]*) return 0 ;; *) return 1 ;; esac
+}
+
+# ------------------------------------------------------------------------------------------
+# Machines outside the home. Tailscale is a private, encrypted network between your own devices;
+# with it, Nexus on a rented server is not open to the internet.
+
+TAILNET=100.64.0.0/10
+
+is_private() { grep -qsF "allow_from = [\"$TAILNET\"]" "$CONF"; }
+
+tailscale_ip() { tailscale ip -4 2>/dev/null | head -n 1; }
+
+# True when this machine itself has an address anyone on the internet can call.
+has_public_address() {
+  hostname -I 2>/dev/null | tr ' ' '\n' | awk -F. 'NF == 4 &&
+    !($1 == 10 || $1 == 127 || ($1 == 172 && $2 >= 16 && $2 <= 31) || ($1 == 192 && $2 == 168) ||
+      ($1 == 169 && $2 == 254) || ($1 == 100 && $2 >= 64 && $2 <= 127)) { found = 1 } END { exit !found }'
+}
+
+setup_tailscale() {
+  if ! command -v tailscale >/dev/null; then
+    step "Installing Tailscale"
+    fetch "${NEXUS_TAILSCALE_URL:-https://tailscale.com/install.sh}" "$WORK/tailscale.sh" &&
+      sh "$WORK/tailscale.sh" > "$WORK/tailscale.log" 2>&1 || {
+      tail -n 5 "$WORK/tailscale.log" >&2 2>/dev/null || true
+      return 1
+    }
+  fi
+  [ -n "$(tailscale_ip)" ] && tailscale status >/dev/null 2>&1 && return 0
+  say
+  say "Now sign in to Tailscale. Open the link below on your PC or phone, and use the same"
+  say "account on every device that should reach Nexus. This waits until you are done."
+  tailscale up --accept-dns=false --timeout 15m ${NEXUS_TAILSCALE_ARGS:-} || return 1
+  [ -n "$(tailscale_ip)" ]
+}
+
+# Sets PRIVATE=1 when only the person's own devices shall reach Nexus on this machine.
+offer_private() {
+  PRIVATE=""
+  case "${NEXUS_TAILSCALE:-ask}" in
+    yes | 1)
+      setup_tailscale || die "Tailscale is not connected, so nothing was installed. Run the same command again."
+      PRIVATE=1
+      return 0
+      ;;
+    no | 0) return 0 ;;
+  esac
+  has_public_address || return 0
+  if confirm "This machine can be reached from the whole internet, as rented servers can. Nexus should be
+open to your own devices only, through Tailscale (free for personal use). Set it up now?"; then
+    setup_tailscale || die "Tailscale is not connected, so nothing was installed. Run the same command again,
+or with NEXUS_TAILSCALE=no to install without it."
+    PRIVATE=1
+  else
+    warn "Nexus will be open to the internet, without encryption. Set up a firewall, or run: sudo nexusctl private"
+  fi
+}
+
+# Only Tailscale addresses may connect (this machine itself always may).
+make_private() {
+  is_private && return 0
+  # A list over several lines can't be replaced safely.
+  if grep '^allow_from *=' "$CONF" | grep -vq '\]'; then die "set allow_from = [\"$TAILNET\"] in $CONF yourself"; fi
+  sed -i '/^allow_from *=/d' "$CONF"
+  # Top-level settings must stand before the first [section].
+  sed -i "0,/^agent_token/s|^agent_token|allow_from = [\"$TAILNET\"]\n&|" "$CONF"
+  is_private || die "could not change $CONF; add this line at the top: allow_from = [\"$TAILNET\"]"
+}
+
+private() {
+  need_root private
+  [ -f "$CONF" ] || die "Nexus is not installed"
+  WORK="$(mktemp -d)"
+  trap 'rm -rf "$WORK"' EXIT
+  setup_tailscale || die "Tailscale is not connected; nothing was changed"
+  make_private
+  systemctl restart nexus
+  wait_until_up
+  say
+  say "Only your own Tailscale devices can reach Nexus here now: $(address)"
+  if grep -qs '^MODE=agent' "$STATE"; then
+    say "In your hub's panel, remove this machine and connect it again with that address."
+  else
+    say "Install Tailscale on your PC and phone too, with the same account: https://tailscale.com/download"
+  fi
+}
+
+# Apps run in Docker. Offers to install it with Docker's own script; never without a yes.
+offer_docker() {
+  if command -v docker >/dev/null || [ -S /var/run/docker.sock ]; then return 0; fi
+  case "${NEXUS_DOCKER:-ask}" in
+    yes | 1) ;;
+    no | 0) return 0 ;;
+    *)
+      confirm "Nexus runs apps with Docker, which is not on this machine yet.
+Install it now (from get.docker.com)?" || return 0
+      ;;
+  esac
+  step "Installing Docker (this takes a minute or two)"
+  if fetch "${NEXUS_DOCKER_URL:-https://get.docker.com}" "$WORK/get-docker.sh" && sh "$WORK/get-docker.sh" > "$WORK/docker.log" 2>&1; then
+    systemctl enable --now docker >/dev/null 2>&1 || true
+  else
+    tail -n 5 "$WORK/docker.log" >&2 2>/dev/null || true
+    warn "Docker could not be installed. Nexus works without it, and you can add it later: https://docs.docker.com/engine/install/"
+  fi
+}
+
+# A new agent tells its hub that it is there, so nobody has to type its address in the panel.
+# The token goes through stdin, not the command line.
+report_to_hub() {
+  [ -n "${NEXUS_FROM:-}" ] && [ -n "${NEXUS_AGENT_TOKEN:-}" ] && command -v curl >/dev/null || return 1
+  printf 'Authorization: Bearer %s\n' "$NEXUS_AGENT_TOKEN" |
+    curl -fsS --max-time 40 -o /dev/null -X POST -H @- "${NEXUS_FROM%/}/api/join" 2>/dev/null
 }
 
 install_nexus() {
@@ -286,10 +414,14 @@ install_nexus() {
   [ -f "$CONF" ] || port_check
   WORK="$(mktemp -d)"
   trap 'rm -rf "$WORK"' EXIT
-  get_bundle
 
   old=""
   [ -x "$BIN" ] && old="$(version_of "$BIN" || true)"
+  # First, because a hub at home can only be reached through it. Not on updates.
+  PRIVATE=""
+  [ -f "$CONF" ] && [ -z "${NEXUS_TAILSCALE:-}" ] || offer_private
+  get_bundle
+
   runs "$BUNDLE/nexus" || die "this Nexus build does not run on this machine ($ARCH)"
   new="$(version_of "$BUNDLE/nexus")"
 
@@ -312,13 +444,17 @@ install_nexus() {
     fill_dist
   fi
 
+  # Before the service starts, so Nexus finds Docker right away. Not on updates.
+  [ -n "$old" ] || offer_docker
+
   # Writes nexus.toml (mode 600) only if there is none; takes NEXUS_AGENT_TOKEN.
   "$BIN" --config "$CONF" init "$MODE"
+  [ -z "$PRIVATE" ] || make_private
   printf "MODE=%s\nSOURCE='%s'\n" "$MODE" "$SOURCE" > "$STATE"
   chmod 600 "$STATE"
 
   # A setup code from an earlier start is replaced on restart; don't print a stale one.
-  rm -f "$DATA/setup-code"
+  rm -f "$DATA/setup-code" "$DATA/local-name"
   systemctl daemon-reload
   systemctl enable nexus >/dev/null 2>&1
   systemctl restart nexus
@@ -332,7 +468,11 @@ install_nexus() {
   say "Nexus is running on $(address)"
   if [ "$MODE" = agent ]; then
     if [ -n "${NEXUS_AGENT_TOKEN:-}" ]; then
-      say "Go back to the panel and press Connect."
+      if report_to_hub; then
+        say "Done: this machine now shows up in your panel."
+      else
+        say "Go back to the panel, enter this machine's address and press Connect."
+      fi
     elif [ -z "$old" ]; then
       say "Add it in your hub's panel under Machines with this address and token:"
       grep '^agent_token' "$CONF" | cut -d'"' -f2
@@ -342,6 +482,15 @@ install_nexus() {
   fi
 }
 
+# The name the hub picked on the network, e.g. nexus.local. It needs a few seconds to settle.
+show_local_name() {
+  i=0
+  is_private && return 0
+  while [ ! -s "$DATA/local-name" ] && [ "$i" -lt 12 ]; do sleep 0.5; i=$((i + 1)); done
+  [ -s "$DATA/local-name" ] || return 0
+  say "Easy to remember for later: http://$(cat "$DATA/local-name"):$PORT"
+}
+
 show_setup_code() {
   f="$DATA/setup-code"
   if [ "${1:-}" = wait ]; then
@@ -349,12 +498,22 @@ show_setup_code() {
     while [ ! -f "$f" ] && [ "$i" -lt 20 ]; do sleep 0.5; i=$((i + 1)); done
   fi
   if [ -f "$f" ]; then
-    say "Open the address above in your browser and enter this setup code:"
+    # The code sits behind the #, which browsers never send over the network.
     say
-    say "    $(cat "$f")"
+    if is_private; then
+      say "Next: install Tailscale on your PC or phone too, with the same account: https://tailscale.com/download"
+      say "Then open this link there and choose a password:"
+    else
+      say "Next: open this link in the browser of your PC or phone (same network) and choose a password:"
+    fi
     say
+    say "    $(address)/setup#code=$(cat "$f")"
+    say
+    say "If it asks for the setup code: $(cat "$f")"
     say "It works once. Show it again with: sudo nexusctl setup-code"
+    show_local_name
   elif [ "${1:-}" = wait ]; then
+    show_local_name
     say "Open the address above in your browser and sign in."
   else
     say "No setup code: the panel password is already set."
@@ -367,7 +526,7 @@ update() {
   # shellcheck disable=SC1090
   . "$STATE"
   [ -n "$MODE" ] || die "$STATE is incomplete"
-  unset NEXUS_TARBALL NEXUS_AGENT_TOKEN NEXUS_FROM
+  unset NEXUS_TARBALL NEXUS_AGENT_TOKEN NEXUS_FROM NEXUS_TAILSCALE
   SCRIPT_DIR=""
   case "$SOURCE" in
     hub:*) NEXUS_FROM="${SOURCE#hub:}"; NEXUS_FROM="${NEXUS_FROM%/dist}" ;;
@@ -412,6 +571,7 @@ status() {
   fi
   say "Service $(systemctl is-active nexus 2>/dev/null || true)"
   say "Address $(address)"
+  if [ -s "$DATA/local-name" ]; then say "        http://$(cat "$DATA/local-name"):$PORT"; fi
 }
 
 CMD="${1:-}"
@@ -421,6 +581,7 @@ case "$CMD" in
   update | upgrade) need_root update; update ;;
   uninstall | remove) uninstall "$@" ;;
   status) status ;;
+  private) private ;;
   setup-code) need_root setup-code; show_setup_code ;;
   logs) exec journalctl -u nexus -f ;;
   version | --version) version_of "$BIN" ;;

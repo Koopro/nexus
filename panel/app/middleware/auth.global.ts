@@ -13,6 +13,9 @@ export default defineNuxtRouteMiddleware(async (to) => {
     }
   }
   if (status.value?.needs_password) {
+    // The installer's link carries the setup code behind the #.
+    const code = /^#code=([A-Za-z0-9-]{16,24})$/.exec(to.hash)?.[1]
+    if (code) useState<string>('setup-link-code').value = code
     if (to.path !== '/setup') return navigateTo('/setup')
     return
   }

@@ -3,6 +3,7 @@
 //!
 //! Turned off with `features.docker_manage = false`; listing stays available with `docker`.
 
+mod apps;
 pub mod autoupdate;
 mod compose;
 mod containers;
@@ -162,6 +163,9 @@ pub fn routes() -> Router<AppState> {
         )
         .route("/api/v1/stacks/{name}/adopt", post(stacks::adopt))
         .route("/api/v1/stacks/{name}/{action}", post(stacks::action))
+        // Help for installing apps
+        .route("/api/v1/apps/port", get(apps::free_port))
+        .route("/api/v1/apps/folders", get(apps::folders))
         // Registries
         .route("/api/v1/registries", get(registries::list).post(registries::add))
         .route(

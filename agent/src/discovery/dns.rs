@@ -9,10 +9,13 @@ use std::{
 
 use tokio::{net::UdpSocket, time::Instant};
 
-const TYPE_A: u16 = 1;
+pub const TYPE_A: u16 = 1;
 const TYPE_PTR: u16 = 12;
 const TYPE_TXT: u16 = 16;
 const TYPE_SRV: u16 = 33;
+pub const TYPE_AAAA: u16 = 28;
+const TYPE_NSEC: u16 = 47;
+pub const TYPE_ANY: u16 = 255;
 
 /// mDNS service types worth asking for on a home or office LAN. Each answer says what a device does.
 pub const MDNS_SERVICES: &[&str] = &[
@@ -70,6 +73,83 @@ fn put_name(out: &mut Vec<u8>, name: &str) {
         out.extend_from_slice(l);
     }
     out.push(0);
+}
+
+/// The questions of a DNS query (name and type). `None` for responses and broken packets.
+pub fn questions(buf: &[u8]) -> Option<Vec<(String, u16)>> {
+    if buf.len() < 12 || buf[2] & 0x80 != 0 {
+        return None;
+    }
+    let count = u16::from_be_bytes([buf[4], buf[5]]);
+    let mut pos = 12;
+    let mut out = Vec::new();
+    for _ in 0..count {
+        let (name, p) = read_name(buf, pos)?;
+        let q = buf.get(p..p + 4)?;
+        out.push((name, u16::from_be_bytes([q[0], q[1]])));
+        pos = p + 4;
+    }
+    Some(out)
+}
+
+/// An mDNS answer "`name` is at `ip`, and has no other address". The second part (NSEC) keeps
+/// clients that also ask for IPv6 from waiting. `legacy` is the query ID and type of a plain
+/// DNS client that wants them repeated (RFC 6762 6.7).
+pub fn address_answer(name: &str, ip: Ipv4Addr, asked: u16, legacy: Option<u16>) -> Vec<u8> {
+    let mut out = Vec::with_capacity(128);
+    out.extend_from_slice(&legacy.unwrap_or(0).to_be_bytes());
+    out.extend_from_slice(&0x8400u16.to_be_bytes());
+    for n in [u16::from(legacy.is_some()), 1, 0, 1] {
+        out.extend_from_slice(&n.to_be_bytes());
+    }
+    if legacy.is_some() {
+        put_name(&mut out, name);
+        out.extend_from_slice(&asked.to_be_bytes());
+        out.extend_from_slice(&1u16.to_be_bytes());
+    }
+    // Multicast answers carry the "this replaces what you cached" bit.
+    let (class, ttl) = if legacy.is_some() { (1u16, 10u32) } else { (0x8001, 120) };
+    let mut record = |ty: u16, data: &[u8]| {
+        put_name(&mut out, name);
+        out.extend_from_slice(&ty.to_be_bytes());
+        out.extend_from_slice(&class.to_be_bytes());
+        out.extend_from_slice(&ttl.to_be_bytes());
+        out.extend_from_slice(&(data.len() as u16).to_be_bytes());
+        out.extend_from_slice(data);
+    };
+    let mut nsec = Vec::new();
+    put_name(&mut nsec, name);
+    // Window 0, one byte of types: only bit 1 (A) is set.
+    nsec.extend_from_slice(&[0, 1, 0x40]);
+    if asked == TYPE_AAAA {
+        record(TYPE_NSEC, &nsec);
+        record(TYPE_A, &ip.octets());
+    } else {
+        record(TYPE_A, &ip.octets());
+        record(TYPE_NSEC, &nsec);
+    }
+    out
+}
+
+/// Who answers to `name` (ending in `.local`) on the LAN right now.
+pub async fn mdns_resolve(name: &str, wait: Duration) -> Vec<Ipv4Addr> {
+    let Ok(sock) = UdpSocket::bind("0.0.0.0:0").await else {
+        return vec![];
+    };
+    let _ = sock.send_to(&query(0, 0, &[(name, TYPE_A)]), "224.0.0.251:5353").await;
+    let mut found = vec![];
+    let mut buf = vec![0u8; 1500];
+    let deadline = Instant::now() + wait;
+    while let Ok(Ok((n, _))) = tokio::time::timeout_at(deadline, sock.recv_from(&mut buf)).await {
+        for r in parse(&buf[..n]).map(|(_, r)| r).unwrap_or_default() {
+            if let RData::A(ip) = r.data
+                && r.name.eq_ignore_ascii_case(name)
+            {
+                found.push(ip);
+            }
+        }
+    }
+    found
 }
 
 fn query(id: u16, flags: u16, questions: &[(&str, u16)]) -> Vec<u8> {
@@ -514,5 +594,22 @@ mod tests {
     fn resolv_conf() {
         let s = "# x\nnameserver 192.168.1.1\nnameserver ::1\nsearch lan\n";
         assert_eq!(parse_resolv_conf(s), vec![Ipv4Addr::new(192, 168, 1, 1)]);
+    }
+
+    #[test]
+    fn answers_carry_the_address() {
+        let ip = Ipv4Addr::new(192, 168, 1, 10);
+        let q = query(7, 0, &[("nexus.local", TYPE_A)]);
+        assert_eq!(questions(&q).unwrap(), vec![("nexus.local".to_string(), TYPE_A)]);
+        for (asked, legacy) in [(TYPE_A, Some(7)), (TYPE_A, None), (TYPE_AAAA, None)] {
+            let a = address_answer("nexus.local", ip, asked, legacy);
+            assert!(questions(&a).is_none(), "an answer is not a question");
+            let (id, records) = parse(&a).unwrap();
+            assert_eq!(id, legacy.unwrap_or(0));
+            assert_eq!(records.len(), 2);
+            assert!(records.iter().all(|r| r.name == "nexus.local"));
+            assert!(records.iter().any(|r| matches!(r.data, RData::A(x) if x == ip)));
+        }
+        assert!(questions(&q[..14]).is_none());
     }
 }

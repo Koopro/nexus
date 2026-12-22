@@ -14,6 +14,8 @@ const toast = useToast()
 const { load: loadDashboard } = useDashboard()
 const { t } = useI18n()
 const { me, can } = useMe()
+const { simple, setSimple } = useSimple()
+const switchView = () => setSimple(!simple.value).catch((e) => toast.add({ title: t('dashboard.saveFailed'), description: apiError(e), color: 'error' }))
 // Admins see when a new Nexus is out. The hub looks for releases itself; this only reads its answer.
 const { state: nexusUpdate, refresh: refreshNexusUpdate } = useNexusUpdate()
 usePolling(() => (can('admin') ? refreshNexusUpdate() : Promise.resolve(null)), 15 * 60 * 1000)
@@ -50,19 +52,26 @@ const home = computed<NavigationMenuItem[]>(() => [
     exact: true,
     badge: badge(issues.value.length, issues.value.some((i) => i.level === 'error') ? 'error' : 'warning'),
   },
-  { label: t('nav.dashboard'), icon: 'i-lucide-app-window', to: '/dashboard' },
+  { label: t('apps.title'), icon: 'i-lucide-shapes', to: '/apps' },
+  ...(simple.value ? [] : [{ label: t('nav.dashboard'), icon: 'i-lucide-app-window', to: '/dashboard' }]),
 ])
 const watching = computed<NavigationMenuItem[]>(() => [
-  { label: t('uptime.title'), icon: 'i-lucide-activity', to: '/monitors', badge: badge(monitorsDown.value) },
+  // A monitor someone set up still shows when it is down.
+  ...(simple.value && !monitorsDown.value ? [] : [{ label: t('uptime.title'), icon: 'i-lucide-activity', to: '/monitors', badge: badge(monitorsDown.value) }]),
   { label: t('alerts.title'), icon: 'i-lucide-bell-ring', to: '/alerts', badge: badge(alertsActive.value) },
 ])
 const tools = computed<NavigationMenuItem[]>(() => [
-  { label: t('databases.title'), icon: 'i-lucide-database', to: '/databases' },
+  ...(simple.value ? [] : [{ label: t('databases.title'), icon: 'i-lucide-database', to: '/databases' }]),
   { label: t('storage.title'), icon: 'i-lucide-hard-drive', to: '/storage' },
   { label: t('backups.title'), icon: 'i-lucide-archive', to: '/backups', badge: badge(backupsFailing.value) },
-  { label: t('nav.networkMap'), icon: 'i-lucide-network', to: '/network' },
-  { label: t('wake.nav'), icon: 'i-lucide-sunrise', to: '/wake' },
-  { label: t('plugins.nav'), icon: 'i-lucide-puzzle', to: '/plugins' },
+  ...(can('admin') ? [{ label: t('remote.title'), icon: 'i-lucide-globe', to: '/remote' }] : []),
+  ...(simple.value
+    ? []
+    : [
+        { label: t('nav.networkMap'), icon: 'i-lucide-network', to: '/network' },
+        { label: t('wake.nav'), icon: 'i-lucide-sunrise', to: '/wake' },
+        { label: t('plugins.nav'), icon: 'i-lucide-puzzle', to: '/plugins' },
+      ]),
 ])
 const machines = computed<NavigationMenuItem[]>(() =>
   nodes.value.map((n) => ({ label: n.name, to: `/nodes/${n.id}`, slot: 'machine' as const, value: n.id })),
@@ -88,7 +97,7 @@ const admin = computed<NavigationMenuItem[]>(() => {
       : []),
     { label: t('nav.manageMachines'), icon: 'i-lucide-server-cog', to: '/settings' },
     { label: t('users.title'), icon: 'i-lucide-users', to: '/users' },
-    { label: t('audit.title'), icon: 'i-lucide-scroll-text', to: '/audit' },
+    ...(simple.value ? [] : [{ label: t('audit.title'), icon: 'i-lucide-scroll-text', to: '/audit' }]),
     {
       label: t('selfupdate.nav'),
       icon: 'i-lucide-circle-arrow-up',
@@ -123,6 +132,8 @@ const userMenu = computed(() => [
   [
     { label: t('account.title'), icon: 'i-lucide-user-cog', to: '/account' },
     { label: t('nav.personalize'), icon: 'i-lucide-palette', to: '/appearance' },
+    // The view is shared by everyone on this hub, so it takes the same role as other looks.
+    ...(can('operator') ? [{ label: t(simple.value ? 'nav.simpleOff' : 'nav.simpleOn'), icon: simple.value ? 'i-lucide-layout-list' : 'i-lucide-sprout', onSelect: () => void switchView() }] : []),
     {
       label: t('common.language'),
       icon: 'i-lucide-languages',
@@ -166,6 +177,7 @@ const searchGroups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => [
     label: t('nav.actions'),
     items: [
       { label: t('nav.overview'), icon: 'i-lucide-layout-grid', to: '/' },
+      { label: t('apps.title'), icon: 'i-lucide-shapes', to: '/apps' },
       { label: t('nav.dashboard'), icon: 'i-lucide-layout-dashboard', to: '/dashboard' },
       { label: t('uptime.add'), icon: 'i-lucide-activity', to: '/monitors' },
       { label: t('alerts.title'), icon: 'i-lucide-bell-ring', to: '/alerts' },
@@ -178,6 +190,7 @@ const searchGroups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => [
       ...(can('admin')
         ? [
             { label: t('nav.addMachine'), icon: 'i-lucide-plus', to: '/settings' },
+            { label: t('remote.title'), icon: 'i-lucide-globe', to: '/remote' },
             { label: t('nav.setupGuide'), icon: 'i-lucide-list-checks', to: '/setup' },
             { label: t('users.title'), icon: 'i-lucide-users', to: '/users' },
             { label: t('audit.title'), icon: 'i-lucide-scroll-text', to: '/audit' },

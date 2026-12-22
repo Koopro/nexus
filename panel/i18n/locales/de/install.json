@@ -26,6 +26,17 @@
     "testing": "Verbindung wird geprüft…",
     "connect": "Verbinden",
     "connected": "{name} ist verbunden",
-    "unreachableHint": "Ist die Installation fertig und Port 8790 auf dem Gerät offen?"
+    "unreachableHint": "Ist die Installation fertig und Port 8790 auf dem Gerät offen?",
+    "waiting": "Warte auf das Gerät. Es erscheint hier von selbst, sobald die Installation fertig ist.",
+    "byHand": "Es erscheint nicht? Über die Adresse verbinden",
+    "inviteFailed": "Der Hub konnte sich nicht auf das neue Gerät vorbereiten. Verbinde es nach der Installation über die Adresse.",
+    "howTerminal": "Wie öffne ich dort ein Terminal?",
+    "howTerminalText": "Hat das Gerät Bildschirm und Tastatur, öffne dort das Programm Terminal. Von einem Windows-PC oder Mac aus öffnest du hier Terminal und tippst ssh, deinen Benutzernamen dort, ein {'@'} und den Namen des Geräts, zum Beispiel: ssh pi{'@'}raspberrypi.local. Füge dann den Befehl mit Rechtsklick ein und drücke Enter. Beim Tippen eines Passworts siehst du nichts. Das ist normal.",
+    "where": "Wo steht das Gerät?",
+    "home": "Bei mir zu Hause",
+    "away": "Gemieteter Server oder anderer Ort",
+    "awayFirst": "Damit Nexus ein Gerät außerhalb deines Heimnetzes erreicht, braucht es zuerst den Fernzugriff. Das dauert ein paar Minuten und ist nur einmal nötig.",
+    "awaySetup": "Fernzugriff einrichten",
+    "awayNote": "Während der Installation erscheint ein Link von Tailscale. Öffne ihn und melde dich mit demselben Konto an wie beim Fernzugriff. Danach erreichen nur deine eigenen Geräte Nexus auf diesem Server."
   }
 }

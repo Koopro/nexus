@@ -1,0 +1,32 @@
+{
+  "remote": {
+    "title": "Fernzugriff",
+    "off": "Nexus ist nur in deinem Heimnetz erreichbar",
+    "intro": "Mit dem Fernzugriff öffnest du Nexus und deine Apps auch von der Arbeit oder unterwegs, und du kannst gemietete Server einbinden.",
+    "start": "Einrichten",
+    "startNote": "Nexus lädt dafür das Installationsprogramm von tailscale.com und führt es auf diesem Gerät aus.",
+    "starting": "Einen Moment…",
+    "installing": "Tailscale wird installiert…",
+    "installingHint": "Das dauert meist eine Minute.",
+    "login": "Jetzt bei Tailscale anmelden",
+    "loginText": "Melde dich an oder lege ein Konto an und bestätige dieses Gerät. Diese Seite merkt von selbst, wenn du fertig bist.",
+    "loginButton": "Anmelden",
+    "on": "Nexus ist von unterwegs erreichbar",
+    "onText": "Aber nur für Geräte, die mit deinem Tailscale-Konto angemeldet sind.",
+    "step1": "Installiere Tailscale auf deinem Handy oder Laptop und melde dich mit demselben Konto an.",
+    "download": "Tailscale herunterladen",
+    "step2": "Öffne dort diese Adresse und speichere sie als Lesezeichen:",
+    "copy": "Adresse kopieren",
+    "work": "Darfst du auf dem Arbeits-PC nichts installieren, nimm dein Handy.",
+    "expires": "Die Anmeldung dieses Geräts läuft am {date} ab, dann bricht der Fernzugriff ab. Damit das nicht passiert, öffne die Geräteliste von Tailscale, klicke bei diesem Gerät auf die drei Punkte und wähle Disable key expiry.",
+    "machines": "Geräteliste öffnen",
+    "failed": "Das hat nicht geklappt",
+    "blocked": "Nexus lässt diese Geräte noch nicht herein. Füge in /etc/nexus/nexus.toml bei allow_from den Eintrag \"100.64.0.0/10\" hinzu und starte Nexus neu.",
+    "open": "Dieser Server ist aus dem ganzen Internet erreichbar",
+    "openText": "Führe dort diesen Befehl aus. Danach erreichen nur noch deine eigenen Geräte Nexus, über die Adresse, die er anzeigt:",
+    "container": "Nexus läuft hier in Docker und kann Tailscale nicht selbst installieren. Führe das auf dem Gerät aus und melde dich über den Link an, der erscheint:",
+    "how1": "Es läuft über Tailscale, ein privates, verschlüsseltes Netz nur zwischen deinen eigenen Geräten.",
+    "how2": "Am Router musst du nichts einstellen, und Nexus steht nicht offen im Internet.",
+    "how3": "Du brauchst ein Tailscale-Konto. Es ist für private Nutzung kostenlos."
+  }
+}

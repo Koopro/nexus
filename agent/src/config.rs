@@ -70,6 +70,10 @@ pub struct PanelConfig {
     /// command (`curl http://hub:8790/install.sh | sh`). Filled by the installer.
     #[serde(default = "default_dist_dir")]
     pub dist_dir: PathBuf,
+    /// The hub answers to `<local_name>.local` on the LAN (mDNS), so nobody has to know its IP
+    /// address. Empty turns it off.
+    #[serde(default = "default_local_name")]
+    pub local_name: String,
 }
 
 impl Default for PanelConfig {
@@ -82,6 +86,7 @@ impl Default for PanelConfig {
             session_hours: default_session_hours(),
             allowed_origins: Vec::new(),
             dist_dir: default_dist_dir(),
+            local_name: default_local_name(),
         }
     }
 }
@@ -155,6 +160,9 @@ fn default_panel_dir() -> PathBuf {
 fn default_dist_dir() -> PathBuf {
     PathBuf::from("/usr/share/nexus/dist")
 }
+fn default_local_name() -> String {
+    "nexus".into()
+}
 fn default_session_hours() -> u64 {
     24 * 7
 }
@@ -173,6 +181,10 @@ impl Config {
         }
         self.discovery.validate()?;
         self.update.validate()?;
+        let n = &self.panel.local_name;
+        if n.len() > 60 || n.starts_with('-') || !n.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') {
+            bail!("panel.local_name may only use letters, digits and '-', without '.local'");
+        }
         Ok(())
     }
 
@@ -291,6 +303,20 @@ mod tests {
             "a".repeat(64)
         );
         assert!(parse(&bad).is_err());
+    }
+
+    #[test]
+    fn local_name_is_one_plain_label() {
+        let with = |n: &str| {
+            parse(&format!(
+                "agent_token = \"{}\"\n[panel]\nlocal_name = \"{n}\"",
+                "a".repeat(64)
+            ))
+        };
+        assert_eq!(with("home-server").unwrap().panel.local_name, "home-server");
+        assert!(with("").is_ok());
+        assert!(with("nexus.local").is_err());
+        assert!(with("-x").is_err());
     }
 
     #[test]

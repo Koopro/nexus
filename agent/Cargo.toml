@@ -1,6 +1,6 @@
 [package]
 name = "nexus"
-version = "1.0.0-alpha.6"
+version = "1.0.0-alpha.7"
 license = "MIT"
 edition = "2024"
 
@@ -36,6 +36,8 @@ serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 sha1 = "0.11"
 sha2 = "0.11.3"
+# Already in the tree through tokio; only for sharing the mDNS port with avahi.
+socket2 = "0.6"
 subtle = "2.6.1"
 sysinfo = "0.40.5"
 tar = "0.4"

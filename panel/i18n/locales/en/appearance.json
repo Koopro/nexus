@@ -46,6 +46,12 @@
     "startDashboard": "Your apps, bookmarks and widgets.",
     "boardTitle": "Dashboard name",
     "boardTitleHint": "Shown in the header",
-    "openBoard": "Open and arrange the dashboard"
+    "openBoard": "Open and arrange the dashboard",
+    "viewTitle": "How much to show",
+    "simple": "Simple",
+    "simpleHint": "Your apps, backups and what needs attention, in plain words.",
+    "full": "Everything",
+    "fullHint": "All pages, for people who know Docker and networks.",
+    "simpleNote": "Nothing is switched off. Hidden pages are still there with Ctrl+K."
   }
 }

@@ -2,9 +2,10 @@
 //! how they are connected, and keeps the result for the panel's network map.
 
 mod dns;
+pub mod local_name;
 mod model;
 mod oui;
-mod scan;
+pub mod scan;
 mod snmp;
 
 use std::{
@@ -29,6 +30,11 @@ pub use model::{Device, Kind, Link};
 use model::{Observed, Via};
 pub use oui::normalize_mac;
 use scan::Subnet;
+
+/// This machine's own addresses on its home networks.
+pub fn own_addresses() -> Vec<std::net::Ipv4Addr> {
+    scan::local_subnets().iter().map(|s| s.addr).collect()
+}
 
 /// Forget devices that have not been seen for this long.
 const FORGET_AFTER_SECS: u64 = 30 * 24 * 3600;

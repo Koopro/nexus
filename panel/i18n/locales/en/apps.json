@@ -1,0 +1,124 @@
+{
+  "apps": {
+    "title": "Apps",
+    "where": "Machine",
+    "yours": "Your apps",
+    "first": "What would you like to have?",
+    "more2": "More apps",
+    "intro": "Pick an app. Nexus sets everything up and tells you when it is ready.",
+    "install": "Install",
+    "installTitle": "Install {app}",
+    "open": "Open",
+    "start": "Start",
+    "stop": "Stop",
+    "update": "Update",
+    "details": "Technical details",
+    "remove": "Remove",
+    "more": "More for {app}",
+    "nothingToAsk": "Nothing to fill in. Press Install and Nexus does the rest.",
+    "lowMemory": "{app} needs about {need} GB of memory, this machine has {have}. It may be slow or stop.",
+    "fixedPortTaken": "{app} needs port {port}, but something on this machine already uses it. Maybe it is already installed?",
+    "downloading": "Downloading and setting up…",
+    "downloadingHint": "This can take several minutes. You can close this window, it continues.",
+    "starting": "{app} is starting, which can take a few minutes the first time…",
+    "slow": "This is taking unusually long. Check under Your apps whether it runs, and restart it there.",
+    "ready": "{app} is ready",
+    "failed": "That did not work",
+    "address": "Address",
+    "showDetails": "Show technical details",
+    "hideDetails": "Hide technical details",
+    "actionFailed": "{app}: that did not work",
+    "problem": {
+      "space": "The disk is full. Free some space, then try again under Your apps.",
+      "limit": "Too many downloads from Docker Hub for now. Try again in a few hours under Your apps.",
+      "port": "Another program already uses the same port. Remove the app and install it again: Nexus then picks a free one.",
+      "offline": "The app could not be downloaded. Check that this machine is online, then try again under Your apps.",
+      "other": "The technical details say why. You can try again under Your apps."
+    },
+    "state": {
+      "busy": "Working…",
+      "running": "Running",
+      "partly": "Starting or having trouble",
+      "stopped": "Not running"
+    },
+    "folder": {
+      "path": "Folder",
+      "browse": "Choose",
+      "up": "Up one level",
+      "top": "This machine",
+      "use": "Use this folder",
+      "empty": "No folders in here",
+      "newName": "Name of a new folder",
+      "create": "New folder",
+      "help": "On the machine Nexus runs on. If it does not exist yet, it is created.",
+      "bad": "Use a full path such as /srv/media, without special characters."
+    },
+    "login": {
+      "user": "User name",
+      "password": "Password",
+      "help": "You sign in to the app with this. Write it down.",
+      "badUser": "Letters, digits, dots and dashes only",
+      "badPassword": "At least 10 characters, no ' or \\"
+    },
+    "eula": "I accept the {link}",
+    "eulaLink": "Minecraft license terms",
+    "noDocker": "One thing is missing: Docker",
+    "noDockerHow": "Apps run in Docker, which is not ready on this machine. Run this there in a terminal, then reload this page:",
+    "backupHint": "Your data is only safe with a copy somewhere else: {link}.",
+    "backupLink": "set up a backup",
+    "removeTitle": "Remove {app}?",
+    "removeText": "This deletes the app with everything stored in it, such as accounts, settings and data. It cannot be undone.",
+    "removeKeep": "Folders you picked yourself, with your films or photos for example, stay. To pause the app and keep it, use Stop instead.",
+    "removeSure": "Yes, delete the app and its data",
+    "catalog": {
+      "jellyfin": {
+        "text": "Your own films and series, on the TV, phone and browser.",
+        "folder": "Folder with your films and series",
+        "next": "Open it and create your account right away. When it asks for a media library, pick the folder /media."
+      },
+      "immich": {
+        "text": "Photo backup from your phone, like Google Photos but at home.",
+        "folder": "Folder for your photos",
+        "next": "Open it and create your account right away. Then install the Immich app on your phone and enter the address of this page."
+      },
+      "nextcloud": {
+        "text": "Your own cloud: files, calendar and contacts on all your devices.",
+        "next": "Sign in with this name and password."
+      },
+      "home-assistant": {
+        "text": "Lights, heating, sensors and other smart home devices in one place.",
+        "next": "Open it and create your account right away. It finds many devices in your home by itself."
+      },
+      "paperless-ngx": {
+        "text": "Scan letters and bills once and find them again by any word in them.",
+        "folder": "Folder for new scans",
+        "next": "Sign in with this name and password. Everything you put in the scan folder is read and filed."
+      },
+      "audiobookshelf": {
+        "text": "Audiobooks and podcasts that remember where you stopped.",
+        "folder": "Folder with your audiobooks",
+        "next": "Open it and create your account right away. Then add a library with the folder /audiobooks."
+      },
+      "navidrome": {
+        "text": "Your music collection as a streaming service.",
+        "folder": "Folder with your music",
+        "next": "Open it and create your account right away. Your music shows up by itself."
+      },
+      "freshrss": {
+        "text": "News from all your favorite websites on one page.",
+        "next": "Open it and follow the short setup right away. When it asks for a database, choose SQLite."
+      },
+      "stirling-pdf": {
+        "text": "Merge, split, sign and convert PDFs. Files never leave your home.",
+        "next": "Open it and drop a PDF in. There is no sign-in: everyone in your home network can use it."
+      },
+      "minecraft": {
+        "text": "Your own world for friends and family (Java Edition).",
+        "next": "In Minecraft, choose Multiplayer, then Add Server, and enter this address. The first start takes a few minutes."
+      }
+    },
+    "teaser": "Install films, photos, your own cloud and more with one click.",
+    "openServer": "This machine can be reached from the whole internet, and so could {app}. First run sudo nexusctl private there, then only your own devices reach it.",
+    "homeOnly": "{app} needs your home network and doesn't fit on a rented server. Install it on a machine at home."
+  }
+}

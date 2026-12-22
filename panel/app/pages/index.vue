@@ -2,6 +2,7 @@
 const { list, issues } = useFleet()
 const { nodes } = useNodes()
 const { t } = useI18n()
+const { simple } = useSimple()
 
 const online = computed(() => list.value.filter((s) => s.system && !s.error).length)
 const loading = computed(() => list.value.some((s) => s.loading))
@@ -38,8 +39,8 @@ const issueCount = (id: string) => issues.value.filter((i) => i.node === id).len
             <h2 class="text-2xl font-semibold tracking-tight text-balance">{{ headline }}</h2>
           </div>
           <p class="mt-1 text-muted">
-            {{ t('overview.online', { online, total: nodes.length }) }} ·
-            {{ t('overview.running', { n: runningTotal }, runningTotal) }}
+            {{ t('overview.online', { online, total: nodes.length }) }}
+            <template v-if="!simple"> · {{ t('overview.running', { n: runningTotal }, runningTotal) }}</template>
             <template v-if="tone === 'error' && warnings"> · {{ t('overview.warnings', warnings) }}</template>
           </p>
 
@@ -54,9 +55,12 @@ const issueCount = (id: string) => issues.value.filter((i) => i.node === id).len
                   class="size-4 shrink-0"
                   :class="i.level === 'error' ? 'text-error' : 'text-warning'"
                 />
-                <span class="min-w-0 flex-1 truncate text-sm">
-                  {{ i.title }}
-                  <span class="text-muted"> {{ t('overview.on', { name: i.nodeName }) }}</span>
+                <span class="min-w-0 flex-1 text-sm">
+                  <span class="block truncate">
+                    {{ i.title }}
+                    <span class="text-muted"> {{ t('overview.on', { name: i.nodeName }) }}</span>
+                  </span>
+                  <span v-if="simple" class="mt-0.5 block text-muted">{{ i.help }}</span>
                 </span>
                 <span class="flex shrink-0 items-center gap-1 text-xs text-muted transition-colors group-hover:text-default">
                   <span class="max-sm:sr-only">{{ i.action }}</span>
@@ -67,6 +71,15 @@ const issueCount = (id: string) => issues.value.filter((i) => i.node === id).len
           </ul>
         </section>
 
+        <NuxtLink v-if="simple" to="/apps" class="group flex items-center gap-4 rounded-xl border border-default p-5 transition-colors hover:bg-elevated/50">
+          <UIcon name="i-lucide-shapes" class="size-6 shrink-0 text-muted" />
+          <span class="flex-1">
+            <span class="block font-medium">{{ t('apps.title') }}</span>
+            <span class="block text-sm text-muted">{{ t('apps.teaser') }}</span>
+          </span>
+          <UIcon name="i-lucide-arrow-right" class="size-4 text-muted transition-transform group-hover:translate-x-0.5" />
+        </NuxtLink>
+
         <section>
           <div class="mb-3 flex items-center justify-between">
             <h2 class="text-sm font-medium text-muted">{{ t('nav.machines') }}</h2>
@@ -75,7 +88,7 @@ const issueCount = (id: string) => issues.value.filter((i) => i.node === id).len
           <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             <MachineCard v-for="s in list" :key="s.node.id" :state="s" :issue-count="issueCount(s.node.id)" />
             <NuxtLink
-              v-if="nodes.length < 3"
+              v-if="nodes.length < 3 && !simple"
               to="/settings"
               class="flex min-h-40 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-default p-5 text-center text-sm text-muted transition hover:border-accented hover:text-default"
             >
