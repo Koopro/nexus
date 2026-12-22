@@ -311,7 +311,8 @@ Contributions are welcome; the house rules are in [CONTRIBUTING.md](CONTRIBUTING
 ## Roadmap
 
 The [feature backlog](docs/roadmap.md) collects ideas with first sketches; entries there are
-proposals, not shipped features. Longer-term directions include Plex and a scoped plugin model.
+proposals, not shipped features. Longer-term directions include more official plugins (Plex,
+for example) and a `nexus plugin check` command for people who write plugins.
 
 ## Built with
 
