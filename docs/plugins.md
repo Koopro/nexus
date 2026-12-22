@@ -9,7 +9,17 @@ it offers and which settings it may edit, as requests to the app's own API. A pa
 code. Nexus never runs anything from it; it only ever sends the requests the package lists, to
 the one address you connect, and only those an admin approved.
 
-Plugins that ship with Nexus: **Home Assistant** and **Jellyfin**.
+Official plugins:
+
+| | |
+| --- | --- |
+| Part of Nexus | **Home Assistant**, **Jellyfin** |
+| Loaded from the release on GitHub when you install them | **Immich**, **Paperless-ngx**, **Radarr**, **Sonarr** |
+
+The second kind keeps Nexus small: they cost no space until you use them. The hub downloads the
+signed list from the latest release when an admin opens **Plugins** (only if `[update] check` is
+on). The machine that installs a plugin checks the signature with its own built-in key, so it needs
+no internet access and doesn't have to trust the hub. Builds without an update key can't offer them.
 
 ## Using a plugin
 
@@ -23,7 +33,12 @@ Plugins that ship with Nexus: **Home Assistant** and **Jellyfin**.
    *Only read* shows the pages but no buttons and no settings.
 
 The connection page has a tab per plugin page. Data is fetched while the page is open (every
-15 s); nothing runs in the background.
+15 s). In the background Nexus only asks for a plugin's few key values, and only while a start
+page tile shows them (every minute) or a plugin alert rule is on (every 5 minutes).
+
+**Start page and alerts.** Add a **Plugin** widget to the start page to see an app's key values,
+such as running streams or waiting updates. The alert rule *Problem reported by a plugin* tells you
+about things like "Jellyfin needs a restart" ([alerts](alerts.md#restarts-plugins-and-new-devices)).
 
 | Who | Can |
 | --- | --- |
@@ -60,6 +75,24 @@ Jellyfin; Nexus only uses the actions you approve.
 | Scheduled tasks | task, category, state, last run, result | run now |
 | Users | user, admin, disabled, last active | – |
 
+### Sonarr and Radarr
+
+Queue with remove and "block and search again", missing episodes or films, health, disks, tasks,
+"look for new releases", "search everything missing", backup, and the download and file settings.
+The key is under **Settings → General → Security**. Tested with Sonarr 4.0.20 and Radarr 7.0.3.
+
+### Immich
+
+Photos, videos and storage, job queues with pause and resume, usage per user, database backup.
+Create the key as an administrator with the permissions the connect dialog lists. Written against
+the API of Immich 4.0; not yet tested with a running server.
+
+### Paperless-ngx
+
+Documents, inbox, failed imports, system status, and maintenance tasks. The token is in your
+Paperless profile; the status page needs an administrator. Written from the API description; not yet
+tested with a running server.
+
 **Coming from the playback card:** on the first start of this version, `jellyfin-health.toml` becomes
 a connection of the Jellyfin plugin with the same address and key, set to *Only read* (the card
 could only read). The file is renamed to `jellyfin-health.toml.migrated`; delete it once the plugin
@@ -91,7 +124,8 @@ monitor stays a normal monitor.
 - **Approved means unchanged.** The package text and its SHA-256 are stored at install. A
   package changed on disk stays off. An update shows which actions and forms are new or changed
   (marked *new*) before you approve it.
-- **Official vs. file.** Plugins that ship with Nexus are part of the signed release. A package
+- **Official vs. file.** Official plugins are part of Nexus or listed in the signed `SHA256SUMS` of
+  a release that is not older than the installed Nexus. A file can't take their place. A package
   installed from a file is marked *not checked*; it is held to all the rules above all the same.
 
 Turn plugins off on a machine with `plugins = false` under `[features]`.
@@ -155,6 +189,23 @@ A **filter** is `{ "field": "/pointer", "equals": value }`, `{ "field", "exists"
 A **row action** is `{ "action": "id", "params": { "param": "/pointer/in/the/row" } }`. Parameters
 the row doesn't give must have a `label`: the panel asks for them.
 
+### Summary
+
+Up to six values that say how the app is doing, for start page tiles and alerts:
+
+```json
+"summary": [
+  { "label": "Restart needed", "get": "/System/Info", "field": "/HasPendingRestart", "format": "bool",
+    "alert_if": true, "alert": { "en": "Jellyfin needs a restart", "de": "Jellyfin braucht einen Neustart" } },
+  { "label": "Failed tasks", "get": "/ScheduledTasks", "items": "", "filter": [{ "field": "/Status", "equals": "Failed" }],
+    "format": "number", "alert_above": 0 }
+]
+```
+
+Give either `field` (one value) or `items` (pointer to a list, `""` for the answer itself: the value
+is how many items match `filter`). `alert_if` and `alert_above` say when it is a problem, `alert`
+what the message says (default: the label).
+
 ### Actions
 
 ```json
@@ -201,5 +252,5 @@ the command with only the changed fields (top-level fields only). Forms are admi
 ### Checking a package
 
 Install it on a test machine: Nexus refuses a package with the exact reason (`action restart:
-bad path /api/../x`). The official packages in [`agent/plugins/`](../agent/plugins) are complete
-examples.
+bad path /api/../x`). The official packages in [`agent/plugins/`](../agent/plugins) and
+[`plugins/`](../plugins) are complete examples.

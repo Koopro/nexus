@@ -10,6 +10,9 @@ Nexus can tell you when something is wrong with a machine, not only with a servi
 | Temperature                    | the hottest sensor (on a Pi: the CPU) is above the limit     | 80 °C for 2 min    |
 | Machine offline                | the hub can't reach a machine it reached before              | 2 min              |
 | Container stopped or unhealthy | a container that was running stops, or its health check fails | 1 min             |
+| Container keeps restarting     | a container starts 4 times within 15 minutes                 | right away         |
+| Problem reported by a plugin   | a connected app needs attention, such as a pending restart   | right away         |
+| New device on the network      | the network scan finds a device it has not seen before       | off, add the rule  |
 
 Open **Alerts** in the sidebar to see active alerts, change the rules and read the recent history.
 The sidebar shows a red count while alerts are active.
@@ -30,6 +33,30 @@ Rules are stored in `data_dir/alerts.json`, the history in `data_dir/alerts-even
 (last 300 entries). A container that was already stopped when the hub started only alerts once it
 has been seen running.
 
+
+## Restarts, plugins and new devices
+
+Hubs set up before 1.0.0-alpha.6 keep their rules: add these three with **Add rule**.
+
+- **Container keeps restarting** ends once the container has run for 5 minutes in a row. One
+  restart by hand or an update doesn't trigger it.
+- **Problem reported by a plugin** uses the values a [plugin](plugins.md) marks as a problem. The
+  hub asks each machine for them every 5 minutes, only while such a rule is on. An app that
+  doesn't answer changes nothing; use an uptime monitor for that. The filter takes connection
+  names (`Jellyfin*`).
+- **New device on the network** reads the [network map](network-map.md), so it follows its scans
+  (every 15 minutes). It is sent once per device, has no "back to normal", and two machines on
+  one network announce a device once. The first look only takes note of what is there. Phones and
+  laptops that use a new private address show up as new; the message says when an address is
+  private. A device not seen for a month counts as new again.
+
+## Weekly report
+
+At the bottom of **Alerts**, turn on **Weekly report**, pick day, time and channels. One message
+sums up the last 7 days: outages with their length, alerts, failed backups, and updates that
+wait. **Show preview** shows what it would say now. It is made from the history the hub keeps
+anyway. A report missed while the hub was off goes out after the start. Webhooks get
+`"event": "report"`. Like all notifications, the message is in English.
 
 ## Group linked alerts
 

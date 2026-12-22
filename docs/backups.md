@@ -17,6 +17,7 @@ Open **Backups** in the sidebar and choose **Add backup**.
 | When | Daily or weekly at a time, every few hours, or only by hand. The time zone is the browser's when the plan is saved. A run missed while the hub was off happens right after it starts again. |
 | Keep | The newest *n* archives, and/or none older than *n* days. The newest archive is never deleted. Old archives are only cleaned up after a successful run. |
 | Stop containers | Requests a clean Docker stop before copying a volume or stack, and restarts only the containers Nexus stopped. If discovery, shutdown or restart cannot be confirmed, the job reports a failure. Nexus never stops itself. |
+| Encrypt | Off by default. Protects each archive with a passphrase before it leaves the machine, see [Encryption](#encryption). |
 | Tell me | Notification channels from **Monitors → Notifications**. They hear about failures, and with "also when a backup worked" about every run. |
 
 Each run writes one file, `<plan>-<id>_<YYYY-MM-DD_HHMMSS>.tar.gz` (UTC), laid out like this:
@@ -35,6 +36,29 @@ It is a normal archive: `tar xzf` gets everything back by hand too, even without
 Volumes are read through Docker's archive API from a helper container that is created but never
 started (`nexus-backup-…`, removed afterwards). No extra image is pulled and Nexus does not need
 access to `/var/lib/docker`.
+
+## Encryption
+
+Archives can hold `.env` files, databases and the Nexus settings. With **Encrypt archives** on, an
+archive is encrypted while it is written, so neither the share nor its other users can read it.
+The file ends in `.tar.gz.age` and uses the open [age](https://age-encryption.org) format, so any
+machine with the `age` program can open it without Nexus:
+
+```sh
+age -d -o backup.tar.gz nas-1a2b_2026-12-22_030000.tar.gz.age   # asks for the passphrase
+tar xzf backup.tar.gz
+```
+
+- **A lost passphrase means a lost backup.** Nobody can recover it. Keep it somewhere that isn't
+  on the machines you back up, such as a password manager.
+- The hub stores the passphrase in `data_dir/backups.json` (mode 0600) for the scheduled runs and
+  never shows it again. An *unencrypted* backup of the Nexus settings contains that file.
+- A restore checks the whole archive first. A wrong passphrase, a changed file or one that is cut
+  off is refused before anything is written.
+- Changing the passphrase applies to new archives. For older ones, enter their passphrase in the
+  restore dialog.
+- A machine with a Nexus older than 1.0.0-alpha.6 refuses an encrypted plan instead of writing a
+  readable archive. [Restore drills](restore-drill.md) work with unencrypted archives only.
 
 ## Destinations
 

@@ -25,7 +25,7 @@ Targets: `x86_64-unknown-linux-musl` (amd64), `aarch64-unknown-linux-musl` (arm6
 ## Releases
 
 Pushing a tag such as `v1.0.0-alpha.1` to GitHub runs `.github/workflows/release.yml`: static
-builds for all three CPU types, the source archive, `SHA256SUMS`, `install.sh` and a multi-arch
+builds for all three CPU types, the source archive, `plugins.json` (the packages in [`plugins/`](../plugins)), `SHA256SUMS`, `install.sh` and a multi-arch
 image on ghcr.io. `SHA256SUMS` is signed with minisign so machines can update themselves safely;
 set up the signing key once as described in [docs/updating.md](updating.md). The one-line hub install needs those release files to be downloadable without a
 login, so the repository (or at least its releases) must be public.

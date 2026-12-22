@@ -21,7 +21,10 @@ All routes need `Authorization: Bearer <agent_token>` or a panel session.
 | GET | `/api/v1/network` | Devices and links found on this node's LAN, scan status |
 | POST | `/api/v1/network/scan` | Start a scan now |
 | GET | `/api/v1/plugins` | Installed packages, connections (without tokens) and the official catalog |
-| POST | `/api/v1/plugins/review` | What a package (`{"official": id}` or `{"text": ...}`) would allow; nothing is saved |
+| GET | `/api/v1/plugins/summary` | The key values of every connection, for start page tiles and alerts (cached for 50 s) |
+| GET | `/api/plugin-catalog` | Hub: official plugins of the latest release with their signed list; admins |
+| GET, PUT, POST | `/api/report` | Hub: weekly report settings and preview; save; send now |
+| POST | `/api/v1/plugins/review` | What a package (`{"official": id}`, with `signed` for one from the catalog, or `{"text": ...}`) would allow; nothing is saved |
 | POST | `/api/v1/plugins/packages` | Install or update a reviewed package (`sha256` must match); admins |
 | PUT, DELETE | `/api/v1/plugins/packages/{id}` | Turn actions off or make them admin-only; uninstall; admins |
 | POST | `/api/v1/plugins/connections` | Connect an app (checked with the package's test request); admins |

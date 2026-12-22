@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.0.0-alpha.6 (2026-12-22)
+
+- **Encrypted backups:** a backup plan can protect its archives with a passphrase before they leave
+  the machine. Archives use the open age format (`.tar.gz.age`), so `age -d` opens them without
+  Nexus. A wrong passphrase or a changed file is refused before a restore writes anything. A lost
+  passphrase means a lost backup.
+- **More official plugins, outside the binary:** Sonarr, Radarr, Immich and Paperless-ngx load from
+  the release on GitHub when an admin installs them. The installing machine checks the signature
+  with its own key and refuses changed, unsigned or outdated lists. Immich and Paperless-ngx are
+  not yet tested with a running server.
+- **Plugins on the start page and in alerts:** packages can name a few key values (`summary`). A new
+  *Plugin* widget shows them, and a new alert rule reports problems such as "Jellyfin needs a
+  restart". Home Assistant and Jellyfin offer an update to 1.1.0 for this.
+- **New alerts:** a container that keeps restarting, and a new device on the network. Existing hubs
+  add the rules by hand under *Alerts*.
+- **Weekly report:** one message with outages, alerts, failed backups and waiting updates.
+- **On the phone:** "Add to Home Screen" gives Nexus its own icon and opens it full screen.
+- **Ctrl+K does more:** restart, start or stop containers, run backups and open monitors.
+- `RUST_LOG` takes targets and levels (`info,nexus=debug`); span and field filters are gone, which
+  makes the binary about 370 KB smaller.
+
 ## 1.0.0-alpha.5 (2026-12-22)
 
 - **Plugins:** use other apps from Nexus without opening their own dashboards. A plugin is a

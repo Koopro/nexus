@@ -58,7 +58,7 @@ The optional product-level restore drill (N02) is a separate, manual product fea
 | N23 | Stack live logs | Where did this multi-container problem first appear? | Implemented · selected containers |
 | N24 | Homepage label import | Can I reuse my app shortcuts instead of entering them again? | Implemented · manual import |
 | N25 | Cronjob check-in | Did this scheduled script finish, fail, or never run? | Implemented · opt-in check-ins |
-| N26 | Encrypted backups | Can someone with access to my NAS read my passwords? | Draft · next |
+| N26 | Encrypted backups | Can someone with access to my NAS read my passwords? | Implemented · optional |
 | N27 | Disk health | Which disk is about to fail? | Draft · next |
 | N28 | Metrics history | What did this machine look like last week? | Draft · next |
 | N29 | Uptime Kuma import | Can I move my monitors without retyping them? | Draft |

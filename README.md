@@ -56,8 +56,9 @@ machine and a web panel on one of them, and it needs less memory than any one of
     </td>
     <td valign="top">
       <img src="docs/assets/icons/bell.svg" width="22" align="left">&nbsp;<b>Alerts</b><br>
-      High CPU, full disks, hot Pis, machines that go offline, containers that stop. Sent via
-      ntfy, Discord, Telegram, Gotify, email or webhook. <a href="docs/alerts.md#group-linked-alerts">Group</a>
+      High CPU, full disks, hot Pis, machines that go offline, containers that stop or
+      keep restarting, new devices on your network. Sent via ntfy, Discord, Telegram, Gotify, email
+      or webhook, plus a <a href="docs/alerts.md#weekly-report">weekly report</a>. <a href="docs/alerts.md#group-linked-alerts">Group</a>
       linked alerts, <a href="docs/alerts.md#saved-alert-views">save views</a> and
       <a href="docs/alerts.md#acknowledge-an-active-alert">take on an incident</a> without muting it.
     </td>
@@ -66,7 +67,7 @@ machine and a web panel on one of them, and it needs less memory than any one of
     <td valign="top">
       <img src="docs/assets/icons/archive.svg" width="22" align="left">&nbsp;<b>Backups</b><br>
       Volumes, stacks, folders and the Nexus settings on a schedule, to a folder, an SMB or NFS
-      share or an SFTP server. Flags overdue backups, shows which volumes are covered and asks
+      share or an SFTP server, <a href="docs/backups.md#encryption">encrypted</a> if you want. Flags overdue backups, shows which volumes are covered and asks
       you to review a restore before it writes. An optional
       <a href="docs/restore-drill.md">drill</a> test-restores database backups in an isolated copy.
     </td>
@@ -80,7 +81,8 @@ machine and a web panel on one of them, and it needs less memory than any one of
   <tr>
     <td valign="top">
       <img src="docs/assets/icons/layout-grid.svg" width="22" align="left">&nbsp;<b>Start page</b><br>
-      Your apps as tiles with icons and a status light, bookmarks, widgets, search and notes.
+      Your apps as tiles with icons and a status light, bookmarks, widgets, key values from
+      plugins, search and notes. Add Nexus to your phone's home screen and it opens like an app.
       Drag to arrange, add apps straight from running containers or
       <a href="docs/homepage-import.md">import Homepage labels</a>.
     </td>
@@ -105,9 +107,9 @@ machine and a web panel on one of them, and it needs less memory than any one of
   <tr>
     <td valign="top">
       <img src="docs/assets/icons/puzzle.svg" width="22" align="left">&nbsp;<b>Plugins</b><br>
-      Use apps like Home Assistant and Jellyfin from Nexus: status, actions and settings, without
-      their own dashboards. Packages hold no code and only do what an admin
-      approved. <a href="docs/plugins.md">Write your own</a>.
+      Use Home Assistant, Jellyfin, Sonarr, Radarr, Immich and Paperless-ngx from Nexus: status, actions and settings, without
+      their own dashboards. Packages hold no code, are signed
+      and only do what an admin approved. <a href="docs/plugins.md">Write your own</a>.
     </td>
     <td valign="top"></td>
   </tr>
@@ -154,7 +156,8 @@ machine and a web panel on one of them, and it needs less memory than any one of
 The sidebar is grouped by what you do: the overview and start page on top, then *Monitoring*
 (monitors, alerts), *Tools* (databases, storage, backups, network map, Wake-on-LAN, plugins) and your
 machines. Admin pages fold into *Administration*; your account, look, language and sign-out sit
-behind your name at the bottom. <kbd>Ctrl</kbd> <kbd>K</kbd> jumps anywhere.
+behind your name at the bottom. <kbd>Ctrl</kbd> <kbd>K</kbd> jumps
+anywhere and also restarts a container or runs a backup.
 
 ## Install
 
@@ -291,12 +294,12 @@ and every setting are in [docs/configuration.md](docs/configuration.md).
 | [Container updates](docs/updates.md) | update policies, schedules, rollback |
 | [Manual update review](docs/update-preflight.md) | affected containers, backup and monitor evidence |
 | [Diagnostic export](docs/diagnostic-summary.md) | exact local preview and redacted download |
-| [Plugins](docs/plugins.md) | Home Assistant, Jellyfin and other apps in Nexus; security; writing a package |
+| [Plugins](docs/plugins.md) | Home Assistant, Jellyfin, Sonarr, Immich and other apps in Nexus; security; writing a package |
 | [Cronjob checks](docs/cron-checks.md) | optional authenticated completion signals and late-job alerts |
 | [Uptime monitoring](docs/monitoring.md) | checks, notifications, maintenance, status pages |
-| [Device alerts](docs/alerts.md) | CPU, memory, disk, temperature, offline rules |
+| [Device alerts](docs/alerts.md) | CPU, memory, disk, temperature, offline, restart and network rules, weekly report |
 | [Storage](docs/storage.md) | machine filesystems, disk pressure and on-demand Docker usage |
-| [Backups](docs/backups.md) | plans, destinations, backup freshness, volume coverage, and a review before restoring |
+| [Backups](docs/backups.md) | plans, destinations, encryption, backup freshness, volume coverage, and a review before restoring |
 | [Home Assistant](docs/homeassistant.md) | the Home Assistant plugin, moving from the built-in page |
 | [Wake-on-LAN](docs/wake-on-lan.md) | devices, schedules, waking across networks |
 | [Network map](docs/network-map.md) | how devices and switch ports are found |
