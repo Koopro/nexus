@@ -119,6 +119,25 @@ pub async fn resolve(base: &Url, address: Option<IpAddr>) -> Result<(Vec<SocketA
     Ok((addrs, local[0]))
 }
 
+/// Whether an address is in the LAN right now, for moving old settings at startup (blocking,
+/// at most 5 s). None if it doesn't resolve, mixes LAN and internet, or is never reachable.
+pub fn lan_now(base: &Url) -> Option<bool> {
+    use std::net::ToSocketAddrs;
+    let host = base.host_str()?.trim_matches(|c| c == '[' || c == ']').to_owned();
+    let port = base.port_or_known_default()?;
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = tx.send((host.as_str(), port).to_socket_addrs().map(|a| a.collect::<Vec<_>>()));
+    });
+    let addrs = rx.recv_timeout(Duration::from_secs(5)).ok()?.ok()?;
+    let ips: Vec<IpAddr> = addrs.iter().map(|a| canonical(a.ip())).collect();
+    if ips.is_empty() || ips.iter().any(|ip| always_blocked(*ip)) {
+        return None;
+    }
+    let lan = is_local(ips[0]);
+    ips.iter().all(|ip| is_local(*ip) == lan).then_some(lan)
+}
+
 /// The full URL for a path of the package, below the base address.
 pub fn join(base: &Url, path: &str) -> Result<Url, String> {
     let (p, q) = path.split_once('?').unwrap_or((path, ""));
@@ -137,15 +156,9 @@ pub fn join(base: &Url, path: &str) -> Result<Url, String> {
     Ok(url)
 }
 
-/// Sends one request to the connection. `body` is JSON. Returns status and the parsed answer
-/// (Null for an empty or non-JSON answer).
-pub async fn send(
-    t: &Target,
-    auth: (&str, &HeaderValue),
-    method: reqwest::Method,
-    path: &str,
-    body: Option<&Value>,
-) -> Result<(u16, Value), String> {
+/// Resolves the connection and checks it against what was saved: the same side of the LAN
+/// border, and http only in the LAN when an admin agreed.
+async fn checked(t: &Target) -> Result<(Vec<SocketAddr>, bool), String> {
     let (addrs, local) = resolve(&t.base, t.address).await?;
     if local != t.lan {
         return Err(if t.lan {
@@ -157,6 +170,31 @@ pub async fn send(
     if t.base.scheme() == "http" && !(t.allow_http && local) {
         return Err("Unencrypted http is only allowed to LAN addresses, after an admin agreed.".into());
     }
+    Ok((addrs, local))
+}
+
+/// Sends one request to the connection. `body` is JSON. Returns status and the parsed answer
+/// (Null for an empty or non-JSON answer).
+pub async fn send(
+    t: &Target,
+    auth: (&str, &HeaderValue),
+    method: reqwest::Method,
+    path: &str,
+    body: Option<&Value>,
+) -> Result<(u16, Value), String> {
+    let (status, buf) = send_raw(t, auth, method, path, body).await?;
+    Ok((status, serde_json::from_slice(&buf).unwrap_or(Value::Null)))
+}
+
+/// Like [`send`], with the answer as bytes (at most 4 MB).
+pub async fn send_raw(
+    t: &Target,
+    auth: (&str, &HeaderValue),
+    method: reqwest::Method,
+    path: &str,
+    body: Option<&Value>,
+) -> Result<(u16, Vec<u8>), String> {
+    let (addrs, local) = checked(t).await?;
     let url = join(&t.base, path)?;
     let host = t.base.host_str().unwrap_or_default().to_owned();
     let client = crate::http_client(|| {
@@ -207,7 +245,83 @@ pub async fn send(
         }
         buf.extend_from_slice(&chunk);
     }
-    Ok((status, serde_json::from_slice(&buf).unwrap_or(Value::Null)))
+    Ok((status, buf))
+}
+
+/// One command over Home Assistant's WebSocket API (`/api/websocket` below the base): `auth`
+/// with the token, the command, its `result`. Connects to the pinned address like [`send`].
+pub async fn ha_command(t: &Target, token: &str, mut cmd: Value) -> Result<Value, String> {
+    tokio::time::timeout(TIMEOUT, async {
+        let (addrs, _) = checked(t).await?;
+        let mut url = join(&t.base, "/api/websocket")?;
+        let scheme = if t.base.scheme() == "https" { "wss" } else { "ws" };
+        url.set_scheme(scheme).map_err(|_| "bad address".to_string())?;
+        let tcp = tokio::net::TcpStream::connect(&addrs[..])
+            .await
+            .map_err(|_| "Could not connect to Home Assistant.".to_string())?;
+        let config = tokio_tungstenite::tungstenite::protocol::WebSocketConfig::default()
+            .max_message_size(Some(MAX_RESPONSE))
+            .max_frame_size(Some(MAX_RESPONSE));
+        let (mut sock, _) = tokio_tungstenite::client_async_tls_with_config(url.as_str(), tcp, Some(config), None)
+            .await
+            .map_err(|e| format!("Home Assistant's WebSocket API: {e}"))?;
+        // auth_required -> auth -> auth_ok
+        ws_read(&mut sock).await?;
+        ws_send(&mut sock, serde_json::json!({ "type": "auth", "access_token": token })).await?;
+        match ws_read(&mut sock).await?["type"].as_str() {
+            Some("auth_ok") => {}
+            _ => return Err("Home Assistant refused the token.".to_string()),
+        }
+        cmd["id"] = 1.into();
+        ws_send(&mut sock, cmd).await?;
+        let msg = loop {
+            let m = ws_read(&mut sock).await?;
+            if m["type"] == "result" && m["id"] == 1 {
+                break m;
+            }
+        };
+        let _ = sock.close(None).await;
+        if msg["success"] == true {
+            Ok(msg["result"].clone())
+        } else {
+            let text = msg
+                .pointer("/error/message")
+                .and_then(Value::as_str)
+                .unwrap_or("command failed");
+            Err(format!(
+                "Home Assistant: {}",
+                text.chars().take(200).collect::<String>()
+            ))
+        }
+    })
+    .await
+    .map_err(|_| "Home Assistant took longer than 10 s.".to_string())?
+}
+
+type Socket = tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
+
+async fn ws_read(sock: &mut Socket) -> Result<Value, String> {
+    use futures_util::StreamExt;
+    use tokio_tungstenite::tungstenite::Message;
+    loop {
+        match sock.next().await {
+            Some(Ok(Message::Text(t))) => {
+                return serde_json::from_str(t.as_str())
+                    .map_err(|_| "Home Assistant sent something unexpected.".to_string());
+            }
+            Some(Ok(Message::Close(_))) | None => return Err("Home Assistant closed the connection.".into()),
+            Some(Err(_)) => return Err("The WebSocket connection failed.".into()),
+            Some(Ok(_)) => {}
+        }
+    }
+}
+
+async fn ws_send(sock: &mut Socket, v: Value) -> Result<(), String> {
+    use futures_util::SinkExt;
+    use tokio_tungstenite::tungstenite::Message;
+    sock.send(Message::Text(v.to_string().into()))
+        .await
+        .map_err(|_| "The WebSocket connection failed.".to_string())
 }
 
 #[cfg(test)]

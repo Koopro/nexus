@@ -510,7 +510,8 @@ async fn run(st: &AppState, id: String, action: &str, b: RunBody, as_admin: bool
     if effective_risk(&i, action, act.risk) == Risk::Admin && !as_admin {
         return Err(AppError::forbidden("Only admins can do this."));
     }
-    super::run_action(&c, &p, action, &b.params)
+    let vals = super::action_params(act, &b.params).map_err(bad)?;
+    super::run_action(&c, &p, action, &vals)
         .await
         .map_err(|e| AppError::new(StatusCode::BAD_GATEWAY, e))?;
     Ok(json!({ "ok": true }))
@@ -562,6 +563,18 @@ async fn save_form(st: &AppState, id: String, form: &str, b: SaveForm) -> AppRes
             return Err(bad(format!("{ptr}: not a valid value")));
         }
     }
+    // Over WebSocket: the command with only the changed fields.
+    if f.save.method == super::package::Method::Ws {
+        let mut cmd = f.save.body.clone().unwrap_or_else(|| json!({}));
+        for (ptr, v) in b.values {
+            cmd[&ptr[1..]] = v;
+        }
+        cmd["type"] = json!(f.save.path);
+        net::ha_command(&super::target(&c).map_err(bad)?, &c.secret, cmd)
+            .await
+            .map_err(|e| AppError::new(StatusCode::BAD_GATEWAY, e))?;
+        return Ok(json!({ "ok": true }));
+    }
     // Read the whole object again, change only the form's fields, send it back whole.
     let mut current = super::get_json(&c, &p, &f.load)
         .await
@@ -581,7 +594,7 @@ async fn save_form(st: &AppState, id: String, form: &str, b: SaveForm) -> AppRes
     let method = match f.save.method {
         super::package::Method::Post => reqwest::Method::POST,
         super::package::Method::Put => reqwest::Method::PUT,
-        super::package::Method::Delete => return Err(bad("forms can't delete")),
+        super::package::Method::Delete | super::package::Method::Ws => return Err(bad("forms can't delete")),
     };
     let (h, v) = super::auth_header(&p, &c.secret).map_err(bad)?;
     let (status, _) = net::send(

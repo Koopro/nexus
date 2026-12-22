@@ -79,6 +79,7 @@ export type PBlock =
   | { type: 'stats'; title: PText; items: { label: PText; value: PCell['value']; format: string; warn: boolean }[] }
   | { type: 'table'; title: PText; empty: PText; columns: { label: PText; format: string }[]; rows: { cells: PCell[]; actions: { action: string; params: Record<string, unknown> }[] }[] }
   | { type: 'counts'; title: PText; total: { label: PText; count: number }; groups: { label: PText; count: number }[] }
+  | { type: 'log'; title: PText; text: string }
   | { type: 'buttons'; actions: string[] }
   | { type: 'form'; form: string; title: PText }
   | { type: 'error'; error: string }

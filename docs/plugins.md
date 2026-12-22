@@ -9,7 +9,7 @@ it offers and which settings it may edit, as requests to the app's own API. A pa
 code. Nexus never runs anything from it; it only ever sends the requests the package lists, to
 the one address you connect, and only those an admin approved.
 
-Plugins that ship with Nexus: **Jellyfin**. Home Assistant follows as a plugin.
+Plugins that ship with Nexus: **Home Assistant** and **Jellyfin**.
 
 ## Using a plugin
 
@@ -40,6 +40,12 @@ A form loads the app's current settings, you change fields, Nexus shows the chan
 and only then sends it. It reads the whole settings object again right before saving, changes
 only the fields of the form and sends the object back, so settings that the form doesn't show
 are kept as they are.
+
+### Home Assistant
+
+Status, updates, backups, lights and switches, automations, sensors, the log and the core
+settings. See [Home Assistant](homeassistant.md), including how the built-in page of earlier
+versions moves into the plugin.
 
 ### Jellyfin
 
@@ -122,10 +128,12 @@ Labels are a string or one per language: `{"en": "Restart", "de": "Neu starten"}
 | `api` | Package format, `1`. |
 | `connection.auth` | `header` is `Authorization` or an `X-` header; `value` contains `{secret}` once. The token may only contain printable characters without `"` and `\`. |
 | `connection.test` | GET path that must answer 2xx with the token before a connection is saved. |
+| `connection.protocol` | Optional: a WebSocket API Nexus knows, for `ws:` reads and `WS` requests. Only `home-assistant` (`/api/websocket`, `auth` with the token, one command, one `result`). |
 | `icon` | A Lucide name from the panel's set (`clapperboard`, `house`, `lightbulb`, …); others show a puzzle piece. |
 
 Paths start with `/` and are below the address the admin enters. GET paths are fixed (a query
-like `/Items?Recursive=true` is fine); action paths may contain `{param}`.
+like `/Items?Recursive=true` is fine); action paths may contain `{param}`. With a `protocol`, a
+block or form can also read with `"get": "ws:backup/info"`: one WebSocket command of that type.
 
 ### Blocks
 
@@ -134,6 +142,7 @@ like `/Items?Recursive=true` is fine); action paths may contain `{param}`.
 | `stats` | `get`, `items: [field]`, `title?` | values of one answer as tiles |
 | `table` | `get`, `items?` (pointer to the array, default: the answer), `filter?`, `columns: [field]`, `row_actions?`, `empty?`, `title?` | one row per item, buttons per row |
 | `counts` | `get`, `items?`, `filter?`, `group` (pointer), `total` (label), `labels: {value: label}`, `title?` | how many items have each value; values not in `labels` count as "other". Only the counts leave the machine. |
+| `log` | `get`, `lines` (1–500), `title?` | the last lines of a text answer, without colours or control characters |
 | `buttons` | `actions: [id]` | buttons for actions whose parameters a person types |
 | `form` | `form` | a link to a settings form |
 
@@ -163,7 +172,8 @@ the row doesn't give must have a `label`: the panel asks for them.
 ```
 
 - `risk`: `change` (operators and admins) or `admin` (admins, always asks first).
-- `method`: `POST`, `PUT` or `DELETE`. Reads are pages, not actions.
+- `method`: `POST`, `PUT` or `DELETE`. Reads are pages, not actions. With a `protocol`, `WS`
+  sends one WebSocket command: `path` is its type (`backup/generate`), `body` its other fields.
 - `params`: every parameter is used in the path or body, and every placeholder has a parameter.
   Kinds: `id`, `entity_id`, `number` (`min`, `max`), `bool`, `text` (`max_len`, default 500, JSON
   body only). In a body, a string that is exactly `"{name}"` becomes the value with its type.
@@ -185,7 +195,8 @@ the row doesn't give must have a `label`: the panel asks for them.
 ```
 
 Types: `bool`, `number` (`min`, `max`), `text`, `select` (`options`). The save request has no
-body of its own: Nexus sends the loaded object with the changed fields. Forms are admin-only.
+body of its own: Nexus sends the loaded object with the changed fields. A `WS` save instead sends
+the command with only the changed fields (top-level fields only). Forms are admin-only.
 
 ### Checking a package
 

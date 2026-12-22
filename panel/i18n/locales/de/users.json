@@ -15,7 +15,7 @@
     "roleDetail": {
       "viewer": "Sieht Geräte, Container, Logs, Monitore und die Netzwerkkarte. Ändert nichts.",
       "operator": "Startet, stoppt und aktualisiert außerdem Container und Stacks, öffnet Container-Konsolen, bearbeitet Monitore und das Dashboard, startet Geräte neu.",
-      "admin": "Verwaltet außerdem Benutzer, Geräte, Benachrichtigungskanäle, Registry-Logins und Home-Assistant-Verbindungen, öffnet die Host-Shell und sieht das Audit-Log."
+      "admin": "Verwaltet außerdem Benutzer, Geräte, Benachrichtigungskanäle, Registry-Logins, Plugins und ihre Verbindungen, öffnet die Host-Shell und sieht das Audit-Log."
     },
     "created": "{name} kann sich jetzt anmelden",
     "tellThem": "Gib das Passwort persönlich oder über deinen Passwortmanager weiter.",

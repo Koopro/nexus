@@ -120,6 +120,11 @@ const tone = (warn: boolean) => (warn ? 'text-warning' : '')
         </div>
       </section>
 
+      <section v-else-if="b.type === 'log'">
+        <h2 v-if="b.title" class="mb-2 font-semibold">{{ ptext(b.title) }}</h2>
+        <pre class="max-h-[32rem] overflow-auto rounded-xl border border-default bg-elevated/50 p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap break-all">{{ b.text || t('plugins.noRows') }}</pre>
+      </section>
+
       <section v-else-if="b.type === 'buttons' && b.actions.some(usable)" class="flex flex-wrap gap-2">
         <template v-for="id in b.actions" :key="id">
           <UButton

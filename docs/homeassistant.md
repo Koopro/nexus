@@ -1,44 +1,41 @@
 # Home Assistant
 
-The **Home Assistant** page shows every Home Assistant that a Nexus machine can reach: status,
-version, available updates, backups, logs and entities, with restart, update and "back up now".
+Home Assistant is a [plugin](plugins.md#home-assistant). Connect it under **Plugins** with its
+address and a long-lived access token (Home Assistant: your profile, **Security**, **Long-lived
+access tokens**). Use an administrator account: backups, the log and updates are admin-only in
+Home Assistant.
 
-## How Nexus finds it
-
-| Install type | How it's found | What works without a token |
+| Page | Shows | Actions |
 | --- | --- | --- |
-| Container (`docker run`, compose) | Docker container with a Home Assistant image on the machine | Status, version (image label), newest release, logs, restart (container) |
-| Supervised | `homeassistant` container next to `hassio_supervisor` | Same as Container |
-| Home Assistant OS / other machines | Network scan: port 8123 or mDNS `_home-assistant._tcp` | Reachability |
+| Overview | name, version, state, safe and recovery mode, time zone, update entities | back up now, check configuration, restart (admin), core settings (admin) |
+| Updates | update entities with a new version | install, back up and install (admin) |
+| Backups | last and next automatic backup, backup list | back up now with the automatic settings, full backup on Home Assistant |
+| Lights and switches | lights, switches, fans, on/off helpers | toggle |
+| Automations | automations, scripts, scenes | run, toggle, activate |
+| Sensors | sensors and binary sensors | – |
+| Log | the last 300 lines of Home Assistant's log | – |
 
-Nexus can't run on Home Assistant OS itself, so an HAOS box is reached over the network from
-another Nexus machine. Add it from "Found on your network" or with **Connect Home Assistant**.
+**Core settings** edits name, elevation, home radius, time zone, country, currency and language
+over Home Assistant's WebSocket API (`config/core/update`). Only the changed fields are sent.
 
-## Access token
+Backups need Home Assistant 2025.1 or newer. "Back up now" uses the automatic-backup settings;
+if those were never set up, use "Full backup on Home Assistant".
 
-Everything else uses Home Assistant's own API and needs a long-lived access token (Home Assistant:
-your profile, **Security**, **Long-lived access tokens**). Use an administrator account: backups,
-logs and updates are admin-only in Home Assistant.
+## Coming from the built-in page
 
-- The token is stored on the Nexus machine that talks to Home Assistant, in
-  `data_dir/homeassistant.json` (mode 0600). The API never returns it.
-- It is only sent to the address it was saved with. Changing the address drops the token, so a
-  stolen panel session can't redirect it to another host. Redirects are not followed.
-- Remove it any time under the instance's **Settings**; revoke it in Home Assistant as well.
+Up to 1.0.0-alpha.5 Nexus had its own Home Assistant page. On the first start of a newer
+version, every instance that had a token becomes a connection of the Home Assistant plugin,
+with the same name, address and token, and `homeassistant.json` is renamed to
+`homeassistant.json.migrated` (delete it once the plugin works). Instances without a token had
+nothing to move.
 
-## What each action uses
+What the page did without a token now lives where it belongs:
 
-| Action | Home Assistant API |
+| Before | Now |
 | --- | --- |
-| Status, version, update list | `GET /api/config`, `GET /api/states` (`update.*` entities) |
-| Install update | `update.install` (with `backup: true` when offered) |
-| Backups, back up now | WebSocket `backup/info`, `backup/generate_with_automatic_settings` (falls back to a full backup to the local location). Needs 2025.1 or newer |
-| Logs | Docker logs on the machine; otherwise `/api/hassio/core/logs` (Supervisor) or `/api/error_log` |
-| Restart | `homeassistant.restart`; "Restart container" restarts the Docker container instead |
-| Entities | `GET /api/states`, `homeassistant.toggle` |
+| Status and restart of a Home Assistant container | **Docker**: the container, its logs and restart |
+| Version of a Container install compared with the newest release | **Updates**: image updates for the container |
+| Instances found on the network (port 8123, mDNS) | **Network map** |
 
-A Container install has no update entity for Home Assistant itself. Nexus compares the image
-version with https://version.home-assistant.io/stable.json and shows how to update
-(`docker compose pull && docker compose up -d`).
-
-Turn the feature off per machine with `homeassistant = false` under `[features]`.
+The `homeassistant` setting under `[features]` is no longer used; `plugins` turns plugins on and
+off.

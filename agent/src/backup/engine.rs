@@ -166,7 +166,13 @@ async fn build(
             Item::Nexus => {
                 let cfg = state.backups.config_path.clone();
                 let data = state.cfg.data_dir.clone();
-                let skip = vec![scratch(state), data.join("plugins.json")];
+                // Plugin tokens (and the old files they came from) stay out of backups.
+                let skip = vec![
+                    scratch(state),
+                    data.join("plugins.json"),
+                    data.join("jellyfin-health.toml.migrated"),
+                    data.join("homeassistant.json.migrated"),
+                ];
                 let t = tar.clone();
                 tokio::task::spawn_blocking(move || -> anyhow::Result<()> {
                     let mut g = t.lock().unwrap();

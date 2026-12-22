@@ -13,7 +13,6 @@ mod database_browser;
 mod discovery;
 mod docker;
 mod error;
-mod homeassistant;
 mod manage;
 mod monitor;
 mod nodes;
@@ -73,7 +72,6 @@ pub struct AppState {
     pub dashboard: Arc<dashboard::Dashboard>,
     pub service_passports: Arc<service_passport::Passports>,
     pub login_guard: Arc<security::LoginGuard>,
-    pub homeassistant: Arc<homeassistant::Store>,
     pub plugins: Arc<plugins::Plugins>,
     pub monitoring: Arc<monitor::Monitoring>,
     pub cron: Arc<cron::Checks>,
@@ -296,7 +294,6 @@ async fn serve(config_path: PathBuf) -> anyhow::Result<()> {
         )?),
         users,
         audit: Arc::new(audit::Audit::start(&cfg.data_dir)),
-        homeassistant: Arc::new(homeassistant::Store::load(&cfg.data_dir)?),
         plugins: plugins::Plugins::load(&cfg.data_dir)?,
         manage: manage::Manager::load(&cfg.data_dir)?,
         dashboard: dashboard::Dashboard::load(&cfg.data_dir)?,
@@ -418,26 +415,6 @@ fn agent_api(state: AppState) -> Router {
         .route("/api/v1/network", get(discovery::get_map))
         .route("/api/v1/network/scan", post(discovery::start_scan))
         .route("/api/v1/wake", post(wake::wake_here))
-        .route(
-            "/api/v1/homeassistant",
-            get(homeassistant::overview).post(homeassistant::add),
-        )
-        .route(
-            "/api/v1/homeassistant/{id}",
-            put(homeassistant::edit).delete(homeassistant::remove),
-        )
-        .route("/api/v1/homeassistant/{id}/restart", post(homeassistant::restart))
-        .route("/api/v1/homeassistant/{id}/update", post(homeassistant::install_update))
-        .route("/api/v1/homeassistant/{id}/logs", get(homeassistant::logs))
-        .route(
-            "/api/v1/homeassistant/{id}/backups",
-            get(homeassistant::backups).post(homeassistant::create_backup),
-        )
-        .route("/api/v1/homeassistant/{id}/entities", get(homeassistant::entities))
-        .route(
-            "/api/v1/homeassistant/{id}/entities/{entity_id}/toggle",
-            post(homeassistant::toggle),
-        )
         .merge(manage::routes())
         .merge(plugins::api::routes())
         .merge(backup::api::agent_routes())

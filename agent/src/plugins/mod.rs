@@ -146,9 +146,40 @@ impl Plugins {
         Some((c, i, p))
     }
 
+    /// Moves the built-in Jellyfin card and Home Assistant page into their plugins, once.
+    fn migrate(&self, data_dir: &std::path::Path) -> anyhow::Result<()> {
+        self.migrate_jellyfin(data_dir)?;
+        self.migrate_home_assistant(data_dir)
+    }
+
+    fn adopt(&self, s: &mut Saved, conns: Vec<Conn>, old: &std::path::Path) -> anyhow::Result<()> {
+        for c in &conns {
+            if !s.packages.iter().any(|p| p.id == c.package) {
+                let text = official::get(&c.package).expect("official package").to_owned();
+                let pkg = Package::parse(text.as_bytes()).map_err(anyhow::Error::msg)?;
+                s.packages.push(Installed {
+                    id: pkg.id.clone(),
+                    source: Source::Official,
+                    sha256: sha256(&text),
+                    text,
+                    disabled: vec![],
+                    admin_only: vec![],
+                    installed: crate::users::now(),
+                    package: Some(Arc::new(pkg)),
+                });
+            }
+        }
+        s.connections.extend(conns);
+        crate::setup::write_private(&self.path, &serde_json::to_vec_pretty(&*s)?)?;
+        let mut done = old.as_os_str().to_owned();
+        done.push(".migrated");
+        std::fs::rename(old, done)?;
+        Ok(())
+    }
+
     /// The old Jellyfin playback card (`jellyfin-health.toml`) becomes a read-only connection
     /// of the official Jellyfin plugin. Its token stays on this machine.
-    fn migrate(&self, data_dir: &std::path::Path) -> anyhow::Result<()> {
+    fn migrate_jellyfin(&self, data_dir: &std::path::Path) -> anyhow::Result<()> {
         #[derive(Deserialize)]
         struct Old {
             base_url: String,
@@ -166,22 +197,7 @@ impl Plugins {
         let Ok(base) = net::parse_base(&old.base_url) else {
             return Ok(());
         };
-        let mut s = self.saved.try_write().expect("not shared yet");
-        if !s.packages.iter().any(|p| p.id == "jellyfin") {
-            let text = official::get("jellyfin").expect("official jellyfin package").to_owned();
-            let pkg = Package::parse(text.as_bytes()).map_err(anyhow::Error::msg)?;
-            s.packages.push(Installed {
-                id: pkg.id.clone(),
-                source: Source::Official,
-                sha256: sha256(&text),
-                text,
-                disabled: vec![],
-                admin_only: vec![],
-                installed: crate::users::now(),
-                package: Some(Arc::new(pkg)),
-            });
-        }
-        s.connections.push(Conn {
+        let conn = Conn {
             id: new_id(),
             package: "jellyfin".into(),
             name: "Jellyfin".into(),
@@ -194,12 +210,63 @@ impl Plugins {
             // The card could only read; changing things needs an admin to say so.
             readonly: true,
             created: crate::users::now(),
-        });
-        let bytes = serde_json::to_vec_pretty(&*s)?;
-        crate::setup::write_private(&self.path, &bytes)?;
-        drop(s);
-        std::fs::rename(&old_path, data_dir.join("jellyfin-health.toml.migrated"))?;
+        };
+        let mut s = self.saved.try_write().expect("not shared yet");
+        self.adopt(&mut s, vec![conn], &old_path)?;
         tracing::info!("Jellyfin playback card moved to the Jellyfin plugin (read-only until an admin allows changes)");
+        Ok(())
+    }
+
+    /// `homeassistant.json` of the built-in page: every instance with a token becomes a
+    /// connection of the Home Assistant plugin. Instances without a token had nothing to move.
+    fn migrate_home_assistant(&self, data_dir: &std::path::Path) -> anyhow::Result<()> {
+        #[derive(Deserialize)]
+        struct Old {
+            name: String,
+            url: String,
+            #[serde(default)]
+            token: Option<String>,
+        }
+        let old_path = data_dir.join("homeassistant.json");
+        let Ok(raw) = std::fs::read_to_string(&old_path) else {
+            return Ok(());
+        };
+        let Ok(old) = serde_json::from_str::<Vec<Old>>(&raw) else {
+            tracing::warn!("homeassistant.json can't be read; connect Home Assistant again under Plugins");
+            return Ok(());
+        };
+        let mut conns = vec![];
+        for o in old {
+            let (Some(token), Ok(base)) = (o.token.filter(|t| !t.is_empty()), net::parse_base(&o.url)) else {
+                continue;
+            };
+            // Which side of the LAN border it is on decides how it may be reached from now on.
+            let Some(lan) = net::lan_now(&base) else {
+                tracing::warn!(url = %o.url, "Home Assistant: can't resolve the address; connect it again under Plugins");
+                continue;
+            };
+            if base.scheme() == "http" && !lan {
+                tracing::warn!(url = %o.url, "Home Assistant over the internet without https is not moved; connect it with https://");
+                continue;
+            }
+            conns.push(Conn {
+                id: new_id(),
+                package: "home-assistant".into(),
+                name: o.name.chars().take(60).collect(),
+                allow_http: base.scheme() == "http",
+                url: base.to_string(),
+                secret: token,
+                address: None,
+                lan,
+                // The page could restart, update, back up and toggle already.
+                readonly: false,
+                created: crate::users::now(),
+            });
+        }
+        let n = conns.len();
+        let mut s = self.saved.try_write().expect("not shared yet");
+        self.adopt(&mut s, conns, &old_path)?;
+        tracing::info!("Home Assistant: {n} connection(s) moved to the Home Assistant plugin");
         Ok(())
     }
 }
@@ -230,6 +297,9 @@ fn auth_header(p: &Package, secret: &str) -> Result<(String, HeaderValue), Strin
 }
 
 async fn get_json(c: &Conn, p: &Package, path: &str) -> Result<Value, String> {
+    if let Some(t) = path.strip_prefix("ws:") {
+        return net::ha_command(&target(c)?, &c.secret, json!({ "type": t })).await;
+    }
     let (h, v) = auth_header(p, &c.secret)?;
     let (status, body) = net::send(&target(c)?, (&h, &v), reqwest::Method::GET, path, None).await?;
     match status {
@@ -239,7 +309,6 @@ async fn get_json(c: &Conn, p: &Package, path: &str) -> Result<Value, String> {
     }
 }
 
-/// A value fit to show: scalars only, strings cut to 300 characters.
 /// Builds a JSON object by inserting: `collect()` into a map sorts first, and every call site
 /// would compile its own sort.
 pub(crate) fn to_map(items: impl Iterator<Item = (String, Value)>) -> Map<String, Value> {
@@ -250,6 +319,7 @@ pub(crate) fn to_map(items: impl Iterator<Item = (String, Value)>) -> Map<String
     m
 }
 
+/// A value fit to show: scalars only, strings cut to 300 characters.
 fn scalar(v: Option<&Value>) -> Value {
     match v {
         Some(Value::String(s)) => Value::String(s.chars().filter(|c| !c.is_control()).take(300).collect()),
@@ -265,12 +335,50 @@ fn list<'a>(answer: &'a Value, items: &str) -> &'a [Value] {
         .map_or(&[], Vec::as_slice)
 }
 
+/// The last `n` lines of a text answer, without terminal colours or other control characters.
+async fn get_log(c: &Conn, p: &Package, path: &str, n: usize) -> Result<String, String> {
+    let (h, v) = auth_header(p, &c.secret)?;
+    let (status, raw) = net::send_raw(&target(c)?, (&h, &v), reqwest::Method::GET, path, None).await?;
+    if !(200..300).contains(&status) {
+        return Err(format!("{} answered HTTP {status}.", p.name));
+    }
+    Ok(last_lines(&String::from_utf8_lossy(&raw), n))
+}
+
+fn last_lines(text: &str, n: usize) -> String {
+    let mut out = String::new();
+    let mut esc = false;
+    for ch in text.chars() {
+        match ch {
+            '\x1b' => esc = true,
+            // An escape sequence ends with its first letter.
+            c if esc => esc = !c.is_ascii_alphabetic() || c == '[',
+            '\n' | '\t' => out.push(ch),
+            c if c.is_control() => {}
+            c => out.push(c),
+        }
+    }
+    let lines: Vec<&str> = out.lines().collect();
+    let mut tail = lines[lines.len().saturating_sub(n)..]
+        .iter()
+        .map(|l| l.chars().take(500).collect::<String>())
+        .collect::<Vec<_>>()
+        .join("\n");
+    tail.truncate(tail.floor_char_boundary(64 * 1024));
+    tail
+}
+
 /// Fetches what a page shows and turns it into plain values for the panel.
 async fn render(c: &Conn, i: &Installed, p: &Package, page: &package::Page) -> Value {
     let mut cache: BTreeMap<&str, Result<Value, String>> = BTreeMap::new();
+    let mut logs: Vec<Result<String, String>> = vec![];
     for b in &page.blocks {
         let get = match b {
             Block::Stats { get, .. } | Block::Table { get, .. } | Block::Counts { get, .. } => get.as_str(),
+            Block::Log { get, lines, .. } => {
+                logs.push(get_log(c, p, get, usize::from(*lines)).await);
+                continue;
+            }
             _ => continue,
         };
         if !cache.contains_key(get) {
@@ -279,6 +387,7 @@ async fn render(c: &Conn, i: &Installed, p: &Package, page: &package::Page) -> V
         }
     }
     let fmt = |f: Format| serde_json::to_value(f).unwrap_or(Value::Null);
+    let mut logs = logs.into_iter();
     let blocks: Vec<Value> = page
         .blocks
         .iter()
@@ -342,6 +451,11 @@ async fn render(c: &Conn, i: &Installed, p: &Package, page: &package::Page) -> V
                     }
                     json!({ "type": "counts", "title": title, "total": { "label": total, "count": n }, "groups": out })
                 }
+                Block::Log { title, .. } => match logs.next() {
+                    Some(Ok(text)) => json!({ "type": "log", "title": title, "text": text }),
+                    Some(Err(e)) => json!({ "type": "error", "error": e }),
+                    None => Value::Null,
+                },
                 Block::Buttons { actions } => {
                     json!({ "type": "buttons", "actions": actions.iter().filter(|a| allowed(c, i, a)).collect::<Vec<_>>() })
                 }
@@ -442,8 +556,8 @@ fn path_value(v: &Value) -> String {
 }
 
 /// Runs one action with checked parameters.
-async fn run_action(c: &Conn, p: &Package, id: &str, given: &Map<String, Value>) -> Result<(), String> {
-    let act = p.actions.get(id).ok_or("no such action")?;
+/// Checks the parameters a person or a row gave against the action's kinds.
+fn action_params(act: &package::Action, given: &Map<String, Value>) -> Result<Map<String, Value>, String> {
     let mut vals = Map::new();
     for (name, spec) in &act.params {
         let v = given.get(name).ok_or_else(|| format!("{name} is missing"))?;
@@ -452,17 +566,28 @@ async fn run_action(c: &Conn, p: &Package, id: &str, given: &Map<String, Value>)
     if given.keys().any(|k| !act.params.contains_key(k)) {
         return Err("unexpected parameter".into());
     }
+    Ok(vals)
+}
+
+/// Sends an action with checked parameters (see [`action_params`]).
+async fn run_action(c: &Conn, p: &Package, id: &str, vals: &Map<String, Value>) -> Result<(), String> {
+    let act = p.actions.get(id).ok_or("no such action")?;
     let mut path = act.request.path.clone();
     for name in package::placeholders(&act.request.path) {
         // Ids, entity ids and numbers only: letters, digits, - _ . and nothing that ends a segment.
         let v = path_value(&vals[name]);
         path = path.replace(&format!("{{{name}}}"), &v);
     }
-    let body = act.request.body.as_ref().map(|b| fill_body(b, &vals));
+    let body = act.request.body.as_ref().map(|b| fill_body(b, vals));
     let method = match act.request.method {
         package::Method::Post => reqwest::Method::POST,
         package::Method::Put => reqwest::Method::PUT,
         package::Method::Delete => reqwest::Method::DELETE,
+        package::Method::Ws => {
+            let mut cmd = body.unwrap_or_else(|| json!({}));
+            cmd["type"] = json!(act.request.path);
+            return net::ha_command(&target(c)?, &c.secret, cmd).await.map(|_| ());
+        }
     };
     let (h, v) = auth_header(p, &c.secret)?;
     let (status, _) = net::send(&target(c)?, (&h, &v), method, &path, body.as_ref()).await?;
@@ -546,6 +671,13 @@ mod tests {
         for bad in ["", "a\"b", "a\r\nX-Evil: 1", "a b", "a\\b"] {
             assert!(auth_header(&p, bad).is_err(), "{bad:?}");
         }
+    }
+
+    #[test]
+    fn log_tail_without_colours() {
+        let text = "one\n\x1b[32mtwo\x1b[0m\x07\nthree\n";
+        assert_eq!(last_lines(text, 2), "two\nthree");
+        assert_eq!(last_lines(text, 10), "one\ntwo\nthree");
     }
 
     #[test]

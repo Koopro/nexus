@@ -87,13 +87,6 @@ pub fn required(method: &Method, path: &str) -> Option<Role> {
         if p.starts_with("/api/v1/registries") {
             return Some(Role::Admin);
         }
-        // Connecting Home Assistant stores its token; using it is an operator's job.
-        if let Some(rest) = p.strip_prefix("/api/v1/homeassistant")
-            && !is_read(method)
-            && rest.matches('/').count() <= 1
-        {
-            return Some(Role::Admin);
-        }
         // Plugins: viewers look, operators press change buttons, admins install, connect,
         // edit settings forms and press admin buttons. The agent checks each action's risk
         // against the route it came in on.
@@ -162,13 +155,6 @@ mod tests {
         );
         assert_eq!(r(Method::HEAD, "/api/v1/dashboard-apps/homepage"), Some(Operator));
         assert_eq!(r(Method::GET, "/api/v1/images/discovery/tags"), Some(Operator));
-        assert_eq!(r(Method::POST, "/api/nodes/local/homeassistant"), Some(Admin));
-        assert_eq!(r(Method::PUT, "/api/nodes/local/homeassistant/abc"), Some(Admin));
-        assert_eq!(
-            r(Method::POST, "/api/nodes/local/homeassistant/abc/restart"),
-            Some(Operator)
-        );
-        assert_eq!(r(Method::GET, "/api/nodes/local/homeassistant"), Some(Viewer));
         assert_eq!(r(Method::POST, "/api/dashboard/ping"), Some(Viewer));
         assert_eq!(r(Method::PUT, "/api/dashboard"), Some(Operator));
         assert_eq!(r(Method::GET, "/api/notifiers"), Some(Viewer));

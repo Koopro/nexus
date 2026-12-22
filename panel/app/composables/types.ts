@@ -10,7 +10,7 @@ export interface Features {
   container_exec: boolean
   host_shell: boolean
   power: boolean
-  homeassistant?: boolean
+  plugins?: boolean
 }
 
 export interface NodeInfo {

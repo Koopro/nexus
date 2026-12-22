@@ -42,9 +42,8 @@ docker_manage = true   # create and edit containers, stacks, images, volumes, ne
 container_exec = true  # open consoles inside containers
 host_shell = false     # open a shell on this machine, as the user Nexus runs as
 power = false          # reboot and shut down this machine
-homeassistant = true   # find Home Assistant here and on the network; status, updates, backups, logs
 backup = true          # make and restore backups (volumes, stacks, folders, Nexus settings)
-plugins = true         # plugins: use apps like Jellyfin from the panel (docs/plugins.md)
+plugins = true         # plugins: use apps like Home Assistant and Jellyfin from the panel (docs/plugins.md)
 database_browser = false  # hub only: browse and edit PostgreSQL/MongoDB records (docs/databases.md)
 restore_drill = false     # hub only: test-restore database backups in an isolated copy (docs/restore-drill.md)
 

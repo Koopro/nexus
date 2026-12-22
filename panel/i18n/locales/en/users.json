@@ -15,7 +15,7 @@
     "roleDetail": {
       "viewer": "Sees machines, containers, logs, monitors and the network map. Changes nothing.",
       "operator": "Also starts, stops and updates containers and stacks, opens container consoles, edits monitors and the dashboard, reboots machines.",
-      "admin": "Also manages users, machines, notification channels, registry logins and Home Assistant connections, opens the host shell and sees the audit log."
+      "admin": "Also manages users, machines, notification channels, registry logins, plugins and their connections, opens the host shell and sees the audit log."
     },
     "created": "{name} can sign in now",
     "tellThem": "Give them the password in person or through your password manager.",

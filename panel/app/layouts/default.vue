@@ -62,7 +62,6 @@ const tools = computed<NavigationMenuItem[]>(() => [
   { label: t('backups.title'), icon: 'i-lucide-archive', to: '/backups', badge: badge(backupsFailing.value) },
   { label: t('nav.networkMap'), icon: 'i-lucide-network', to: '/network' },
   { label: t('wake.nav'), icon: 'i-lucide-sunrise', to: '/wake' },
-  { label: t('homeassistant.nav'), icon: 'i-lucide-house', to: '/homeassistant' },
   { label: t('plugins.nav'), icon: 'i-lucide-puzzle', to: '/plugins' },
 ])
 const machines = computed<NavigationMenuItem[]>(() =>
@@ -173,7 +172,6 @@ const searchGroups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => [
       { label: t('backups.title'), icon: 'i-lucide-archive', to: '/backups' },
       { label: t('nav.networkMap'), icon: 'i-lucide-network', to: '/network' },
       { label: t('wake.nav'), icon: 'i-lucide-sunrise', to: '/wake' },
-      { label: t('homeassistant.nav'), icon: 'i-lucide-house', to: '/homeassistant' },
       { label: t('plugins.nav'), icon: 'i-lucide-puzzle', to: '/plugins' },
       ...(can('admin')
         ? [

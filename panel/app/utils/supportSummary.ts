@@ -1,4 +1,4 @@
-const FEATURE_KEYS = ['docker', 'docker_manage', 'container_exec', 'database_browser', 'host_shell', 'power', 'homeassistant', 'backup'] as const
+const FEATURE_KEYS = ['docker', 'docker_manage', 'container_exec', 'database_browser', 'host_shell', 'power', 'backup', 'plugins'] as const
 const ARCHITECTURES = new Set(['x86', 'x86_64', 'amd64', 'aarch64', 'arm64', 'arm', 'armv7', 'armv7l', 'riscv64', 'ppc64', 'ppc64le', 's390x'])
 const NEXUS_VERSION = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-(?:alpha|beta|rc)\.\d{1,4})?$/
 const DOCKER_VERSION = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/

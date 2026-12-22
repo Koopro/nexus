@@ -81,6 +81,7 @@ enum Kind {
     Stats,
     Table,
     Counts,
+    Log,
     Buttons,
     Form,
 }
@@ -103,6 +104,7 @@ struct RawBlock {
     labels: Option<BTreeMap<String, Text>>,
     actions: Option<Vec<String>>,
     form: Option<String>,
+    lines: Option<u16>,
 }
 
 impl TryFrom<RawBlock> for Block {
@@ -129,6 +131,7 @@ impl TryFrom<RawBlock> for Block {
                 ("labels", r.labels.is_some()),
                 ("actions", r.actions.is_some()),
                 ("form", r.form.is_some()),
+                ("lines", r.lines.is_some()),
             ];
             match given.iter().find(|(k, set)| *set && !allowed.contains(k)) {
                 Some((k, _)) => Err(format!("block: unknown field `{k}` for this type")),
@@ -169,6 +172,14 @@ impl TryFrom<RawBlock> for Block {
                     group: need(r.group, "group")?,
                     total: r.total.ok_or("counts: missing total")?,
                     labels: r.labels.unwrap_or_default(),
+                }
+            }
+            Kind::Log => {
+                only(&["title", "get", "lines"])?;
+                Block::Log {
+                    title: r.title,
+                    get: need(r.get, "get")?,
+                    lines: r.lines.unwrap_or(100),
                 }
             }
             Kind::Buttons => {
@@ -241,6 +252,16 @@ pub struct Connection {
     pub auth: Auth,
     /// GET path that must answer 200 for a connection to be saved.
     pub test: String,
+    /// A WebSocket API Nexus knows, for `ws:` reads and `WS` requests. Only `home-assistant`.
+    #[serde(default)]
+    pub protocol: Option<Protocol>,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum Protocol {
+    /// `/api/websocket`: `auth` with the token, then one command, one `result`.
+    HomeAssistant,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -302,6 +323,13 @@ pub enum Block {
         total: Text,
         #[serde(default)]
         labels: BTreeMap<String, Text>,
+    },
+    /// The last lines of a text answer, such as a log.
+    Log {
+        #[serde(default)]
+        title: Option<Text>,
+        get: String,
+        lines: u16,
     },
     /// Buttons for actions without a row.
     Buttons { actions: Vec<String> },
@@ -407,6 +435,9 @@ pub enum Method {
     Post,
     Put,
     Delete,
+    /// One command over the connection's WebSocket protocol: `path` is its `type`, `body` the
+    /// other fields.
+    Ws,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -522,6 +553,14 @@ fn get_ok(p: &str) -> Result<(), String> {
     }
 }
 
+/// A WebSocket command type: `backup/info`, `config/core/update`.
+fn ws_type_ok(t: &str) -> bool {
+    !t.is_empty()
+        && t.len() <= 80
+        && t.bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"_/".contains(&b))
+}
+
 fn body_params(v: &Value, out: &mut Vec<String>) {
     match v {
         Value::String(s) => {
@@ -535,8 +574,21 @@ fn body_params(v: &Value, out: &mut Vec<String>) {
     }
 }
 
-fn request_ok(r: &Request, params: &BTreeMap<String, Param>, what: &str) -> Result<(), String> {
-    if !path_ok(&r.path) {
+fn request_ok(r: &Request, params: &BTreeMap<String, Param>, ws: bool, what: &str) -> Result<(), String> {
+    if r.method == Method::Ws {
+        if !ws {
+            return Err(format!("{what}: WS needs a connection protocol"));
+        }
+        if !ws_type_ok(&r.path) {
+            return Err(format!("{what}: bad command type {}", r.path));
+        }
+        // The body holds the command's other fields; Nexus sets `id` and `type` itself.
+        match &r.body {
+            None => {}
+            Some(Value::Object(o)) if !o.contains_key("id") && !o.contains_key("type") => {}
+            Some(_) => return Err(format!("{what}: a WS body is an object without id and type")),
+        }
+    } else if !path_ok(&r.path) {
         return Err(format!("{what}: bad path {}", r.path));
     }
     let mut used: Vec<String> = placeholders(&r.path).into_iter().map(str::to_owned).collect();
@@ -621,6 +673,7 @@ impl Package {
         }
         a.label.check(60, "auth.label")?;
         get_ok(&self.connection.test)?;
+        let ws = self.connection.protocol.is_some();
 
         if self.pages.len() > 10 || self.actions.len() > 40 || self.forms.len() > 10 {
             return Err("at most 10 pages, 40 actions and 10 forms".into());
@@ -641,7 +694,7 @@ impl Package {
                     l.check(60, "parameter label")?;
                 }
             }
-            request_ok(&act.request, &act.params, &format!("action {id}"))?;
+            request_ok(&act.request, &act.params, ws, &format!("action {id}"))?;
         }
         let mut seen = HashSet::new();
         for page in &self.pages {
@@ -661,10 +714,15 @@ impl Package {
                 return Err(format!("form {id}: bad id"));
             }
             f.title.check(60, "form title")?;
-            get_ok(&f.load)?;
-            request_ok(&f.save, &BTreeMap::new(), &format!("form {id}"))?;
-            if f.save.body.is_some() {
+            self.source_ok(&f.load)?;
+            request_ok(&f.save, &BTreeMap::new(), ws, &format!("form {id}"))?;
+            let by_ws = f.save.method == Method::Ws;
+            if f.save.body.is_some() && !by_ws {
                 return Err(format!("form {id}: the save request sends the edited object, no body"));
+            }
+            // A WS save sends only the changed fields, as top-level fields of the command.
+            if by_ws && f.fields.iter().any(|x| x.field[1..].contains('/')) {
+                return Err(format!("form {id}: a WS form only edits top-level fields"));
             }
             if f.fields.is_empty() || f.fields.len() > 40 {
                 return Err(format!("form {id}: 1 to 40 fields"));
@@ -680,6 +738,15 @@ impl Package {
             }
         }
         Ok(())
+    }
+
+    /// Where a block or form reads from: a fixed GET path, or `ws:<type>` with a protocol.
+    fn source_ok(&self, s: &str) -> Result<(), String> {
+        match s.strip_prefix("ws:") {
+            Some(t) if self.connection.protocol.is_some() && ws_type_ok(t) => Ok(()),
+            Some(_) => Err(format!("{s}: not a WS command this connection can send")),
+            None => get_ok(s),
+        }
     }
 
     fn check_block(&self, b: &Block) -> Result<(), String> {
@@ -698,7 +765,7 @@ impl Package {
         let filters = |fs: &[Filter]| fs.iter().all(|f| pointer_ok(&f.field)) && fs.len() <= 5;
         match b {
             Block::Stats { get, items, .. } => {
-                get_ok(get)?;
+                self.source_ok(get)?;
                 fields(items)
             }
             Block::Table {
@@ -709,7 +776,7 @@ impl Package {
                 row_actions,
                 ..
             } => {
-                get_ok(get)?;
+                self.source_ok(get)?;
                 fields(columns)?;
                 if !pointer_ok(items) || !filters(filter) || row_actions.len() > 6 {
                     return Err("table: bad items, filter or too many row actions".into());
@@ -747,10 +814,17 @@ impl Package {
                 labels,
                 ..
             } => {
-                get_ok(get)?;
+                self.source_ok(get)?;
                 total.check(60, "total")?;
                 if !pointer_ok(items) || !pointer_ok(group) || !filters(filter) || labels.len() > 20 {
                     return Err("counts: bad items, group or filter".into());
+                }
+                Ok(())
+            }
+            Block::Log { get, lines, .. } => {
+                get_ok(get)?;
+                if !(1..=500).contains(lines) {
+                    return Err("log: 1 to 500 lines".into());
                 }
                 Ok(())
             }
@@ -861,6 +935,18 @@ mod tests {
             Box::new(|v| v["pages"][0]["blocks"][0]["items"] = json!("/x")),
             Box::new(|v| v["pages"][0]["blocks"][1]["items"] = json!([])),
             Box::new(|v| v["name"] = json!(["a"])),
+            Box::new(|v| v["actions"]["restart"]["request"] = json!({ "method": "WS", "path": "backup/info" })),
+            Box::new(|v| v["pages"][0]["blocks"][0]["get"] = json!("ws:backup/info")),
+            Box::new(|v| v["pages"][0]["blocks"][2] = json!({ "type": "log", "get": "/api/log", "lines": 0 })),
+            Box::new(|v| {
+                v["connection"]["protocol"] = json!("home-assistant");
+                v["actions"]["restart"]["request"] = json!({ "method": "WS", "path": "x", "body": { "type": "y" } });
+            }),
+            Box::new(|v| {
+                v["connection"]["protocol"] = json!("home-assistant");
+                v["pages"][0]["blocks"][0]["get"] = json!("ws:Bad Type");
+            }),
+            Box::new(|v| v["connection"]["protocol"] = json!("mqtt")),
             Box::new(|v| v["name"] = json!({ "en": 1 })),
             Box::new(|v| v["forms"]["general"]["save"]["body"] = json!({})),
         ];

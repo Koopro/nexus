@@ -18,9 +18,8 @@ docker_manage = true      # create and edit containers, stacks, images, volumes,
 container_exec = true     # consoles inside containers
 host_shell = false        # shell on the host
 power = false             # reboot / shutdown
-homeassistant = true      # Home Assistant: status, updates, backups, logs (see homeassistant.md)
 backup = true             # backups and restores (see backups.md)
-plugins = true            # plugins such as Jellyfin (see plugins.md)
+plugins = true            # plugins such as Home Assistant and Jellyfin (see plugins.md)
 database_browser = false  # hub only: PostgreSQL/MongoDB record browser (see databases.md)
 restore_drill = false     # hub only: isolated database restore drill (see restore-drill.md)
 ```

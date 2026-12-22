@@ -30,13 +30,6 @@ All routes need `Authorization: Bearer <agent_token>` or a panel session.
 | POST | `/api/v1/plugins/connections/{id}/run/{action}` | Run a *changes* action, `{"params": {...}}`; operators |
 | POST | `/api/v1/plugins/connections/{id}/admin/{action}` | Run an *admin* action; admins |
 | GET, POST | `/api/v1/plugins/connections/{id}/forms/{form}` | Load a settings form; save changed fields `{"values": {"/Pointer": v}}`; admins |
-| GET, POST | `/api/v1/homeassistant` | Home Assistant instances with status, and ones found on the network; connect one |
-| PUT, DELETE | `/api/v1/homeassistant/{id}` | Rename, change address or token; forget |
-| POST | `/api/v1/homeassistant/{id}/{restart\|update}` | Restart; install an update entity |
-| GET, POST | `/api/v1/homeassistant/{id}/backups` | List backups; back up now |
-| GET | `/api/v1/homeassistant/{id}/logs?lines=N` | Last log lines |
-| GET | `/api/v1/homeassistant/{id}/entities` | Entities and states |
-| POST | `/api/v1/homeassistant/{id}/entities/{entity_id}/toggle` | Switch a light, switch, fan, input_boolean or automation |
 
 On the hub, `/api/nodes/{node}/…` maps to `/api/v1/…` on that node (`local` is the hub itself),
 plus `/api/auth/{login,logout,me}`, `/api/nodes` to list, add and remove nodes, and the dashboard:

@@ -10,7 +10,7 @@ at the bottom of the sidebar).
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Viewer**   | See machines, containers, logs, stacks, monitors, the dashboard and the network map. Change nothing.                                                    |
 | **Operator** | Everything a viewer can, plus start/stop/update/remove containers and stacks, pull images, open container consoles, edit monitors and the dashboard, reboot. |
-| **Admin**    | Everything, plus users, adding and removing machines, notification channels, registry logins, Home Assistant connections, the host shell and the audit log. |
+| **Admin**    | Everything, plus users, adding and removing machines, notification channels, registry logins, plugins and their connections, the host shell and the audit log. |
 
 The hub checks the role on every request, including requests it forwards to other machines
 (`/api/nodes/{id}/...`). The rules are in `agent/src/roles.rs`. A request with a machine's

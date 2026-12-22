@@ -1,0 +1,426 @@
+{
+  "id": "home-assistant",
+  "name": "Home Assistant",
+  "version": "1.0.0",
+  "api": 1,
+  "author": "Nexus",
+  "homepage": "https://www.home-assistant.io",
+  "icon": "house",
+  "description": {
+    "en": "Status, updates, backups, log, lights, switches, automations and the core settings of a Home Assistant.",
+    "de": "Status, Updates, Backups, Protokoll, Lichter, Schalter, Automationen und die Grundeinstellungen eines Home Assistant."
+  },
+  "connection": {
+    "default_port": 8123,
+    "protocol": "home-assistant",
+    "auth": {
+      "header": "Authorization",
+      "value": "Bearer {secret}",
+      "label": {"en": "Long-lived access token", "de": "Langlebiges Zugriffstoken"},
+      "help": {
+        "en": "Home Assistant: your profile, Security, Long-lived access tokens. Use an administrator: backups, the log and updates are admin-only in Home Assistant.",
+        "de": "Home Assistant: dein Profil, Sicherheit, Langlebige Zugriffstokens. Nimm einen Administrator: Backups, Protokoll und Updates sind in Home Assistant nur für Admins."
+      }
+    },
+    "test": "/api/config"
+  },
+  "pages": [
+    {
+      "id": "overview",
+      "title": {"en": "Overview", "de": "Übersicht"},
+      "blocks": [
+        {
+          "type": "stats",
+          "get": "/api/config",
+          "items": [
+            {"label": {"en": "Name", "de": "Name"}, "field": "/location_name"},
+            {"label": {"en": "Version", "de": "Version"}, "field": "/version"},
+            {"label": {"en": "State", "de": "Zustand"}, "field": "/state"},
+            {
+              "label": {"en": "Safe mode", "de": "Abgesicherter Modus"},
+              "field": "/safe_mode",
+              "format": "bool",
+              "warn_if": true
+            },
+            {
+              "label": {"en": "Recovery mode", "de": "Wiederherstellungsmodus"},
+              "field": "/recovery_mode",
+              "format": "bool",
+              "warn_if": true
+            },
+            {"label": {"en": "Time zone", "de": "Zeitzone"}, "field": "/time_zone"}
+          ]
+        },
+        {
+          "type": "counts",
+          "title": {"en": "Updates", "de": "Updates"},
+          "get": "/api/states",
+          "filter": [{"field": "/entity_id", "prefix": "update."}],
+          "group": "/state",
+          "total": {"en": "Update entities", "de": "Update-Entitäten"},
+          "labels": {"on": {"en": "Available", "de": "Verfügbar"}, "off": {"en": "Up to date", "de": "Aktuell"}}
+        },
+        {"type": "buttons", "actions": ["backup_now", "check_config", "restart"]},
+        {"type": "form", "form": "core"}
+      ]
+    },
+    {
+      "id": "updates",
+      "title": {"en": "Updates", "de": "Updates"},
+      "blocks": [
+        {
+          "type": "table",
+          "get": "/api/states",
+          "filter": [{"field": "/entity_id", "prefix": "update."}, {"field": "/state", "equals": "on"}],
+          "columns": [
+            {"label": {"en": "Update", "de": "Update"}, "field": "/attributes/title"},
+            {"label": {"en": "Installed", "de": "Installiert"}, "field": "/attributes/installed_version"},
+            {"label": {"en": "New", "de": "Neu"}, "field": "/attributes/latest_version"},
+            {
+              "label": {"en": "Installing", "de": "Wird installiert"},
+              "field": "/attributes/in_progress",
+              "format": "bool"
+            }
+          ],
+          "row_actions": [
+            {"action": "install_update", "params": {"entity_id": "/entity_id"}},
+            {"action": "backup_and_install", "params": {"entity_id": "/entity_id"}}
+          ],
+          "empty": {"en": "Everything is up to date.", "de": "Alles ist aktuell."}
+        }
+      ]
+    },
+    {
+      "id": "backups",
+      "title": {"en": "Backups", "de": "Backups"},
+      "blocks": [
+        {
+          "type": "stats",
+          "get": "ws:backup/info",
+          "items": [
+            {
+              "label": {"en": "Last automatic backup", "de": "Letztes automatisches Backup"},
+              "field": "/last_completed_automatic_backup",
+              "format": "datetime"
+            },
+            {
+              "label": {"en": "Next automatic backup", "de": "Nächstes automatisches Backup"},
+              "field": "/next_automatic_backup",
+              "format": "datetime"
+            },
+            {"label": {"en": "State", "de": "Zustand"}, "field": "/state"}
+          ]
+        },
+        {"type": "buttons", "actions": ["backup_now", "backup_local"]},
+        {
+          "type": "table",
+          "get": "ws:backup/info",
+          "items": "/backups",
+          "columns": [
+            {"label": {"en": "Name", "de": "Name"}, "field": "/name"},
+            {"label": {"en": "Date", "de": "Datum"}, "field": "/date", "format": "datetime"},
+            {
+              "label": {"en": "Automatic", "de": "Automatisch"},
+              "field": "/with_automatic_settings",
+              "format": "bool"
+            }
+          ],
+          "empty": {"en": "No backups yet.", "de": "Noch keine Backups."}
+        }
+      ]
+    },
+    {
+      "id": "devices",
+      "title": {"en": "Lights and switches", "de": "Lichter und Schalter"},
+      "blocks": [
+        {
+          "type": "table",
+          "title": {"en": "Lights", "de": "Lichter"},
+          "get": "/api/states",
+          "filter": [{"field": "/entity_id", "prefix": "light."}],
+          "columns": [
+            {"label": {"en": "Name", "de": "Name"}, "field": "/attributes/friendly_name"},
+            {"label": {"en": "State", "de": "Zustand"}, "field": "/state"},
+            {"label": {"en": "Changed", "de": "Geändert"}, "field": "/last_changed", "format": "datetime"}
+          ],
+          "row_actions": [{"action": "toggle", "params": {"entity_id": "/entity_id"}}],
+          "empty": {"en": "No lights.", "de": "Keine Lichter."}
+        },
+        {
+          "type": "table",
+          "title": {"en": "Switches", "de": "Schalter"},
+          "get": "/api/states",
+          "filter": [{"field": "/entity_id", "prefix": "switch."}],
+          "columns": [
+            {"label": {"en": "Name", "de": "Name"}, "field": "/attributes/friendly_name"},
+            {"label": {"en": "State", "de": "Zustand"}, "field": "/state"},
+            {"label": {"en": "Changed", "de": "Geändert"}, "field": "/last_changed", "format": "datetime"}
+          ],
+          "row_actions": [{"action": "toggle", "params": {"entity_id": "/entity_id"}}],
+          "empty": {"en": "No switches.", "de": "Keine Schalter."}
+        },
+        {
+          "type": "table",
+          "title": {"en": "Fans", "de": "Ventilatoren"},
+          "get": "/api/states",
+          "filter": [{"field": "/entity_id", "prefix": "fan."}],
+          "columns": [
+            {"label": {"en": "Name", "de": "Name"}, "field": "/attributes/friendly_name"},
+            {"label": {"en": "State", "de": "Zustand"}, "field": "/state"},
+            {"label": {"en": "Changed", "de": "Geändert"}, "field": "/last_changed", "format": "datetime"}
+          ],
+          "row_actions": [{"action": "toggle", "params": {"entity_id": "/entity_id"}}],
+          "empty": {"en": "No fans.", "de": "Keine Ventilatoren."}
+        },
+        {
+          "type": "table",
+          "title": {"en": "Helpers", "de": "Helfer"},
+          "get": "/api/states",
+          "filter": [{"field": "/entity_id", "prefix": "input_boolean."}],
+          "columns": [
+            {"label": {"en": "Name", "de": "Name"}, "field": "/attributes/friendly_name"},
+            {"label": {"en": "State", "de": "Zustand"}, "field": "/state"},
+            {"label": {"en": "Changed", "de": "Geändert"}, "field": "/last_changed", "format": "datetime"}
+          ],
+          "row_actions": [{"action": "toggle", "params": {"entity_id": "/entity_id"}}],
+          "empty": {"en": "No on/off helpers.", "de": "Keine Ein/Aus-Helfer."}
+        }
+      ]
+    },
+    {
+      "id": "automations",
+      "title": {"en": "Automations", "de": "Automationen"},
+      "blocks": [
+        {
+          "type": "table",
+          "title": {"en": "Automations", "de": "Automationen"},
+          "get": "/api/states",
+          "filter": [{"field": "/entity_id", "prefix": "automation."}],
+          "columns": [
+            {"label": {"en": "Name", "de": "Name"}, "field": "/attributes/friendly_name"},
+            {"label": {"en": "State", "de": "Zustand"}, "field": "/state"},
+            {
+              "label": {"en": "Last triggered", "de": "Zuletzt ausgelöst"},
+              "field": "/attributes/last_triggered",
+              "format": "datetime"
+            },
+            {"label": {"en": "Changed", "de": "Geändert"}, "field": "/last_changed", "format": "datetime"}
+          ],
+          "row_actions": [
+            {"action": "trigger_automation", "params": {"entity_id": "/entity_id"}},
+            {"action": "toggle", "params": {"entity_id": "/entity_id"}}
+          ],
+          "empty": {"en": "No automations.", "de": "Keine Automationen."}
+        },
+        {
+          "type": "table",
+          "title": {"en": "Scripts", "de": "Skripte"},
+          "get": "/api/states",
+          "filter": [{"field": "/entity_id", "prefix": "script."}],
+          "columns": [
+            {"label": {"en": "Name", "de": "Name"}, "field": "/attributes/friendly_name"},
+            {"label": {"en": "State", "de": "Zustand"}, "field": "/state"},
+            {"label": {"en": "Changed", "de": "Geändert"}, "field": "/last_changed", "format": "datetime"}
+          ],
+          "row_actions": [{"action": "run_script", "params": {"entity_id": "/entity_id"}}],
+          "empty": {"en": "No scripts.", "de": "Keine Skripte."}
+        },
+        {
+          "type": "table",
+          "title": {"en": "Scenes", "de": "Szenen"},
+          "get": "/api/states",
+          "filter": [{"field": "/entity_id", "prefix": "scene."}],
+          "columns": [
+            {"label": {"en": "Name", "de": "Name"}, "field": "/attributes/friendly_name"},
+            {"label": {"en": "State", "de": "Zustand"}, "field": "/state"},
+            {"label": {"en": "Changed", "de": "Geändert"}, "field": "/last_changed", "format": "datetime"}
+          ],
+          "row_actions": [{"action": "activate_scene", "params": {"entity_id": "/entity_id"}}],
+          "empty": {"en": "No scenes.", "de": "Keine Szenen."}
+        }
+      ]
+    },
+    {
+      "id": "sensors",
+      "title": {"en": "Sensors", "de": "Sensoren"},
+      "blocks": [
+        {
+          "type": "table",
+          "title": {"en": "Sensors", "de": "Sensoren"},
+          "get": "/api/states",
+          "filter": [{"field": "/entity_id", "prefix": "sensor."}],
+          "columns": [
+            {"label": {"en": "Name", "de": "Name"}, "field": "/attributes/friendly_name"},
+            {"label": {"en": "State", "de": "Zustand"}, "field": "/state"},
+            {"label": {"en": "Unit", "de": "Einheit"}, "field": "/attributes/unit_of_measurement"},
+            {"label": {"en": "Changed", "de": "Geändert"}, "field": "/last_changed", "format": "datetime"}
+          ],
+          "row_actions": [],
+          "empty": {"en": "No sensors.", "de": "Keine Sensoren."}
+        },
+        {
+          "type": "table",
+          "title": {"en": "Binary sensors", "de": "Binärsensoren"},
+          "get": "/api/states",
+          "filter": [{"field": "/entity_id", "prefix": "binary_sensor."}],
+          "columns": [
+            {"label": {"en": "Name", "de": "Name"}, "field": "/attributes/friendly_name"},
+            {"label": {"en": "State", "de": "Zustand"}, "field": "/state"},
+            {"label": {"en": "Changed", "de": "Geändert"}, "field": "/last_changed", "format": "datetime"}
+          ],
+          "row_actions": [],
+          "empty": {"en": "No binary sensors.", "de": "Keine Binärsensoren."}
+        }
+      ]
+    },
+    {
+      "id": "log",
+      "title": {"en": "Log", "de": "Protokoll"},
+      "blocks": [
+        {
+          "type": "log",
+          "title": {"en": "Home Assistant log", "de": "Home-Assistant-Protokoll"},
+          "get": "/api/error_log",
+          "lines": 300
+        }
+      ]
+    }
+  ],
+  "actions": {
+    "toggle": {
+      "label": {"en": "Toggle", "de": "Umschalten"},
+      "icon": "toggle-right",
+      "risk": "change",
+      "request": {"method": "POST", "path": "/api/services/homeassistant/toggle", "body": {"entity_id": "{entity_id}"}},
+      "params": {"entity_id": {"kind": "entity_id"}}
+    },
+    "trigger_automation": {
+      "label": {"en": "Run", "de": "Ausführen"},
+      "icon": "play",
+      "risk": "change",
+      "request": {"method": "POST", "path": "/api/services/automation/trigger", "body": {"entity_id": "{entity_id}"}},
+      "params": {"entity_id": {"kind": "entity_id"}}
+    },
+    "run_script": {
+      "label": {"en": "Run", "de": "Ausführen"},
+      "icon": "play",
+      "risk": "change",
+      "request": {"method": "POST", "path": "/api/services/script/turn_on", "body": {"entity_id": "{entity_id}"}},
+      "params": {"entity_id": {"kind": "entity_id"}}
+    },
+    "activate_scene": {
+      "label": {"en": "Activate", "de": "Aktivieren"},
+      "icon": "sparkles",
+      "risk": "change",
+      "request": {"method": "POST", "path": "/api/services/scene/turn_on", "body": {"entity_id": "{entity_id}"}},
+      "params": {"entity_id": {"kind": "entity_id"}}
+    },
+    "install_update": {
+      "label": {"en": "Install", "de": "Installieren"},
+      "icon": "arrow-up-circle",
+      "risk": "admin",
+      "request": {"method": "POST", "path": "/api/services/update/install", "body": {"entity_id": "{entity_id}"}},
+      "params": {"entity_id": {"kind": "entity_id"}},
+      "confirm": {"en": "Install this update now?", "de": "Dieses Update jetzt installieren?"}
+    },
+    "backup_and_install": {
+      "label": {"en": "Back up and install", "de": "Sichern und installieren"},
+      "icon": "archive",
+      "risk": "admin",
+      "request": {
+        "method": "POST",
+        "path": "/api/services/update/install",
+        "body": {"entity_id": "{entity_id}", "backup": true}
+      },
+      "params": {"entity_id": {"kind": "entity_id"}},
+      "confirm": {
+        "en": "Back up first, then install this update? Not every update can make a backup.",
+        "de": "Erst sichern, dann dieses Update installieren? Nicht jedes Update kann ein Backup machen."
+      }
+    },
+    "backup_now": {
+      "label": {"en": "Back up now (automatic settings)", "de": "Jetzt sichern (automatische Einstellungen)"},
+      "icon": "archive",
+      "risk": "change",
+      "request": {"method": "WS", "path": "backup/generate_with_automatic_settings"}
+    },
+    "backup_local": {
+      "label": {"en": "Full backup on Home Assistant", "de": "Komplettes Backup auf Home Assistant"},
+      "icon": "archive",
+      "risk": "change",
+      "request": {
+        "method": "WS",
+        "path": "backup/generate",
+        "body": {"agent_ids": ["backup.local"], "include_homeassistant": true, "include_database": true}
+      }
+    },
+    "check_config": {
+      "label": {"en": "Check configuration", "de": "Konfiguration prüfen"},
+      "icon": "scroll-text",
+      "risk": "change",
+      "request": {"method": "POST", "path": "/api/config/core/check_config"}
+    },
+    "restart": {
+      "label": {"en": "Restart Home Assistant", "de": "Home Assistant neu starten"},
+      "icon": "rotate-ccw",
+      "risk": "admin",
+      "confirm": {
+        "en": "Restart Home Assistant? Automations stop until it is back.",
+        "de": "Home Assistant neu starten? Automationen laufen erst wieder, wenn es zurück ist."
+      },
+      "request": {"method": "POST", "path": "/api/services/homeassistant/restart", "body": {}}
+    }
+  },
+  "forms": {
+    "core": {
+      "title": {"en": "Core settings", "de": "Grundeinstellungen"},
+      "help": {
+        "en": "Name, location and regional settings of this Home Assistant.",
+        "de": "Name, Standort und Regionaleinstellungen dieses Home Assistant."
+      },
+      "load": "/api/config",
+      "save": {"method": "WS", "path": "config/core/update"},
+      "fields": [
+        {"field": "/location_name", "label": {"en": "Name", "de": "Name"}, "type": "text"},
+        {
+          "field": "/elevation",
+          "label": {"en": "Elevation (m)", "de": "Höhe (m)"},
+          "type": "number",
+          "min": -500,
+          "max": 9000
+        },
+        {
+          "field": "/radius",
+          "label": {"en": "Home radius (m)", "de": "Radius des Zuhauses (m)"},
+          "type": "number",
+          "min": 1,
+          "max": 100000
+        },
+        {
+          "field": "/time_zone",
+          "label": {"en": "Time zone", "de": "Zeitzone"},
+          "type": "text",
+          "help": {"en": "For example Europe/Vienna", "de": "Zum Beispiel Europe/Vienna"}
+        },
+        {
+          "field": "/country",
+          "label": {"en": "Country", "de": "Land"},
+          "type": "text",
+          "help": {"en": "Two letters, for example AT", "de": "Zwei Buchstaben, zum Beispiel AT"}
+        },
+        {
+          "field": "/currency",
+          "label": {"en": "Currency", "de": "Währung"},
+          "type": "text",
+          "help": {"en": "For example EUR", "de": "Zum Beispiel EUR"}
+        },
+        {
+          "field": "/language",
+          "label": {"en": "Language", "de": "Sprache"},
+          "type": "text",
+          "help": {"en": "For example de", "de": "Zum Beispiel de"}
+        }
+      ]
+    }
+  }
+}

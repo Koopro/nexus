@@ -93,8 +93,8 @@ machine and a web panel on one of them, and it needs less memory than any one of
   <tr>
     <td valign="top">
       <img src="docs/assets/icons/house.svg" width="22" align="left">&nbsp;<b>Home Assistant</b><br>
-      Status, updates, backups, logs and entities of every Home Assistant on your network, with
-      restart and "back up now".
+      Status, updates, backups, the log, lights, switches, automations and core settings of your
+      Home Assistant, as a plugin. Restart, install updates and back up from Nexus.
     </td>
     <td valign="top">
       <img src="docs/assets/icons/power.svg" width="22" align="left">&nbsp;<b>Wake-on-LAN</b><br>
@@ -105,8 +105,8 @@ machine and a web panel on one of them, and it needs less memory than any one of
   <tr>
     <td valign="top">
       <img src="docs/assets/icons/puzzle.svg" width="22" align="left">&nbsp;<b>Plugins</b><br>
-      Use apps like Jellyfin from Nexus: status, streams, library scans, scheduled tasks and
-      settings, without their own dashboard. Packages hold no code and only do what an admin
+      Use apps like Home Assistant and Jellyfin from Nexus: status, actions and settings, without
+      their own dashboards. Packages hold no code and only do what an admin
       approved. <a href="docs/plugins.md">Write your own</a>.
     </td>
     <td valign="top"></td>
@@ -152,7 +152,7 @@ machine and a web panel on one of them, and it needs less memory than any one of
 </p>
 
 The sidebar is grouped by what you do: the overview and start page on top, then *Monitoring*
-(monitors, alerts), *Tools* (databases, storage, backups, network map, Wake-on-LAN, Home Assistant, plugins) and your
+(monitors, alerts), *Tools* (databases, storage, backups, network map, Wake-on-LAN, plugins) and your
 machines. Admin pages fold into *Administration*; your account, look, language and sign-out sit
 behind your name at the bottom. <kbd>Ctrl</kbd> <kbd>K</kbd> jumps anywhere.
 
@@ -291,13 +291,13 @@ and every setting are in [docs/configuration.md](docs/configuration.md).
 | [Container updates](docs/updates.md) | update policies, schedules, rollback |
 | [Manual update review](docs/update-preflight.md) | affected containers, backup and monitor evidence |
 | [Diagnostic export](docs/diagnostic-summary.md) | exact local preview and redacted download |
-| [Plugins](docs/plugins.md) | Jellyfin and other apps in Nexus; security; writing a package |
+| [Plugins](docs/plugins.md) | Home Assistant, Jellyfin and other apps in Nexus; security; writing a package |
 | [Cronjob checks](docs/cron-checks.md) | optional authenticated completion signals and late-job alerts |
 | [Uptime monitoring](docs/monitoring.md) | checks, notifications, maintenance, status pages |
 | [Device alerts](docs/alerts.md) | CPU, memory, disk, temperature, offline rules |
 | [Storage](docs/storage.md) | machine filesystems, disk pressure and on-demand Docker usage |
 | [Backups](docs/backups.md) | plans, destinations, backup freshness, volume coverage, and a review before restoring |
-| [Home Assistant](docs/homeassistant.md) | what works with and without a token |
+| [Home Assistant](docs/homeassistant.md) | the Home Assistant plugin, moving from the built-in page |
 | [Wake-on-LAN](docs/wake-on-lan.md) | devices, schedules, waking across networks |
 | [Network map](docs/network-map.md) | how devices and switch ports are found |
 | [Updating Nexus](docs/updating.md) | self-update, signing releases |
