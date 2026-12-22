@@ -1,0 +1,224 @@
+{
+  "id": "jellyfin",
+  "name": "Jellyfin",
+  "version": "1.0.0",
+  "api": 1,
+  "author": "Nexus",
+  "homepage": "https://jellyfin.org",
+  "icon": "clapperboard",
+  "description": {
+    "en": "Server status, what is playing, libraries, scheduled tasks and transcoding settings of a Jellyfin server.",
+    "de": "Serverstatus, laufende Wiedergaben, Bibliotheken, geplante Aufgaben und Transcoding-Einstellungen eines Jellyfin-Servers."
+  },
+  "connection": {
+    "default_port": 8096,
+    "auth": {
+      "header": "Authorization",
+      "value": "MediaBrowser Token=\"{secret}\", Client=\"Nexus\", Device=\"Nexus\", DeviceId=\"nexus-plugin\", Version=\"1\"",
+      "label": { "en": "API key", "de": "API-Schlüssel" },
+      "help": {
+        "en": "Jellyfin: Dashboard, API Keys, +. A key has admin rights in Jellyfin; Nexus only uses the actions you approve.",
+        "de": "Jellyfin: Dashboard, API-Schlüssel, +. Ein Schlüssel hat in Jellyfin Admin-Rechte; Nexus nutzt nur die Aktionen, die du freigibst."
+      }
+    },
+    "test": "/System/Info"
+  },
+  "pages": [
+    {
+      "id": "server",
+      "title": { "en": "Server", "de": "Server" },
+      "blocks": [
+        {
+          "type": "stats",
+          "get": "/System/Info",
+          "items": [
+            { "label": { "en": "Name", "de": "Name" }, "field": "/ServerName" },
+            { "label": { "en": "Version", "de": "Version" }, "field": "/Version" },
+            { "label": { "en": "Update available", "de": "Update verfügbar" }, "field": "/HasUpdateAvailable", "format": "bool", "warn_if": true },
+            { "label": { "en": "Restart needed", "de": "Neustart nötig" }, "field": "/HasPendingRestart", "format": "bool", "warn_if": true }
+          ]
+        },
+        {
+          "type": "counts",
+          "title": { "en": "Playing now", "de": "Läuft gerade" },
+          "get": "/Sessions",
+          "filter": [
+            { "field": "/NowPlayingItem", "exists": true },
+            { "field": "/PlayState/IsPaused", "equals": false }
+          ],
+          "group": "/PlayState/PlayMethod",
+          "total": { "en": "Streams", "de": "Streams" },
+          "labels": {
+            "DirectPlay": "Direct Play",
+            "DirectStream": "Direct Stream",
+            "Transcode": "Transcoding"
+          }
+        },
+        { "type": "buttons", "actions": ["scan_libraries", "restart"] },
+        { "type": "form", "form": "general" },
+        { "type": "form", "form": "transcoding" }
+      ]
+    },
+    {
+      "id": "playback",
+      "title": { "en": "Playback", "de": "Wiedergabe" },
+      "blocks": [
+        {
+          "type": "table",
+          "get": "/Sessions",
+          "filter": [{ "field": "/NowPlayingItem", "exists": true }],
+          "columns": [
+            { "label": { "en": "Device", "de": "Gerät" }, "field": "/DeviceName" },
+            { "label": { "en": "App", "de": "App" }, "field": "/Client" },
+            { "label": { "en": "Method", "de": "Methode" }, "field": "/PlayState/PlayMethod", "warn_if": "Transcode" },
+            { "label": { "en": "Paused", "de": "Pausiert" }, "field": "/PlayState/IsPaused", "format": "bool" }
+          ],
+          "row_actions": [
+            { "action": "stop_playback", "params": { "id": "/Id" } },
+            { "action": "send_message", "params": { "id": "/Id" } }
+          ],
+          "empty": { "en": "Nothing is playing.", "de": "Gerade läuft nichts." }
+        }
+      ]
+    },
+    {
+      "id": "libraries",
+      "title": { "en": "Libraries", "de": "Bibliotheken" },
+      "blocks": [
+        {
+          "type": "table",
+          "get": "/Library/VirtualFolders",
+          "columns": [
+            { "label": { "en": "Library", "de": "Bibliothek" }, "field": "/Name" },
+            { "label": { "en": "Type", "de": "Typ" }, "field": "/CollectionType" },
+            { "label": { "en": "Scan progress %", "de": "Scan-Fortschritt %" }, "field": "/RefreshProgress", "format": "number" }
+          ]
+        },
+        { "type": "buttons", "actions": ["scan_libraries"] }
+      ]
+    },
+    {
+      "id": "tasks",
+      "title": { "en": "Scheduled tasks", "de": "Geplante Aufgaben" },
+      "blocks": [
+        {
+          "type": "table",
+          "get": "/ScheduledTasks",
+          "filter": [{ "field": "/IsHidden", "equals": false }],
+          "columns": [
+            { "label": { "en": "Task", "de": "Aufgabe" }, "field": "/Name" },
+            { "label": { "en": "Category", "de": "Kategorie" }, "field": "/Category" },
+            { "label": { "en": "State", "de": "Zustand" }, "field": "/State" },
+            { "label": { "en": "Last run", "de": "Letzter Lauf" }, "field": "/LastExecutionResult/EndTimeUtc", "format": "datetime" },
+            { "label": { "en": "Result", "de": "Ergebnis" }, "field": "/LastExecutionResult/Status", "warn_if": "Failed" }
+          ],
+          "row_actions": [{ "action": "run_task", "params": { "id": "/Id" } }]
+        }
+      ]
+    },
+    {
+      "id": "users",
+      "title": { "en": "Users", "de": "Benutzer" },
+      "blocks": [
+        {
+          "type": "table",
+          "get": "/Users",
+          "columns": [
+            { "label": { "en": "User", "de": "Benutzer" }, "field": "/Name" },
+            { "label": { "en": "Admin", "de": "Admin" }, "field": "/Policy/IsAdministrator", "format": "bool" },
+            { "label": { "en": "Disabled", "de": "Gesperrt" }, "field": "/Policy/IsDisabled", "format": "bool", "warn_if": true },
+            { "label": { "en": "Last active", "de": "Zuletzt aktiv" }, "field": "/LastActivityDate", "format": "datetime" }
+          ]
+        }
+      ]
+    }
+  ],
+  "actions": {
+    "scan_libraries": {
+      "label": { "en": "Scan all libraries", "de": "Alle Bibliotheken scannen" },
+      "icon": "refresh-cw",
+      "risk": "change",
+      "request": { "method": "POST", "path": "/Library/Refresh" }
+    },
+    "run_task": {
+      "label": { "en": "Run now", "de": "Jetzt ausführen" },
+      "icon": "play",
+      "risk": "change",
+      "request": { "method": "POST", "path": "/ScheduledTasks/Running/{id}" },
+      "params": { "id": { "kind": "id" } }
+    },
+    "stop_playback": {
+      "label": { "en": "Stop", "de": "Stoppen" },
+      "icon": "square",
+      "risk": "change",
+      "confirm": { "en": "Stop playback on this device?", "de": "Wiedergabe auf diesem Gerät stoppen?" },
+      "request": { "method": "POST", "path": "/Sessions/{id}/Playing/Stop" },
+      "params": { "id": { "kind": "id" } }
+    },
+    "send_message": {
+      "label": { "en": "Send message", "de": "Nachricht senden" },
+      "icon": "message-square",
+      "risk": "change",
+      "request": {
+        "method": "POST",
+        "path": "/Sessions/{id}/Message",
+        "body": { "Header": "Nexus", "Text": "{text}", "TimeoutMs": 10000 }
+      },
+      "params": {
+        "id": { "kind": "id" },
+        "text": { "kind": "text", "label": { "en": "Message", "de": "Nachricht" }, "max_len": 200 }
+      }
+    },
+    "restart": {
+      "label": { "en": "Restart server", "de": "Server neu starten" },
+      "icon": "rotate-ccw",
+      "risk": "admin",
+      "confirm": { "en": "Restart Jellyfin? Everything playing stops.", "de": "Jellyfin neu starten? Alle Wiedergaben brechen ab." },
+      "request": { "method": "POST", "path": "/System/Restart" }
+    }
+  },
+  "forms": {
+    "general": {
+      "title": { "en": "General settings", "de": "Allgemeine Einstellungen" },
+      "load": "/System/Configuration",
+      "save": { "method": "POST", "path": "/System/Configuration" },
+      "fields": [
+        { "field": "/ServerName", "label": { "en": "Server name", "de": "Servername" }, "type": "text" },
+        { "field": "/QuickConnectAvailable", "label": { "en": "Quick Connect", "de": "Quick Connect" }, "type": "bool" },
+        { "field": "/LibraryMonitorDelay", "label": { "en": "Wait before scanning changed files (s)", "de": "Wartezeit vor dem Scan geänderter Dateien (s)" }, "type": "number", "min": 0, "max": 3600 },
+        { "field": "/MinResumePct", "label": { "en": "Resume from (% watched)", "de": "Fortsetzen ab (% gesehen)" }, "type": "number", "min": 0, "max": 100 },
+        { "field": "/MaxResumePct", "label": { "en": "Watched after (%)", "de": "Gesehen ab (%)" }, "type": "number", "min": 1, "max": 100 }
+      ]
+    },
+    "transcoding": {
+      "title": { "en": "Transcoding", "de": "Transcoding" },
+      "help": {
+        "en": "Hardware acceleration only works if the server's GPU is set up for Jellyfin.",
+        "de": "Hardware-Beschleunigung funktioniert nur, wenn die GPU des Servers für Jellyfin eingerichtet ist."
+      },
+      "load": "/System/Configuration/encoding",
+      "save": { "method": "POST", "path": "/System/Configuration/encoding" },
+      "fields": [
+        {
+          "field": "/HardwareAccelerationType",
+          "label": { "en": "Hardware acceleration", "de": "Hardware-Beschleunigung" },
+          "type": "select",
+          "options": [
+            { "value": "none", "label": { "en": "None", "de": "Keine" } },
+            { "value": "qsv", "label": "Intel QuickSync (QSV)" },
+            { "value": "vaapi", "label": "VAAPI" },
+            { "value": "nvenc", "label": "Nvidia NVENC" },
+            { "value": "amf", "label": "AMD AMF" },
+            { "value": "rkmpp", "label": "Rockchip MPP" },
+            { "value": "v4l2m2m", "label": "Video4Linux2 (V4L2)" },
+            { "value": "videotoolbox", "label": "Apple VideoToolbox" }
+          ]
+        },
+        { "field": "/EnableHardwareEncoding", "label": { "en": "Encode with hardware", "de": "Mit Hardware kodieren" }, "type": "bool" },
+        { "field": "/EnableTonemapping", "label": { "en": "Tone mapping (HDR to SDR)", "de": "Tone-Mapping (HDR zu SDR)" }, "type": "bool" },
+        { "field": "/EnableThrottling", "label": { "en": "Throttle transcodes", "de": "Transcodes drosseln" }, "type": "bool" },
+        { "field": "/EncodingThreadCount", "label": { "en": "Encoder threads (-1 = auto)", "de": "Encoder-Threads (-1 = automatisch)" }, "type": "number", "min": -1, "max": 64 }
+      ]
+    }
+  }
+}

@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.0.0-alpha.5 (2026-12-22)
+
+- **Plugins:** use other apps from Nexus without opening their own dashboards. A plugin is a
+  package of plain JSON that lists the pages, buttons and settings it offers as requests to the
+  app's API; it holds no code. Admins review every action and settings form (with the exact
+  request) before installing, can turn single ones off or make them admin-only, and connect the
+  app with its address and token. Operators press *changes* buttons, admins the rest; viewers
+  look. Requests go only to the connected address (pinned, no redirects, LAN stays LAN), tokens
+  stay on the machine that talks to the app and never reach a browser. Packages from a file are
+  marked *not checked*; a package changed on disk stays off. See docs/plugins.md, including how
+  to write one.
+- **Jellyfin plugin:** server status and streams by method, devices playing (without titles or
+  user names) with stop and send a message, libraries with "scan all", scheduled tasks with
+  "run now", users, restart, and the general and transcoding settings as forms with a review of
+  the change. Replaces the playback card: `jellyfin-health.toml` becomes a read-only connection
+  on the first start.
+
 ## 1.0.0-alpha.4 (2026-12-22)
 
 Everything below is optional and off the main path: nothing changes for a machine until you use it.

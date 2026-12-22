@@ -104,6 +104,15 @@ machine and a web panel on one of them, and it needs less memory than any one of
   </tr>
   <tr>
     <td valign="top">
+      <img src="docs/assets/icons/puzzle.svg" width="22" align="left">&nbsp;<b>Plugins</b><br>
+      Use apps like Jellyfin from Nexus: status, streams, library scans, scheduled tasks and
+      settings, without their own dashboard. Packages hold no code and only do what an admin
+      approved. <a href="docs/plugins.md">Write your own</a>.
+    </td>
+    <td valign="top"></td>
+  </tr>
+  <tr>
+    <td valign="top">
       <img src="docs/assets/icons/database.svg" width="22" align="left">&nbsp;<b>Databases</b><br>
       Private PostgreSQL and MongoDB stacks in two clicks, every database on every machine in one
       list, and an opt-in browser to read and edit single records.
@@ -143,7 +152,7 @@ machine and a web panel on one of them, and it needs less memory than any one of
 </p>
 
 The sidebar is grouped by what you do: the overview and start page on top, then *Monitoring*
-(monitors, alerts), *Tools* (databases, storage, backups, network map, Wake-on-LAN, Home Assistant) and your
+(monitors, alerts), *Tools* (databases, storage, backups, network map, Wake-on-LAN, Home Assistant, plugins) and your
 machines. Admin pages fold into *Administration*; your account, look, language and sign-out sit
 behind your name at the bottom. <kbd>Ctrl</kbd> <kbd>K</kbd> jumps anywhere.
 
@@ -227,7 +236,6 @@ off until you switch them on in `[features]` of the hub's `nexus.toml`.
 | [Visual Compose builder](docs/compose-workspace.md) | Assemble services, save a draft that doesn't start, review the change before deploying. |
 | [Service runbooks](docs/service-passport.md) | Plain-text troubleshooting notes, links and a checklist per service. |
 | [Diagnostic export](docs/diagnostic-summary.md) | A small redacted JSON file per machine: no host names, addresses, tokens or accounts. You see the exact bytes before downloading. |
-| [Jellyfin](docs/jellyfin.md) | Playback counts (Direct Play, Direct Stream, Transcoding) next to an existing Jellyfin monitor, for admins, on request. |
 
 ## Light on purpose
 
@@ -283,7 +291,7 @@ and every setting are in [docs/configuration.md](docs/configuration.md).
 | [Container updates](docs/updates.md) | update policies, schedules, rollback |
 | [Manual update review](docs/update-preflight.md) | affected containers, backup and monitor evidence |
 | [Diagnostic export](docs/diagnostic-summary.md) | exact local preview and redacted download |
-| [Jellyfin](docs/jellyfin.md) | optional on-demand aggregate playback counts |
+| [Plugins](docs/plugins.md) | Jellyfin and other apps in Nexus; security; writing a package |
 | [Cronjob checks](docs/cron-checks.md) | optional authenticated completion signals and late-job alerts |
 | [Uptime monitoring](docs/monitoring.md) | checks, notifications, maintenance, status pages |
 | [Device alerts](docs/alerts.md) | CPU, memory, disk, temperature, offline rules |

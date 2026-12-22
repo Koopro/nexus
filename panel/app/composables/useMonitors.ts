@@ -51,7 +51,6 @@ export interface Monitor extends MonitorConfig {
 }
 
 export interface MonitorDetail extends Monitor {
-  jellyfin_playback?: boolean
   uptime_7d?: number | null
   avg_ms_7d?: number | null
   events?: { time: number; status: 'up' | 'down'; message: string }[]

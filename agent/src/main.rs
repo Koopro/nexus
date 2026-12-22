@@ -14,10 +14,10 @@ mod discovery;
 mod docker;
 mod error;
 mod homeassistant;
-mod jellyfin;
 mod manage;
 mod monitor;
 mod nodes;
+mod plugins;
 mod power;
 mod roles;
 mod security;
@@ -74,7 +74,7 @@ pub struct AppState {
     pub service_passports: Arc<service_passport::Passports>,
     pub login_guard: Arc<security::LoginGuard>,
     pub homeassistant: Arc<homeassistant::Store>,
-    pub jellyfin: Option<Arc<jellyfin::Integration>>,
+    pub plugins: Arc<plugins::Plugins>,
     pub monitoring: Arc<monitor::Monitoring>,
     pub cron: Arc<cron::Checks>,
     pub wake: Arc<wake::Wake>,
@@ -297,11 +297,7 @@ async fn serve(config_path: PathBuf) -> anyhow::Result<()> {
         users,
         audit: Arc::new(audit::Audit::start(&cfg.data_dir)),
         homeassistant: Arc::new(homeassistant::Store::load(&cfg.data_dir)?),
-        jellyfin: if cfg.panel.enabled {
-            jellyfin::Integration::load(&cfg.data_dir).map(Arc::new)
-        } else {
-            None
-        },
+        plugins: plugins::Plugins::load(&cfg.data_dir)?,
         manage: manage::Manager::load(&cfg.data_dir)?,
         dashboard: dashboard::Dashboard::load(&cfg.data_dir)?,
         service_passports: Arc::new(service_passport::Passports::load(&cfg.data_dir)),
@@ -443,6 +439,7 @@ fn agent_api(state: AppState) -> Router {
             post(homeassistant::toggle),
         )
         .merge(manage::routes())
+        .merge(plugins::api::routes())
         .merge(backup::api::agent_routes())
         .merge(selfupdate::agent_routes())
         .route_layer(middleware::from_fn_with_state(state.clone(), auth::require_auth))
@@ -480,7 +477,6 @@ pub fn build_app(state: AppState) -> Router {
             .route("/api/install", get(install_info))
             .merge(monitor::api::routes())
             .merge(cron::admin_routes())
-            .route("/api/monitors/{id}/jellyfin-playback", post(jellyfin::measure))
             .merge(wake::routes())
             .merge(alerts::routes())
             .merge(backup::api::hub_routes())

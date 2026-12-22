@@ -2,7 +2,6 @@
 const { t } = useI18n()
 const route = useRoute()
 const toast = useToast()
-const { can } = useMe()
 const id = computed(() => String(route.params.id))
 const { refresh: refreshList } = useMonitors()
 
@@ -137,13 +136,6 @@ const ranges = ['1h', '24h', '7d', '30d'] as const
               <p class="num mt-0.5 text-xl font-semibold">{{ s.value }}</p>
             </div>
           </section>
-
-          <JellyfinPlaybackCard
-            v-if="can('admin') && m.jellyfin_playback && m.id === id"
-            :key="id"
-            :monitor-id="id"
-            :paused="!!m.paused"
-          />
 
           <section>
             <div class="flex items-center justify-between gap-4">

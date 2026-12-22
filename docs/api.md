@@ -20,6 +20,16 @@ All routes need `Authorization: Bearer <agent_token>` or a panel session.
 | | `/api/v1/autoupdate`, `/autoupdate/run`, `/autoupdate/history` | Automatic updates; see [docs/updates.md](updates.md) |
 | GET | `/api/v1/network` | Devices and links found on this node's LAN, scan status |
 | POST | `/api/v1/network/scan` | Start a scan now |
+| GET | `/api/v1/plugins` | Installed packages, connections (without tokens) and the official catalog |
+| POST | `/api/v1/plugins/review` | What a package (`{"official": id}` or `{"text": ...}`) would allow; nothing is saved |
+| POST | `/api/v1/plugins/packages` | Install or update a reviewed package (`sha256` must match); admins |
+| PUT, DELETE | `/api/v1/plugins/packages/{id}` | Turn actions off or make them admin-only; uninstall; admins |
+| POST | `/api/v1/plugins/connections` | Connect an app (checked with the package's test request); admins |
+| PUT, DELETE | `/api/v1/plugins/connections/{id}` | Edit (a new address needs the token again); remove; admins |
+| GET | `/api/v1/plugins/connections/{id}/pages/{page}` | A plugin page as plain values |
+| POST | `/api/v1/plugins/connections/{id}/run/{action}` | Run a *changes* action, `{"params": {...}}`; operators |
+| POST | `/api/v1/plugins/connections/{id}/admin/{action}` | Run an *admin* action; admins |
+| GET, POST | `/api/v1/plugins/connections/{id}/forms/{form}` | Load a settings form; save changed fields `{"values": {"/Pointer": v}}`; admins |
 | GET, POST | `/api/v1/homeassistant` | Home Assistant instances with status, and ones found on the network; connect one |
 | PUT, DELETE | `/api/v1/homeassistant/{id}` | Rename, change address or token; forget |
 | POST | `/api/v1/homeassistant/{id}/{restart\|update}` | Restart; install an update entity |

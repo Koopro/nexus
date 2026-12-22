@@ -20,6 +20,7 @@ host_shell = false        # shell on the host
 power = false             # reboot / shutdown
 homeassistant = true      # Home Assistant: status, updates, backups, logs (see homeassistant.md)
 backup = true             # backups and restores (see backups.md)
+plugins = true            # plugins such as Jellyfin (see plugins.md)
 database_browser = false  # hub only: PostgreSQL/MongoDB record browser (see databases.md)
 restore_drill = false     # hub only: isolated database restore drill (see restore-drill.md)
 ```

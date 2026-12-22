@@ -36,9 +36,6 @@ pub fn required(method: &Method, path: &str) -> Option<Role> {
     if path == "/api/nodes" || (path.starts_with("/api/nodes/") && agent_path(path).is_none()) {
         return Some(if is_read(method) { Role::Viewer } else { Role::Admin });
     }
-    if path.starts_with("/api/monitors/") && path.ends_with("/jellyfin-playback") {
-        return Some(Role::Admin);
-    }
     if path == "/api/cron-checks" || path.starts_with("/api/cron-checks/") {
         return Some(if is_read(method) { Role::Viewer } else { Role::Admin });
     }
@@ -96,6 +93,22 @@ pub fn required(method: &Method, path: &str) -> Option<Role> {
             && rest.matches('/').count() <= 1
         {
             return Some(Role::Admin);
+        }
+        // Plugins: viewers look, operators press change buttons, admins install, connect,
+        // edit settings forms and press admin buttons. The agent checks each action's risk
+        // against the route it came in on.
+        if let Some(rest) = p.strip_prefix("/api/v1/plugins") {
+            let parts: Vec<&str> = rest.split('/').collect();
+            let operator = !is_read(method) && parts.len() == 5 && parts[1] == "connections" && parts[3] == "run";
+            return Some(if rest.contains("/forms/") {
+                Role::Admin
+            } else if is_read(method) {
+                Role::Viewer
+            } else if operator {
+                Role::Operator
+            } else {
+                Role::Admin
+            });
         }
         // A shell inside a container.
         if p.starts_with("/api/v1/containers/") && p.ends_with("/exec") {
@@ -161,7 +174,31 @@ mod tests {
         assert_eq!(r(Method::GET, "/api/notifiers"), Some(Viewer));
         assert_eq!(r(Method::POST, "/api/notifiers"), Some(Admin));
         assert_eq!(r(Method::POST, "/api/monitors"), Some(Operator));
-        assert_eq!(r(Method::POST, "/api/monitors/sample/jellyfin-playback"), Some(Admin));
+        assert_eq!(r(Method::GET, "/api/nodes/pi/plugins"), Some(Viewer));
+        assert_eq!(
+            r(Method::GET, "/api/nodes/pi/plugins/connections/c1/pages/server"),
+            Some(Viewer)
+        );
+        assert_eq!(
+            r(Method::POST, "/api/nodes/pi/plugins/connections/c1/run/scan"),
+            Some(Operator)
+        );
+        assert_eq!(
+            r(Method::POST, "/api/nodes/pi/plugins/connections/c1/admin/restart"),
+            Some(Admin)
+        );
+        assert_eq!(
+            r(Method::GET, "/api/nodes/pi/plugins/connections/c1/forms/general"),
+            Some(Admin)
+        );
+        assert_eq!(r(Method::POST, "/api/v1/plugins/packages"), Some(Admin));
+        assert_eq!(r(Method::POST, "/api/v1/plugins/review"), Some(Admin));
+        assert_eq!(r(Method::PUT, "/api/v1/plugins/connections/c1"), Some(Admin));
+        // A crafted path can't reach an admin route through the operator rule.
+        assert_eq!(
+            r(Method::POST, "/api/v1/plugins/connections/run/admin/restart"),
+            Some(Admin)
+        );
         assert_eq!(r(Method::GET, "/api/backups/x/archives"), Some(Viewer));
         assert_eq!(r(Method::POST, "/api/backups/x/run"), Some(Operator));
         assert_eq!(r(Method::POST, "/api/backups/x/restore"), Some(Admin));

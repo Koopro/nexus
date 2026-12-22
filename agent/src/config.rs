@@ -116,6 +116,9 @@ pub struct Features {
     /// Make and restore backups of volumes, stacks, folders and Nexus's settings.
     #[serde(default = "yes")]
     pub backup: bool,
+    /// Plugins: connect apps like Jellyfin and use them from the panel (docs/plugins.md).
+    #[serde(default = "yes")]
+    pub plugins: bool,
 }
 
 impl Default for Features {
@@ -130,6 +133,7 @@ impl Default for Features {
             power: false,
             homeassistant: true,
             backup: true,
+            plugins: true,
         }
     }
 }

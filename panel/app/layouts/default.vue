@@ -63,6 +63,7 @@ const tools = computed<NavigationMenuItem[]>(() => [
   { label: t('nav.networkMap'), icon: 'i-lucide-network', to: '/network' },
   { label: t('wake.nav'), icon: 'i-lucide-sunrise', to: '/wake' },
   { label: t('homeassistant.nav'), icon: 'i-lucide-house', to: '/homeassistant' },
+  { label: t('plugins.nav'), icon: 'i-lucide-puzzle', to: '/plugins' },
 ])
 const machines = computed<NavigationMenuItem[]>(() =>
   nodes.value.map((n) => ({ label: n.name, to: `/nodes/${n.id}`, slot: 'machine' as const, value: n.id })),
@@ -173,6 +174,7 @@ const searchGroups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => [
       { label: t('nav.networkMap'), icon: 'i-lucide-network', to: '/network' },
       { label: t('wake.nav'), icon: 'i-lucide-sunrise', to: '/wake' },
       { label: t('homeassistant.nav'), icon: 'i-lucide-house', to: '/homeassistant' },
+      { label: t('plugins.nav'), icon: 'i-lucide-puzzle', to: '/plugins' },
       ...(can('admin')
         ? [
             { label: t('nav.addMachine'), icon: 'i-lucide-plus', to: '/settings' },
