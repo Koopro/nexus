@@ -209,9 +209,12 @@ const published = computed(() => {
                   class="px-0"
                   :icon="showNotes ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'"
                   :label="t('selfupdate.whatsNew')"
+                  :aria-expanded="showNotes"
                   @click="showNotes = !showNotes"
                 />
-                <pre v-if="showNotes" class="mt-2 max-h-72 overflow-auto whitespace-pre-wrap rounded-lg bg-elevated/60 p-3 font-sans text-sm">{{ latest.notes }}</pre>
+                <div v-if="showNotes" class="mt-2 max-h-96 overflow-auto rounded-lg bg-elevated/60 p-4" tabindex="0" role="region" :aria-label="t('selfupdate.whatsNew')">
+                  <ReleaseNotes :text="latest.notes" />
+                </div>
               </div>
 
               <div v-if="!running" class="mt-5 flex flex-wrap items-center gap-2">

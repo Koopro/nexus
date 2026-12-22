@@ -1,7 +1,8 @@
 # Updating Nexus
 
 The hub looks for a new Nexus release on GitHub twice a day. When there is one, **Nexus
-updates** in the sidebar shows *New* (admins only). Open it, review the target count and press
+updates** in the sidebar shows *New* (admins only). Open it, read *What's new*, review the target
+count and press
 **Update now**:
 
 1. The hub downloads the release's `SHA256SUMS` and its signature `SHA256SUMS.minisig` and checks

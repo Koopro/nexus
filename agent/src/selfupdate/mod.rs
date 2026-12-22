@@ -355,8 +355,9 @@ async fn fetch_latest(state: &AppState) -> Result<Release, String> {
     let mut notes = gh.body.unwrap_or_default();
     if notes.len() > 4000 {
         let cut = (0..=4000).rev().find(|&i| notes.is_char_boundary(i)).unwrap_or(0);
-        notes.truncate(cut);
-        notes.push('…');
+        // End on a whole line, so no half-open Markdown is left behind.
+        notes.truncate(notes[..cut].rfind('\n').unwrap_or(cut));
+        notes.push_str("\n\n…");
     }
     let mut release = Release {
         version: version.to_string(),

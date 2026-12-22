@@ -74,8 +74,8 @@ machine and a web panel on one of them, and it needs less memory than any one of
     <td valign="top">
       <img src="docs/assets/icons/refresh-cw.svg" width="22" align="left">&nbsp;<b>Updates</b><br>
       Keeps containers on the newest image and rolls back when the new one fails. Before a manual
-      update it shows what is affected. Nexus updates itself too: one button, signed releases,
-      every machine, with single machines held back if you want.
+      update it shows what is affected. Nexus updates itself too: release notes in the
+      panel, one button, signed releases, every machine, with single machines held back if you want.
     </td>
   </tr>
   <tr>

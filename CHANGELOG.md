@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: *What's new* on the Nexus updates page shows the release notes with their formatting
+  (headings, lists, bold, code, links) instead of raw Markdown. HTML in the notes stays plain
+  text, images are not loaded and only https links can be clicked.
+
 ## 1.0.0-alpha.6 (2026-12-22)
 
 - **Encrypted backups:** a backup plan can protect its archives with a passphrase before they leave
