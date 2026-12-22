@@ -75,7 +75,7 @@ impl UpdateAlerts {
 }
 
 /// Fetches a machine's history after `after`: (entries oldest first, newest seq).
-async fn fetch(state: &AppState, node: &str, after: u64) -> Result<(Vec<Entry>, u64), String> {
+pub async fn fetch(state: &AppState, node: &str, after: u64) -> Result<(Vec<Entry>, u64), String> {
     if node == LOCAL {
         return Ok(state.manage.autoupdate.entries_after(after).await);
     }

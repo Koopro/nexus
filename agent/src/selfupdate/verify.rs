@@ -138,26 +138,26 @@ pub fn is_newer(candidate: &Version, current: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
 
     // Keys and signatures in minisign's format, made with ed25519-dalek so no key file is kept.
 
-    fn keypair() -> (ed25519_dalek::SigningKey, [u8; 8]) {
+    pub fn keypair() -> (ed25519_dalek::SigningKey, [u8; 8]) {
         (
             ed25519_dalek::SigningKey::from_bytes(&[7u8; 32]),
             *b"\x01\x02\x03\x04\x05\x06\x07\x08",
         )
     }
 
-    fn pubkey_text(sk: &ed25519_dalek::SigningKey, id: [u8; 8]) -> String {
+    pub fn pubkey_text(sk: &ed25519_dalek::SigningKey, id: [u8; 8]) -> String {
         let mut raw = b"Ed".to_vec();
         raw.extend_from_slice(&id);
         raw.extend_from_slice(sk.verifying_key().as_bytes());
         format!("untrusted comment: minisign public key\n{}\n", B64.encode(raw))
     }
 
-    fn sign(sk: &ed25519_dalek::SigningKey, id: [u8; 8], data: &[u8], comment: &str, prehash: bool) -> String {
+    pub fn sign(sk: &ed25519_dalek::SigningKey, id: [u8; 8], data: &[u8], comment: &str, prehash: bool) -> String {
         use ed25519_dalek::Signer;
         let sig = if prehash {
             use blake2::Digest;

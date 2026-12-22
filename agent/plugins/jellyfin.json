@@ -1,7 +1,7 @@
 {
   "id": "jellyfin",
   "name": "Jellyfin",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "api": 1,
   "author": "Nexus",
   "homepage": "https://jellyfin.org",
@@ -23,6 +23,27 @@
     },
     "test": "/System/Info"
   },
+  "summary": [
+    { "label": { "en": "Streams", "de": "Streams" }, "get": "/Sessions", "items": "", "filter": [{ "field": "/NowPlayingItem", "exists": true }], "format": "number" },
+    { "label": { "en": "Update available", "de": "Update verfügbar" }, "get": "/System/Info", "field": "/HasUpdateAvailable", "format": "bool" },
+    {
+      "label": { "en": "Restart needed", "de": "Neustart nötig" },
+      "get": "/System/Info",
+      "field": "/HasPendingRestart",
+      "format": "bool",
+      "alert_if": true,
+      "alert": { "en": "Jellyfin needs a restart", "de": "Jellyfin braucht einen Neustart" }
+    },
+    {
+      "label": { "en": "Failed tasks", "de": "Fehlgeschlagene Aufgaben" },
+      "get": "/ScheduledTasks",
+      "items": "",
+      "filter": [{ "field": "/LastExecutionResult/Status", "equals": "Failed" }],
+      "format": "number",
+      "alert_above": 0,
+      "alert": { "en": "A scheduled task failed", "de": "Eine geplante Aufgabe ist fehlgeschlagen" }
+    }
+  ],
   "pages": [
     {
       "id": "server",

@@ -47,7 +47,7 @@ export default defineNuxtConfig({
         // Device alert kinds (app/composables/useAlerts.ts).
         'cpu', 'memory-stick', 'thermometer', 'wifi-off',
         // Icons that plugin packages may name (app/composables/plugins.ts).
-        'puzzle', 'clapperboard', 'house', 'refresh-cw', 'play', 'square', 'message-square', 'rotate-ccw', 'power', 'lightbulb', 'blinds', 'sparkles', 'scroll-text', 'archive', 'arrow-up-circle', 'toggle-right', 'circle-play'].map((i) => `lucide:${i}`),
+        'puzzle', 'clapperboard', 'house', 'refresh-cw', 'play', 'square', 'message-square', 'rotate-ccw', 'power', 'lightbulb', 'blinds', 'sparkles', 'scroll-text', 'archive', 'arrow-up-circle', 'toggle-right', 'circle-play', 'images', 'file-text', 'film', 'music', 'book-open', 'download', 'shield', 'database'].map((i) => `lucide:${i}`),
     },
   },
   nitro: {

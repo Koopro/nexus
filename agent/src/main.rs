@@ -18,6 +18,7 @@ mod monitor;
 mod nodes;
 mod plugins;
 mod power;
+mod report;
 mod roles;
 mod security;
 mod selfupdate;
@@ -78,6 +79,7 @@ pub struct AppState {
     pub wake: Arc<wake::Wake>,
     pub alerts: Arc<alerts::Alerts>,
     pub backups: Arc<backup::Backups>,
+    pub report: Arc<report::Report>,
     pub selfupdate: Arc<selfupdate::SelfUpdate>,
     /// Content-Security-Policy for the panel, with hashes of index.html's inline scripts.
     pub panel_csp: Option<Arc<str>>,
@@ -285,6 +287,7 @@ async fn serve(config_path: PathBuf) -> anyhow::Result<()> {
         cron: Arc::new(cron::Checks::load(&cfg.data_dir, cfg.panel.enabled)),
         wake: wake::Wake::load(&cfg.data_dir)?,
         alerts: Arc::new(alerts::Alerts::load(&cfg.data_dir)?),
+        report: Arc::new(report::Report::load(&cfg.data_dir)?),
         backups: Arc::new(backup::Backups::load(&cfg.data_dir, &config_path)?),
         selfupdate: selfupdate::SelfUpdate::load(&cfg, &config_path),
         setup: Arc::new(setup::Setup::load(
@@ -332,6 +335,7 @@ async fn serve(config_path: PathBuf) -> anyhow::Result<()> {
         state.alerts.start(&state).await;
         backup::Backups::start(&state);
         manage::update_alerts::start(&state);
+        report::start(&state);
         selfupdate::SelfUpdate::start(&state);
     }
     // Every machine runs its own update schedule, so updates happen while the hub is off too.
@@ -457,6 +461,7 @@ pub fn build_app(state: AppState) -> Router {
             .merge(cron::admin_routes())
             .merge(wake::routes())
             .merge(alerts::routes())
+            .route("/api/report", any(report::api))
             .merge(backup::api::hub_routes())
             .merge(database_browser::routes())
             .merge(service_passport::routes())

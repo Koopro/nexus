@@ -977,6 +977,13 @@ mod tests {
         for (_, text) in super::super::official::ALL {
             Package::parse(text.as_bytes()).unwrap();
         }
+        // The ones a release offers for download.
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../plugins");
+        for f in std::fs::read_dir(dir).unwrap() {
+            let f = f.unwrap();
+            let p = Package::parse(&std::fs::read(f.path()).unwrap()).unwrap_or_else(|e| panic!("{:?}: {e}", f.path()));
+            assert_eq!(format!("{}.json", p.id), f.file_name().to_string_lossy());
+        }
     }
 
     #[test]

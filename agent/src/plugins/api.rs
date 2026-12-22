@@ -23,6 +23,7 @@ use super::{
 use crate::{
     AppState,
     error::{AppError, AppResult},
+    selfupdate::SignedPlugins,
 };
 
 /// One handler for the whole tree: a route per endpoint would cost a full axum handler and
@@ -147,6 +148,11 @@ fn conn_view(c: &Conn) -> Value {
     })
 }
 
+/// How the panel lists a package that can be installed.
+pub fn catalog_entry(p: &Package, text: &str) -> Value {
+    json!({ "id": p.id, "name": p.name, "version": p.version, "description": p.description, "icon": p.icon, "sha256": sha256(text) })
+}
+
 async fn overview(st: &AppState) -> AppResult<Value> {
     let s = store(st)?.saved.read().await;
     let packages: Vec<Value> = s
@@ -174,8 +180,8 @@ async fn overview(st: &AppState) -> AppResult<Value> {
         .collect();
     let catalog: Vec<Value> = official::ALL
         .iter()
-        .filter_map(|(_, text)| Package::parse(text.as_bytes()).ok())
-        .map(|p| json!({ "id": p.id, "name": p.name, "version": p.version, "description": p.description, "icon": p.icon }))
+        .filter_map(|(_, text)| Some((Package::parse(text.as_bytes()).ok()?, *text)))
+        .map(|(p, text)| catalog_entry(&p, text))
         .collect();
     Ok(json!({
         "packages": packages,
@@ -193,16 +199,21 @@ struct Source_ {
     /// ...or the text of a package file.
     #[serde(default)]
     text: Option<String>,
+    /// For an official package that is not part of this Nexus: the release's signed list.
+    #[serde(default)]
+    signed: Option<SignedPlugins>,
 }
 
-fn package_from(src: &Source_) -> AppResult<(String, Source, Package)> {
+fn package_from(st: &AppState, src: &Source_) -> AppResult<(String, Source, Package)> {
     let (text, source) = match (&src.official, &src.text) {
-        (Some(id), None) => (
-            official::get(id)
-                .ok_or_else(|| AppError::not_found("no such official plugin"))?
-                .to_owned(),
-            Source::Official,
-        ),
+        (Some(id), None) => {
+            let text = match (&src.signed, official::get(id)) {
+                (Some(s), _) => st.selfupdate.official_package(s, id).map_err(AppError::forbidden)?,
+                (None, Some(t)) => t.to_owned(),
+                (None, None) => return Err(AppError::not_found("no such official plugin")),
+            };
+            (text, Source::Official)
+        }
         (None, Some(t)) => (t.clone(), Source::File),
         _ => return Err(bad("give official or text")),
     };
@@ -216,11 +227,22 @@ fn package_from(src: &Source_) -> AppResult<(String, Source, Package)> {
     Ok((text, source, p))
 }
 
+/// A file must not take over an official plugin's connections and their tokens.
+fn keeps_origin(old: Option<&Installed>, source: Source) -> AppResult<()> {
+    if source == Source::File && old.is_some_and(|o| o.source == Source::Official) {
+        return Err(bad(
+            "An official plugin with this id is installed. Give your package another id.",
+        ));
+    }
+    Ok(())
+}
+
 /// `POST /api/v1/plugins/review`: what installing would allow, before anything is saved.
 async fn review(st: &AppState, src: Source_) -> AppResult<Value> {
-    let (text, source, p) = package_from(&src)?;
+    let (text, source, p) = package_from(st, &src)?;
     let s = store(st)?.saved.read().await;
     let old = s.packages.iter().find(|i| i.id == p.id);
+    keeps_origin(old, source)?;
     let mut v = describe(&p, None);
     v["source"] = json!(source);
     v["sha256"] = json!(sha256(&text));
@@ -242,6 +264,8 @@ struct InstallBody {
     official: Option<String>,
     #[serde(default)]
     text: Option<String>,
+    #[serde(default)]
+    signed: Option<SignedPlugins>,
     /// The SHA-256 the admin saw in the review; anything else is refused.
     sha256: String,
     #[serde(default)]
@@ -250,10 +274,14 @@ struct InstallBody {
 
 /// `POST /api/v1/plugins/packages`: installs or updates a package after its review.
 async fn install(st: &AppState, b: InstallBody) -> AppResult<Value> {
-    let (text, source, p) = package_from(&Source_ {
-        official: b.official,
-        text: b.text,
-    })?;
+    let (text, source, p) = package_from(
+        st,
+        &Source_ {
+            official: b.official,
+            text: b.text,
+            signed: b.signed,
+        },
+    )?;
     if sha256(&text) != b.sha256 {
         return Err(AppError::new(
             StatusCode::CONFLICT,
@@ -266,6 +294,7 @@ async fn install(st: &AppState, b: InstallBody) -> AppResult<Value> {
     }
     let plugins = store(st)?;
     let mut s = plugins.saved.write().await;
+    keeps_origin(s.packages.iter().find(|i| i.id == p.id), source)?;
     let entry = Installed {
         id: p.id.clone(),
         source,

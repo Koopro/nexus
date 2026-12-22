@@ -195,6 +195,8 @@ async function remove(id: string) {
           </p>
         </section>
 
+        <WeeklyReport :notifiers="notifiers" />
+
         <section v-if="visibleEvents.length" id="alert-history">
           <h2 class="text-sm font-medium text-muted">{{ t('alerts.history') }}</h2>
           <ul class="mt-2 divide-y divide-default overflow-hidden rounded-xl border border-default text-sm">

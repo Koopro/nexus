@@ -1,0 +1,159 @@
+{
+  "id": "immich",
+  "name": "Immich",
+  "version": "1.0.0",
+  "api": 1,
+  "author": "Nexus",
+  "homepage": "https://immich.app",
+  "icon": "images",
+  "description": {
+    "en": "Photos and videos, storage, users and job queues of an Immich server.",
+    "de": "Fotos und Videos, Speicher, Benutzer und Aufträge eines Immich-Servers."
+  },
+  "connection": {
+    "default_port": 2283,
+    "auth": {
+      "header": "x-api-key",
+      "value": "{secret}",
+      "label": { "en": "API key", "de": "API-Schlüssel" },
+      "help": {
+        "en": "Immich: Account settings, API keys, as an administrator. Permissions: server.about, server.statistics, server.storage, queue.read, queue.update, job.create.",
+        "de": "Immich: Kontoeinstellungen, API-Schlüssel, als Administrator. Rechte: server.about, server.statistics, server.storage, queue.read, queue.update, job.create."
+      }
+    },
+    "test": "/api/server/about"
+  },
+  "summary": [
+    {
+      "label": { "en": "Photos", "de": "Fotos" },
+      "get": "/api/server/statistics",
+      "field": "/photos",
+      "format": "number"
+    },
+    { "label": "Videos", "get": "/api/server/statistics", "field": "/videos", "format": "number" },
+    {
+      "label": { "en": "Used", "de": "Belegt" },
+      "get": "/api/server/statistics",
+      "field": "/usage",
+      "format": "bytes"
+    },
+    {
+      "label": { "en": "Disk used %", "de": "Speicher belegt %" },
+      "get": "/api/server/storage",
+      "field": "/diskUsagePercentage",
+      "format": "number",
+      "alert_above": 90,
+      "alert": { "en": "The photo storage is more than 90 % full", "de": "Der Fotospeicher ist zu mehr als 90 % voll" }
+    }
+  ],
+  "pages": [
+    {
+      "id": "server",
+      "title": "Server",
+      "blocks": [
+        {
+          "type": "stats",
+          "get": "/api/server/about",
+          "items": [{"label": "Version", "field": "/version"}, {"label": "Build", "field": "/build"}]
+        },
+        {
+          "type": "stats",
+          "title": { "en": "Library", "de": "Bibliothek" },
+          "get": "/api/server/statistics",
+          "items": [
+            { "label": {"en": "Photos", "de": "Fotos"}, "field": "/photos", "format": "number" },
+            { "label": "Videos", "field": "/videos", "format": "number" },
+            { "label": {"en": "Used", "de": "Belegt"}, "field": "/usage", "format": "bytes" },
+            { "label": {"en": "Photos use", "de": "Fotos belegen"}, "field": "/usagePhotos", "format": "bytes" },
+            {
+              "label": { "en": "Videos use", "de": "Videos belegen" },
+              "field": "/usageVideos",
+              "format": "bytes"
+            }
+          ]
+        },
+        {
+          "type": "stats",
+          "title": { "en": "Storage", "de": "Speicher" },
+          "get": "/api/server/storage",
+          "items": [
+            { "label": {"en": "Free", "de": "Frei"}, "field": "/diskAvailableRaw", "format": "bytes" },
+            { "label": {"en": "Size", "de": "Größe"}, "field": "/diskSizeRaw", "format": "bytes" },
+            { "label": {"en": "Used %", "de": "Belegt %"}, "field": "/diskUsagePercentage", "format": "number" }
+          ]
+        },
+        { "type": "buttons", "actions": ["backup_database"] }
+      ]
+    },
+    {
+      "id": "jobs",
+      "title": { "en": "Jobs", "de": "Aufträge" },
+      "blocks": [
+        {
+          "type": "table",
+          "get": "/api/queues",
+          "columns": [
+            { "label": {"en": "Queue", "de": "Warteschlange"}, "field": "/name" },
+            {
+              "label": { "en": "Paused", "de": "Pausiert" },
+              "field": "/isPaused",
+              "format": "bool",
+              "warn_if": true
+            },
+            { "label": {"en": "Running", "de": "Laufen"}, "field": "/statistics/active", "format": "number" },
+            { "label": {"en": "Waiting", "de": "Warten"}, "field": "/statistics/waiting", "format": "number" },
+            {
+              "label": { "en": "Failed", "de": "Fehlgeschlagen" },
+              "field": "/statistics/failed",
+              "format": "number"
+            }
+          ],
+          "row_actions": [
+            { "action": "pause_queue", "params": {"name": "/name"} },
+            { "action": "resume_queue", "params": {"name": "/name"} }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "users",
+      "title": { "en": "Users", "de": "Benutzer" },
+      "blocks": [
+        {
+          "type": "table",
+          "get": "/api/server/statistics",
+          "items": "/usageByUser",
+          "columns": [
+            { "label": {"en": "User", "de": "Benutzer"}, "field": "/userName" },
+            { "label": {"en": "Photos", "de": "Fotos"}, "field": "/photos", "format": "number" },
+            { "label": "Videos", "field": "/videos", "format": "number" },
+            { "label": {"en": "Used", "de": "Belegt"}, "field": "/usage", "format": "bytes" },
+            { "label": {"en": "Quota", "de": "Kontingent"}, "field": "/quotaSizeInBytes", "format": "bytes" }
+          ]
+        }
+      ]
+    }
+  ],
+  "actions": {
+    "backup_database": {
+      "label": { "en": "Back up the database", "de": "Datenbank sichern" },
+      "icon": "archive",
+      "risk": "change",
+      "request": { "method": "POST", "path": "/api/jobs", "body": {"name": "backup-database"} }
+    },
+    "pause_queue": {
+      "label": { "en": "Pause", "de": "Pausieren" },
+      "icon": "square",
+      "risk": "change",
+      "request": { "method": "PUT", "path": "/api/queues/{name}", "body": {"isPaused": true} },
+      "params": { "name": {"kind": "id"} }
+    },
+    "resume_queue": {
+      "label": { "en": "Resume", "de": "Fortsetzen" },
+      "icon": "play",
+      "risk": "change",
+      "request": { "method": "PUT", "path": "/api/queues/{name}", "body": {"isPaused": false} },
+      "params": { "name": {"kind": "id"} }
+    }
+  }
+}

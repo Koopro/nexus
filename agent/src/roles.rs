@@ -55,6 +55,10 @@ pub fn required(method: &Method, path: &str) -> Option<Role> {
             Role::Admin
         });
     }
+    // Only needed to install plugins; asking makes the hub go online.
+    if path == "/api/plugin-catalog" {
+        return Some(Role::Admin);
+    }
     // Installing a new Nexus replaces the program that runs as root on every machine.
     if path == "/api/update/apply" || path.starts_with("/api/update/holds/") {
         return Some(Role::Admin);
@@ -192,6 +196,9 @@ mod tests {
         assert_eq!(r(Method::POST, "/api/backups/test"), Some(Admin));
         assert_eq!(r(Method::POST, "/api/nodes/pi/backup/restore"), Some(Admin));
         assert_eq!(r(Method::GET, "/api/update"), Some(Viewer));
+        assert_eq!(r(Method::GET, "/api/plugin-catalog"), Some(Admin));
+        assert_eq!(r(Method::GET, "/api/v1/plugins/summary"), Some(Viewer));
+        assert_eq!(r(Method::PUT, "/api/report"), Some(Operator));
         assert_eq!(r(Method::POST, "/api/update/check"), Some(Operator));
         assert_eq!(r(Method::POST, "/api/update/apply"), Some(Admin));
         assert_eq!(r(Method::PUT, "/api/update/holds/pi"), Some(Admin));

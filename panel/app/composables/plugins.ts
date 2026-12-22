@@ -62,6 +62,20 @@ export interface PCatalogEntry {
   version: string
   description: PText
   icon: string
+  sha256?: string
+}
+
+/** Official packages of the latest release, with the signature the installing machine checks. */
+export interface PSigned {
+  packages: PCatalogEntry[]
+  signed: Record<string, string>
+}
+
+/** What a review and an install send: an official id (with the signed list) or a file's text. */
+export type PSource = {
+  official?: string
+  text?: string
+  signed?: Record<string, string>
 }
 
 export interface POverview {
@@ -93,7 +107,7 @@ export function ptext(t: PText): string {
 }
 
 // Icons have to be in the panel's bundle (nuxt.config.ts); anything else shows a puzzle piece.
-const ICONS = new Set(['clapperboard', 'house', 'refresh-cw', 'play', 'square', 'message-square', 'rotate-ccw', 'power', 'lightbulb', 'thermometer', 'blinds', 'sparkles', 'scroll-text', 'archive', 'arrow-up-circle', 'toggle-right'])
+const ICONS = new Set(['clapperboard', 'house', 'refresh-cw', 'play', 'square', 'message-square', 'rotate-ccw', 'power', 'lightbulb', 'thermometer', 'blinds', 'sparkles', 'scroll-text', 'archive', 'arrow-up-circle', 'toggle-right', 'tv', 'images', 'file-text', 'film', 'music', 'book-open', 'download', 'shield', 'globe', 'database'])
 export function picon(name: string | undefined, fallback = 'puzzle'): string {
   return `i-lucide-${name && ICONS.has(name) ? name : fallback}`
 }

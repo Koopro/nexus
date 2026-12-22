@@ -1,0 +1,16 @@
+{
+  "report": {
+    "title": "Weekly report",
+    "enabled": "Send a summary every week",
+    "text": "Outages, alerts, failed backups and waiting updates of the last 7 days in one message.",
+    "day": "Day",
+    "time": "Time",
+    "send": "Save and send now",
+    "next": "Next report: {when}",
+    "preview": "Show preview",
+    "hidePreview": "Hide preview",
+    "saved": "Weekly report saved",
+    "sent": "Weekly report sent",
+    "failed": "That did not work"
+  }
+}

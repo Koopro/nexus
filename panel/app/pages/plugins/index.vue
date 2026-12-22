@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PCatalogEntry, PPackage } from '~/composables/plugins'
+import type { PCatalogEntry, PPackage, PSigned, PSource } from '~/composables/plugins'
 import type { NodeEntry } from '~/composables/types'
 
 const { t } = useI18n()
@@ -15,12 +15,38 @@ const connections = computed(() =>
   ),
 )
 const installed = computed(() => all.value.flatMap((r) => (r.data?.packages ?? []).map((p) => ({ node: r.node, p }))))
-const catalog = computed<PCatalogEntry[]>(() => all.value.find((r) => r.data)?.data?.catalog ?? [])
+// Shipped with Nexus, plus the signed ones of the latest release (admins; the hub fetches them).
+const more = ref<PSigned | null>(null)
+const moreError = ref<string | null>(null)
+watch(
+  () => can('admin'),
+  async (yes) => {
+    if (!yes || more.value) return
+    try {
+      more.value = await api<PSigned>('/api/plugin-catalog')
+    } catch (e) {
+      moreError.value = apiError(e)
+    }
+  },
+  { immediate: true },
+)
+const shipped = computed<PCatalogEntry[]>(() => all.value.find((r) => r.data)?.data?.catalog ?? [])
+const extra = computed(() => (more.value?.packages ?? []).filter((e) => !shipped.value.some((s) => s.id === e.id)))
+const catalog = computed(() => [...shipped.value, ...extra.value])
+function officialSource(id: string): PSource {
+  return extra.value.some((e) => e.id === id) ? { official: id, signed: more.value!.signed } : { official: id }
+}
+/** The version an installed plugin can go to: the machine knows its own, the release the others. */
+function updateOf(p: PPackage) {
+  if (p.update || p.source !== 'official') return p.update
+  const e = extra.value.find((x) => x.id === p.id)
+  return e && e.version !== p.version ? e.version : null
+}
 const errors = computed(() => all.value.filter((r) => r.error))
 
 // Install / update / connect, one dialog at a time.
 type Flow =
-  | { step: 'review'; node: string; source: { official?: string; text?: string }; connectAfter: boolean }
+  | { step: 'review'; node: string; source: PSource; connectAfter: boolean }
   | { step: 'connect'; node: string; pkg: PPackage }
   | { step: 'manage'; node: string; pkg: PPackage }
 const flow = ref<Flow | null>(null)
@@ -33,7 +59,7 @@ function packageOn(node: string, id: string) {
 
 function add(entry: PCatalogEntry) {
   const pkg = packageOn(machine.value, entry.id)
-  flow.value = pkg && !pkg.update ? { step: 'connect', node: machine.value, pkg } : { step: 'review', node: machine.value, source: { official: entry.id }, connectAfter: !pkg }
+  flow.value = pkg && !updateOf(pkg) ? { step: 'connect', node: machine.value, pkg } : { step: 'review', node: machine.value, source: officialSource(entry.id), connectAfter: !pkg }
 }
 
 async function reviewed(id: string) {
@@ -166,6 +192,7 @@ const flowTitle = computed(() => {
               <UButton v-if="can('admin')" size="sm" icon="i-lucide-plus" :label="t('plugins.connectApp')" @click="add(e)" />
             </div>
           </div>
+          <p v-if="moreError" class="mt-2 text-sm text-muted">{{ t('plugins.moreFailed', { error: moreError }) }}</p>
           <p v-if="!can('admin')" class="mt-2 text-sm text-muted">{{ t('plugins.adminsOnly') }}</p>
         </section>
 
@@ -183,11 +210,11 @@ const flowTitle = computed(() => {
                 <p v-if="x.p.broken" class="text-sm text-error">{{ t('plugins.broken') }}</p>
               </div>
               <UButton
-                v-if="x.p.update && can('admin')"
+                v-if="updateOf(x.p) && can('admin')"
                 size="sm"
                 icon="i-lucide-arrow-up-circle"
-                :label="t('plugins.updateTo', { v: x.p.update })"
-                @click="flow = { step: 'review', node: x.node.id, source: { official: x.p.id }, connectAfter: false }"
+                :label="t('plugins.updateTo', { v: updateOf(x.p) })"
+                @click="flow = { step: 'review', node: x.node.id, source: officialSource(x.p.id), connectAfter: false }"
               />
               <UButton v-if="can('admin') && !x.p.broken" size="sm" color="neutral" variant="ghost" icon="i-lucide-settings-2" :label="t('plugins.manage')" @click="manage(x.node.id, x.p)" />
               <UButton v-if="can('admin') && x.p.broken" size="sm" color="error" variant="ghost" icon="i-lucide-trash-2" :label="t('plugins.uninstall')" @click="uninstall(x.node.id, x.p)" />

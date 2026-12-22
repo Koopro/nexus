@@ -228,6 +228,8 @@ pub enum Event {
     Notice,
     /// Something went wrong outside uptime checks (e.g. an update was rolled back). Title in `monitor`.
     Warning,
+    /// The weekly report. Title in `monitor`.
+    Report,
 }
 
 impl Alert {
@@ -241,7 +243,7 @@ impl Alert {
             Event::Test => "Nexus test notification".into(),
             Event::BackupFailed => format!("🔴 Backup {} failed", self.monitor),
             Event::BackupOk => format!("✅ Backup {} done", self.monitor),
-            Event::Notice | Event::Warning => self.monitor.clone(),
+            Event::Notice | Event::Warning | Event::Report => self.monitor.clone(),
         }
     }
     /// Down and device alerts get the channel's full priority, everything else one less.
@@ -266,6 +268,7 @@ impl Alert {
             Event::BackupOk => "backup_ok",
             Event::Notice => "notice",
             Event::Warning => "warning",
+            Event::Report => "report",
         }
     }
 }
@@ -288,6 +291,7 @@ pub async fn send(http: &reqwest::Client, channel: &Channel, alert: &Alert) -> R
                 Event::BackupFailed => "floppy_disk,x",
                 Event::BackupOk => "floppy_disk",
                 Event::Notice => "arrow_up",
+                Event::Report => "clipboard",
             };
             let mut req = http.post(server).json(&json!({
                 "topic": topic,

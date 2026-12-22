@@ -83,6 +83,7 @@
       "reviewText": "Diese Einstellungen ändern sich in der App:",
       "save": "In der App speichern",
       "saved": "Einstellungen gespeichert"
-    }
+    },
+    "moreFailed": "Weitere offizielle Plugins von GitHub sind gerade nicht verfügbar: {error}"
   }
 }

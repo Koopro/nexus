@@ -1,7 +1,7 @@
 {
   "id": "home-assistant",
   "name": "Home Assistant",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "api": 1,
   "author": "Nexus",
   "homepage": "https://www.home-assistant.io",
@@ -24,6 +24,24 @@
     },
     "test": "/api/config"
   },
+  "summary": [
+    {"label": {"en": "State", "de": "Zustand"}, "get": "/api/config", "field": "/state"},
+    {
+      "label": {"en": "Updates", "de": "Updates"},
+      "get": "/api/states",
+      "items": "",
+      "filter": [{"field": "/entity_id", "prefix": "update."}, {"field": "/state", "equals": "on"}],
+      "format": "number"
+    },
+    {
+      "label": {"en": "Recovery mode", "de": "Wiederherstellungsmodus"},
+      "get": "/api/config",
+      "field": "/recovery_mode",
+      "format": "bool",
+      "alert_if": true,
+      "alert": {"en": "Home Assistant started in recovery mode", "de": "Home Assistant ist im Wiederherstellungsmodus gestartet"}
+    }
+  ],
   "pages": [
     {
       "id": "overview",

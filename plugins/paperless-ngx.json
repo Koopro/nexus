@@ -1,0 +1,153 @@
+{
+  "id": "paperless-ngx",
+  "name": "Paperless-ngx",
+  "version": "1.0.0",
+  "api": 1,
+  "author": "Nexus",
+  "homepage": "https://docs.paperless-ngx.com",
+  "icon": "file-text",
+  "description": {
+    "en": "Documents, inbox, imports and system status of a Paperless-ngx.",
+    "de": "Dokumente, Posteingang, Importe und Systemstatus eines Paperless-ngx."
+  },
+  "connection": {
+    "default_port": 8000,
+    "auth": {
+      "header": "Authorization",
+      "value": "Token {secret}",
+      "label": { "en": "API token", "de": "API-Token" },
+      "help": {
+        "en": "Paperless-ngx: your profile, API auth token. The status page needs an administrator.",
+        "de": "Paperless-ngx: dein Profil, API-Authentifizierungstoken. Die Statusseite braucht einen Administrator."
+      }
+    },
+    "test": "/api/statistics/"
+  },
+  "summary": [
+    {
+      "label": { "en": "Documents", "de": "Dokumente" },
+      "get": "/api/statistics/",
+      "field": "/documents_total",
+      "format": "number"
+    },
+    {
+      "label": { "en": "Inbox", "de": "Posteingang" },
+      "get": "/api/statistics/",
+      "field": "/documents_inbox",
+      "format": "number"
+    },
+    {
+      "label": { "en": "Failed imports", "de": "Fehlgeschlagene Importe" },
+      "get": "/api/tasks/",
+      "items": "",
+      "filter": [{"field": "/status", "equals": "FAILURE"}, {"field": "/acknowledged", "equals": false}],
+      "format": "number",
+      "alert_above": 0,
+      "alert": { "en": "A document could not be imported", "de": "Ein Dokument konnte nicht importiert werden" }
+    }
+  ],
+  "pages": [
+    {
+      "id": "overview",
+      "title": { "en": "Overview", "de": "Übersicht" },
+      "blocks": [
+        {
+          "type": "stats",
+          "get": "/api/statistics/",
+          "items": [
+            { "label": {"en": "Documents", "de": "Dokumente"}, "field": "/documents_total", "format": "number" },
+            { "label": {"en": "Inbox", "de": "Posteingang"}, "field": "/documents_inbox", "format": "number" },
+            { "label": "Tags", "field": "/tag_count", "format": "number" },
+            {
+              "label": { "en": "Correspondents", "de": "Korrespondenten" },
+              "field": "/correspondent_count",
+              "format": "number"
+            },
+            {
+              "label": { "en": "Document types", "de": "Dokumenttypen" },
+              "field": "/document_type_count",
+              "format": "number"
+            }
+          ]
+        },
+        {
+          "type": "table",
+          "title": { "en": "Failed imports", "de": "Fehlgeschlagene Importe" },
+          "get": "/api/tasks/",
+          "filter": [{"field": "/status", "equals": "FAILURE"}, {"field": "/acknowledged", "equals": false}],
+          "columns": [
+            { "label": {"en": "File", "de": "Datei"}, "field": "/task_file_name" },
+            { "label": {"en": "When", "de": "Wann"}, "field": "/date_done", "format": "datetime" },
+            { "label": {"en": "Reason", "de": "Grund"}, "field": "/result" }
+          ],
+          "row_actions": [{"action": "dismiss", "params": {"id": "/id"}}],
+          "empty": { "en": "Every import worked.", "de": "Alle Importe haben geklappt." }
+        }
+      ]
+    },
+    {
+      "id": "status",
+      "title": "Status",
+      "blocks": [
+        {
+          "type": "stats",
+          "get": "/api/status/",
+          "items": [
+            { "label": "Version", "field": "/pngx_version" },
+            { "label": {"en": "Database", "de": "Datenbank"}, "field": "/database/status", "warn_if": "ERROR" },
+            { "label": "Redis", "field": "/tasks/redis_status", "warn_if": "ERROR" },
+            { "label": "Worker", "field": "/tasks/celery_status", "warn_if": "ERROR" },
+            {
+              "label": { "en": "Search index", "de": "Suchindex" },
+              "field": "/tasks/index_status",
+              "warn_if": "ERROR"
+            },
+            {
+              "label": { "en": "Classifier", "de": "Klassifizierung" },
+              "field": "/tasks/classifier_status",
+              "warn_if": "ERROR"
+            },
+            {
+              "label": { "en": "Storage free", "de": "Speicher frei" },
+              "field": "/storage/available",
+              "format": "bytes"
+            },
+            {
+              "label": { "en": "Storage size", "de": "Speichergröße" },
+              "field": "/storage/total",
+              "format": "bytes"
+            }
+          ]
+        },
+        { "type": "buttons", "actions": ["optimize_index", "train_classifier", "check_sanity"] }
+      ]
+    }
+  ],
+  "actions": {
+    "dismiss": {
+      "label": { "en": "Dismiss", "de": "Ausblenden" },
+      "icon": "square",
+      "risk": "change",
+      "request": { "method": "POST", "path": "/api/tasks/acknowledge/", "body": {"tasks": ["{id}"]} },
+      "params": { "id": {"kind": "number", "min": 1} }
+    },
+    "optimize_index": {
+      "label": { "en": "Optimize the search index", "de": "Suchindex optimieren" },
+      "icon": "sparkles",
+      "risk": "admin",
+      "request": { "method": "POST", "path": "/api/tasks/run/", "body": {"task_name": "index_optimize"} }
+    },
+    "train_classifier": {
+      "label": { "en": "Train the classifier", "de": "Klassifizierung trainieren" },
+      "icon": "refresh-cw",
+      "risk": "admin",
+      "request": { "method": "POST", "path": "/api/tasks/run/", "body": {"task_name": "train_classifier"} }
+    },
+    "check_sanity": {
+      "label": { "en": "Check all files", "de": "Alle Dateien prüfen" },
+      "icon": "play",
+      "risk": "admin",
+      "request": { "method": "POST", "path": "/api/tasks/run/", "body": {"task_name": "check_sanity"} }
+    }
+  }
+}

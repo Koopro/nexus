@@ -1,0 +1,16 @@
+{
+  "report": {
+    "title": "Wochenbericht",
+    "enabled": "Jede Woche eine Zusammenfassung schicken",
+    "text": "Ausfälle, Alerts, fehlgeschlagene Backups und wartende Updates der letzten 7 Tage in einer Nachricht.",
+    "day": "Tag",
+    "time": "Uhrzeit",
+    "send": "Speichern und jetzt senden",
+    "next": "Nächster Bericht: {when}",
+    "preview": "Vorschau zeigen",
+    "hidePreview": "Vorschau ausblenden",
+    "saved": "Wochenbericht gespeichert",
+    "sent": "Wochenbericht gesendet",
+    "failed": "Das hat nicht geklappt"
+  }
+}

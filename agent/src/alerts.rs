@@ -706,18 +706,20 @@ fn event(f: &Finding, firing: bool, message: String, t: i64) -> AlertEvent {
     }
 }
 
+/// "Pi: disk / almost full", for messages and the weekly report.
+pub fn title(ev: &AlertEvent) -> String {
+    format!("{}: {}", ev.machine_name, headline(ev.metric, &ev.subject, ev.firing))
+}
+
 fn to_alert(ev: &AlertEvent) -> Alert {
-    let what = headline(ev.metric, &ev.subject, ev.firing);
     Alert {
-        event: if ev.metric == Metric::NewDevice {
-            Event::Notice
-        } else if ev.firing {
+        event: if ev.firing {
             Event::DeviceAlert
         } else {
             Event::DeviceResolved
         },
         monitor_id: ev.rule.clone(),
-        monitor: format!("{}: {what}", ev.machine_name),
+        monitor: title(ev),
         kind: "device",
         target: ev.machine_name.clone(),
         message: ev.message.clone(),

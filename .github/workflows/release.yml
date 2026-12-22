@@ -75,7 +75,8 @@ jobs:
             ./scripts/package.sh "artifacts/nexus-$a/nexus" "$a" dist
           done
           git archive --format=tar.gz -o dist/nexus-src.tar.gz HEAD
-          (cd dist && sha256sum nexus-*.tar.gz > SHA256SUMS)
+          ./scripts/plugin-list.sh dist/plugins.json
+          (cd dist && sha256sum nexus-*.tar.gz plugins.json > SHA256SUMS)
           cp scripts/install.sh dist/install.sh
       # Machines only install a release whose SHA256SUMS carries this signature for its version.
       - name: Sign

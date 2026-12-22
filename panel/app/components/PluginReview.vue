@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /** Shows exactly what a package may do before an admin installs (or updates) it. */
-import type { PPackage } from '~/composables/plugins'
+import type { PPackage, PSource } from '~/composables/plugins'
 
-const props = defineProps<{ node: string; source: { official?: string; text?: string } }>()
+const props = defineProps<{ node: string; source: PSource }>()
 const emit = defineEmits<{ done: [id: string]; cancel: [] }>()
 const { t } = useI18n()
 const toast = useToast()

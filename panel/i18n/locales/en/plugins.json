@@ -83,6 +83,7 @@
       "reviewText": "These settings change in the app:",
       "save": "Save in the app",
       "saved": "Settings saved"
-    }
+    },
+    "moreFailed": "More official plugins from GitHub are not available right now: {error}"
   }
 }

@@ -1,0 +1,282 @@
+{
+  "id": "sonarr",
+  "name": "Sonarr",
+  "version": "1.0.0",
+  "api": 1,
+  "author": "Nexus",
+  "homepage": "https://sonarr.tv",
+  "icon": "tv",
+  "description": {
+    "en": "Queue, missing episodes, health, tasks and import settings of a Sonarr.",
+    "de": "Warteschlange, fehlende Folgen, Zustand, Aufgaben und Import-Einstellungen eines Sonarr."
+  },
+  "connection": {
+    "default_port": 8989,
+    "auth": {
+      "header": "X-Api-Key",
+      "value": "{secret}",
+      "label": { "en": "API key", "de": "API-Schlüssel" },
+      "help": {
+        "en": "Sonarr: Settings, General, Security. A key can do everything in Sonarr; Nexus only uses the actions you approve.",
+        "de": "Sonarr: Settings, General, Security. Ein Schlüssel darf in Sonarr alles; Nexus nutzt nur die Aktionen, die du freigibst."
+      }
+    },
+    "test": "/api/v3/system/status"
+  },
+  "summary": [
+    {
+      "label": { "en": "In the queue", "de": "In der Warteschlange" },
+      "get": "/api/v3/queue/status",
+      "field": "/totalCount",
+      "format": "number"
+    },
+    {
+      "label": { "en": "Missing", "de": "Fehlend" },
+      "get": "/api/v3/wanted/missing?pageSize=1",
+      "field": "/totalRecords",
+      "format": "number"
+    },
+    {
+      "label": { "en": "Queue has errors", "de": "Fehler in der Warteschlange" },
+      "get": "/api/v3/queue/status",
+      "field": "/errors",
+      "format": "bool",
+      "alert_if": true,
+      "alert": { "en": "A download failed or is stuck", "de": "Ein Download ist fehlgeschlagen oder hängt" }
+    },
+    {
+      "label": { "en": "Health errors", "de": "Zustandsfehler" },
+      "get": "/api/v3/health",
+      "items": "",
+      "filter": [{"field": "/type", "equals": "error"}],
+      "format": "number",
+      "alert_above": 0,
+      "alert": { "en": "Sonarr reports a health error", "de": "Sonarr meldet einen Fehler" }
+    }
+  ],
+  "pages": [
+    {
+      "id": "status",
+      "title": "Status",
+      "blocks": [
+        {
+          "type": "stats",
+          "get": "/api/v3/system/status",
+          "items": [
+            { "label": "Name", "field": "/instanceName" },
+            { "label": "Version", "field": "/version" },
+            {
+              "label": { "en": "Running since", "de": "Läuft seit" },
+              "field": "/startTime",
+              "format": "datetime"
+            }
+          ]
+        },
+        {
+          "type": "table",
+          "title": { "en": "Health", "de": "Zustand" },
+          "get": "/api/v3/health",
+          "columns": [
+            { "label": {"en": "Level", "de": "Stufe"}, "field": "/type", "warn_if": "error" },
+            { "label": "Problem", "field": "/message" },
+            { "label": {"en": "Source", "de": "Quelle"}, "field": "/source" }
+          ],
+          "empty": { "en": "Sonarr reports no problems.", "de": "Sonarr meldet keine Probleme." }
+        },
+        {
+          "type": "table",
+          "title": { "en": "Disks", "de": "Speicher" },
+          "get": "/api/v3/diskspace",
+          "columns": [
+            { "label": {"en": "Path", "de": "Pfad"}, "field": "/path" },
+            { "label": {"en": "Free", "de": "Frei"}, "field": "/freeSpace", "format": "bytes" },
+            { "label": {"en": "Size", "de": "Größe"}, "field": "/totalSpace", "format": "bytes" }
+          ]
+        },
+        { "type": "buttons", "actions": ["rss_sync", "refresh", "search_missing", "check_health", "backup"] },
+        { "type": "form", "form": "downloads" },
+        { "type": "form", "form": "files" }
+      ]
+    },
+    {
+      "id": "queue",
+      "title": { "en": "Queue", "de": "Warteschlange" },
+      "blocks": [
+        {
+          "type": "table",
+          "get": "/api/v3/queue?pageSize=100&includeUnknownSeriesItems=true",
+          "items": "/records",
+          "columns": [
+            { "label": {"en": "Title", "de": "Titel"}, "field": "/title" },
+            { "label": {"en": "State", "de": "Zustand"}, "field": "/status", "warn_if": "failed" },
+            { "label": {"en": "Check", "de": "Prüfung"}, "field": "/trackedDownloadStatus", "warn_if": "error" },
+            { "label": {"en": "Left", "de": "Rest"}, "field": "/sizeleft", "format": "bytes" },
+            { "label": {"en": "Size", "de": "Größe"}, "field": "/size", "format": "bytes" }
+          ],
+          "row_actions": [
+            { "action": "remove_download", "params": {"id": "/id"} },
+            { "action": "block_download", "params": {"id": "/id"} }
+          ],
+          "empty": { "en": "Nothing is downloading.", "de": "Gerade wird nichts geladen." }
+        }
+      ]
+    },
+    {
+      "id": "missing",
+      "title": { "en": "Missing", "de": "Fehlend" },
+      "blocks": [
+        {
+          "type": "table",
+          "get": "/api/v3/wanted/missing?pageSize=100&includeSeries=true&sortKey=episodes.airDateUtc&sortDirection=descending",
+          "items": "/records",
+          "columns": [
+            { "label": {"en": "Series", "de": "Serie"}, "field": "/series/title" },
+            { "label": {"en": "Season", "de": "Staffel"}, "field": "/seasonNumber", "format": "number" },
+            { "label": {"en": "Episode", "de": "Folge"}, "field": "/episodeNumber", "format": "number" },
+            { "label": {"en": "Title", "de": "Titel"}, "field": "/title" },
+            { "label": {"en": "Aired", "de": "Ausgestrahlt"}, "field": "/airDateUtc", "format": "datetime" }
+          ],
+          "empty": { "en": "Nothing is missing.", "de": "Es fehlt nichts." }
+        },
+        { "type": "buttons", "actions": ["search_missing"] }
+      ]
+    },
+    {
+      "id": "tasks",
+      "title": { "en": "Tasks", "de": "Aufgaben" },
+      "blocks": [
+        {
+          "type": "table",
+          "get": "/api/v3/system/task",
+          "columns": [
+            { "label": {"en": "Task", "de": "Aufgabe"}, "field": "/name" },
+            {
+              "label": { "en": "Last run", "de": "Letzter Lauf" },
+              "field": "/lastExecution",
+              "format": "datetime"
+            },
+            {
+              "label": { "en": "Next run", "de": "Nächster Lauf" },
+              "field": "/nextExecution",
+              "format": "datetime"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "actions": {
+    "rss_sync": {
+      "label": { "en": "Look for new releases", "de": "Nach neuen Releases suchen" },
+      "icon": "refresh-cw",
+      "risk": "change",
+      "request": { "method": "POST", "path": "/api/v3/command", "body": {"name": "RssSync"} }
+    },
+    "refresh": {
+      "label": { "en": "Refresh all series", "de": "Alle Serien aktualisieren" },
+      "icon": "refresh-cw",
+      "risk": "change",
+      "request": { "method": "POST", "path": "/api/v3/command", "body": {"name": "RefreshSeries"} }
+    },
+    "search_missing": {
+      "label": { "en": "Search for everything missing", "de": "Alles Fehlende suchen" },
+      "icon": "sparkles",
+      "risk": "change",
+      "request": { "method": "POST", "path": "/api/v3/command", "body": {"name": "MissingEpisodeSearch"} },
+      "confirm": {
+        "en": "Search all indexers for everything that is missing?",
+        "de": "Alle Indexer nach allem Fehlenden durchsuchen?"
+      }
+    },
+    "check_health": {
+      "label": { "en": "Check health", "de": "Zustand prüfen" },
+      "icon": "play",
+      "risk": "change",
+      "request": { "method": "POST", "path": "/api/v3/command", "body": {"name": "CheckHealth"} }
+    },
+    "backup": {
+      "label": { "en": "Back up now", "de": "Jetzt sichern" },
+      "icon": "archive",
+      "risk": "change",
+      "request": { "method": "POST", "path": "/api/v3/command", "body": {"name": "Backup"} }
+    },
+    "remove_download": {
+      "label": { "en": "Remove", "de": "Entfernen" },
+      "icon": "square",
+      "risk": "change",
+      "confirm": {
+        "en": "Remove this download, also from the download client?",
+        "de": "Diesen Download entfernen, auch aus dem Download-Programm?"
+      },
+      "request": { "method": "DELETE", "path": "/api/v3/queue/{id}?removeFromClient=true&blocklist=false" },
+      "params": { "id": {"kind": "number", "min": 1} }
+    },
+    "block_download": {
+      "label": { "en": "Block and search again", "de": "Sperren und neu suchen" },
+      "icon": "rotate-ccw",
+      "risk": "change",
+      "confirm": {
+        "en": "Remove this release, block it and look for another one?",
+        "de": "Dieses Release entfernen, sperren und ein anderes suchen?"
+      },
+      "request": {
+        "method": "DELETE",
+        "path": "/api/v3/queue/{id}?removeFromClient=true&blocklist=true&skipRedownload=false"
+      },
+      "params": { "id": {"kind": "number", "min": 1} }
+    }
+  },
+  "forms": {
+    "downloads": {
+      "title": { "en": "Finished downloads", "de": "Fertige Downloads" },
+      "load": "/api/v3/config/downloadclient",
+      "save": { "method": "PUT", "path": "/api/v3/config/downloadclient/1" },
+      "fields": [
+        {
+          "field": "/enableCompletedDownloadHandling",
+          "label": { "en": "Import finished downloads by itself", "de": "Fertige Downloads selbst importieren" },
+          "type": "bool"
+        },
+        {
+          "field": "/autoRedownloadFailed",
+          "label": { "en": "Search again after a failed download", "de": "Nach einem Fehlschlag neu suchen" },
+          "type": "bool"
+        }
+      ]
+    },
+    "files": {
+      "title": { "en": "Files", "de": "Dateien" },
+      "load": "/api/v3/config/mediamanagement",
+      "save": { "method": "PUT", "path": "/api/v3/config/mediamanagement/1" },
+      "fields": [
+        {
+          "field": "/recycleBinCleanupDays",
+          "label": {
+            "en": "Empty the recycle bin after (days, 0 = never)",
+            "de": "Papierkorb leeren nach (Tagen, 0 = nie)"
+          },
+          "type": "number",
+          "min": 0,
+          "max": 365
+        },
+        {
+          "field": "/minimumFreeSpaceWhenImporting",
+          "label": { "en": "Keep free on the disk when importing (MB)", "de": "Beim Import freihalten (MB)" },
+          "type": "number",
+          "min": 100,
+          "max": 1000000
+        },
+        {
+          "field": "/copyUsingHardlinks",
+          "label": { "en": "Use hardlinks instead of copies", "de": "Hardlinks statt Kopien" },
+          "type": "bool"
+        },
+        {
+          "field": "/deleteEmptyFolders",
+          "label": { "en": "Delete empty folders", "de": "Leere Ordner löschen" },
+          "type": "bool"
+        }
+      ]
+    }
+  }
+}

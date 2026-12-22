@@ -375,7 +375,7 @@ impl Default for Schedule {
 }
 
 impl Schedule {
-    fn validate(&mut self) -> Result<(), String> {
+    pub fn validate(&mut self) -> Result<(), String> {
         match self.mode.as_str() {
             "off" => {}
             "hours" => {

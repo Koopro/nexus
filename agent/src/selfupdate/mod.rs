@@ -11,6 +11,7 @@
 //!   can put foreign code on it.
 //! - The hub goes last and refreshes the archives it hands out to new machines.
 
+mod catalog;
 mod holds;
 pub mod install;
 pub mod verify;
@@ -42,6 +43,7 @@ use crate::{
     nodes::{LOCAL, Node},
     users::Role,
 };
+pub use catalog::SignedPlugins;
 use holds::Holds;
 use verify::PublicKey;
 
@@ -209,6 +211,8 @@ pub struct SelfUpdate {
     holds: RwLock<Holds>,
     /// One install or rollout at a time.
     busy: Arc<Mutex<()>>,
+    /// Hub: the plugin packages of the latest release, once someone asked for them.
+    plugins: Mutex<Option<SignedPlugins>>,
 }
 
 impl SelfUpdate {
@@ -231,7 +235,14 @@ impl SelfUpdate {
                 Holds::Ready(BTreeSet::new())
             }),
             busy: Arc::default(),
+            plugins: Mutex::default(),
         })
+    }
+
+    /// The version to update to, as of the last check.
+    pub async fn newer(&self) -> Option<String> {
+        let v = self.check.read().await.latest.as_ref()?.version.clone();
+        verify::is_newer(&verify::parse_version(&v)?, VERSION).then_some(v)
     }
 
     /// Hub: look for new releases in the background.
@@ -568,6 +579,7 @@ where
 pub fn hub_routes() -> Router<AppState> {
     Router::new()
         .route("/api/update", get(status))
+        .route("/api/plugin-catalog", get(catalog::get))
         .route("/api/update/check", post(check))
         .route("/api/update/apply", post(apply))
         .route("/api/update/holds/{id}", put(set_hold))
