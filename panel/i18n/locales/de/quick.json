@@ -1,0 +1,18 @@
+{
+  "quick": {
+    "title": "Direkt ausführen",
+    "restart": "{name} neu starten",
+    "start": "{name} starten",
+    "stop": "{name} stoppen",
+    "backup": "Backup {name} jetzt ausführen",
+    "run": "Ausführen",
+    "open": "Öffnen",
+    "failed": "Das hat nicht geklappt",
+    "done": {
+      "restart": "{name} wurde neu gestartet",
+      "start": "{name} läuft",
+      "stop": "{name} ist gestoppt",
+      "backup": "Backup {name} läuft"
+    }
+  }
+}

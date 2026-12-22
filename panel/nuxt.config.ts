@@ -24,8 +24,16 @@ export default defineNuxtConfig({
   app: {
     head: {
       title: 'Nexus',
-      meta: [{ name: 'viewport', content: 'width=device-width, initial-scale=1' }],
-      link: [{ rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
+      meta: [
+        { name: 'viewport', content: 'width=device-width, initial-scale=1' },
+        { name: 'apple-mobile-web-app-title', content: 'Nexus' },
+      ],
+      // The manifest makes "Add to Home Screen" open Nexus full screen, like an app.
+      link: [
+        { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
+        { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
+        { rel: 'manifest', href: '/manifest.webmanifest' },
+      ],
     },
   },
   ui: { fonts: false },

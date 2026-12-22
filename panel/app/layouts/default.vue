@@ -136,6 +136,7 @@ const userMenu = computed(() => [
   [{ label: t('nav.signOut'), icon: 'i-lucide-log-out', onSelect: () => logout() }],
 ])
 
+const { groups: quickGroups, pending: quickPending } = useQuickActions()
 const searchGroups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => [
   {
     id: 'machines',
@@ -159,6 +160,7 @@ const searchGroups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => [
       })),
     ),
   },
+  ...quickGroups.value,
   {
     id: 'actions',
     label: t('nav.actions'),
@@ -259,6 +261,7 @@ async function logout() {
     </UDashboardSidebar>
 
     <UDashboardSearch :groups="searchGroups" :placeholder="t('nav.searchPlaceholder')" />
+    <QuickActionConfirm v-model="quickPending" />
 
     <slot />
   </UDashboardGroup>

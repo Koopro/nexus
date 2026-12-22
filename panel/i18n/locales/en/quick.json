@@ -1,0 +1,18 @@
+{
+  "quick": {
+    "title": "Do it now",
+    "restart": "Restart {name}",
+    "start": "Start {name}",
+    "stop": "Stop {name}",
+    "backup": "Run backup {name} now",
+    "run": "Run",
+    "open": "Open",
+    "failed": "That did not work",
+    "done": {
+      "restart": "{name} was restarted",
+      "start": "{name} is running",
+      "stop": "{name} is stopped",
+      "backup": "Backup {name} is running"
+    }
+  }
+}
