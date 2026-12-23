@@ -184,7 +184,7 @@ fn read_slots(dir: &Path, now: u64, span: u64, step: u64) -> Vec<Slot> {
     }
     let from = (now - now % step).saturating_sub(span);
     let mut buckets: BTreeMap<u64, (Slot, f32)> = BTreeMap::new();
-    for s in bytes.chunks_exact(RECORD).map(Slot::decode) {
+    for s in bytes.as_chunks::<RECORD>().0.iter().map(|r| Slot::decode(r)) {
         if s.t == 0 || s.t < from || s.t > now {
             continue;
         }
