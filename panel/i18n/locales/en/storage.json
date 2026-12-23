@@ -1,7 +1,7 @@
 {
   "storage": {
     "title": "Storage",
-    "subtitle": "Docker usage on demand",
+    "subtitle": "space, disk health and Docker usage",
     "views": "Storage view",
     "mounts": "Filesystems",
     "docker": "Docker usage",
@@ -38,6 +38,49 @@
       "critical": "{n} filesystem is almost full | {n} filesystems are almost full",
       "none": "No storage data"
     },
-    "count": "{n} filesystem | {n} filesystems"
+    "count": "{n} filesystem | {n} filesystems",
+    "health": {
+      "tab": "Health",
+      "failing": "{n} disk needs attention now | {n} disks need attention now",
+      "warning": "{n} disk shows signs of wear | {n} disks show signs of wear",
+      "ok": "All disks are healthy",
+      "none": "No health values yet",
+      "hours": "ran for {when}",
+      "years": "{n} years",
+      "asleep": "sleeping, values from before",
+      "missing": "SMART values are missing on {names}",
+      "missingHint": "Install the smartmontools package there, for example with: sudo apt install smartmontools",
+      "unreachable": "No answer from {names}",
+      "note": "Read when you open this page, at most every 15 minutes. Sleeping disks are not woken. The Disk health alert tells you when something changes.",
+      "status": {
+        "ok": "Healthy",
+        "warning": "Worn",
+        "failing": "Failing",
+        "unknown": "Unknown"
+      },
+      "reason": {
+        "smart_failed": "The drive itself says it is failing. Copy your data off it now.",
+        "reallocated": "{n} broken sector was replaced | {n} broken sectors were replaced",
+        "pending": "{n} sector could not be read | {n} sectors could not be read",
+        "uncorrectable": "{n} sector can't be repaired | {n} sectors can't be repaired",
+        "nvme_critical": "The drive reports a critical problem. Copy your data off it now.",
+        "spare": "Only {n}% of its spare blocks are left",
+        "worn": "{n}% of its expected life is used",
+        "media_errors": "{n} read or write error so far | {n} read or write errors so far",
+        "unreadable": "No SMART values, for example because of a USB adapter or a virtual disk",
+        "raid_failed": "{n} drive in it failed | {n} drives in it failed",
+        "raid_degraded": "{n} drive is missing. Replace it soon. | {n} drives are missing. Replace them soon.",
+        "raid_rebuilding": "Rebuilding, {n}% done",
+        "raid_inactive": "The RAID is not running",
+        "pool_degraded": "The pool runs without its full redundancy",
+        "pool_faulted": "The pool is not available"
+      },
+      "asleepNew": "sleeping, not read yet"
+    },
+    "trend": {
+      "change": "{bytes} in {n} day | {bytes} in {n} days",
+      "steady": "No real change in {n} day | No real change in {n} days",
+      "full": "full in about {n} day | full in about {n} days"
+    }
   }
 }

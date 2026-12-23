@@ -190,6 +190,9 @@ pub struct SetPassword {
     #[serde(default)]
     username: Option<String>,
     password: String,
+    /// The panel's language, which messages are then written in too.
+    #[serde(default)]
+    language: Option<String>,
 }
 
 /// `POST /api/setup/password`: creates the first admin account and signs in.
@@ -279,6 +282,11 @@ async fn set_password_inner(state: &AppState, body: SetPassword, ip: Option<std:
         })
         .await?;
     *code = None;
+    if let Some(l) = &body.language
+        && let Err(e) = crate::monitor::api::store_language(state, l).await
+    {
+        tracing::warn!("message language not saved: {}", e.1);
+    }
     let _ = tokio::fs::remove_file(&setup.code_path).await;
     state
         .audit

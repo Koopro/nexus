@@ -1,0 +1,29 @@
+{
+  "git": {
+    "fromGit": "Aus Git",
+    "intro": "Nexus liest die Compose-Datei von dort, wenn du es willst. Es deployt nie von selbst.",
+    "url": "Repository",
+    "urlHelp": "Die https-Adresse. Geht mit GitHub, GitLab, Forgejo, Gitea und anderen.",
+    "path": "Compose-Datei",
+    "branch": "Branch",
+    "token": "Zugriffstoken",
+    "tokenHelp": "Den Token brauchst du nur für private Repositorys. Gib ihm Lesezugriff auf dieses eine Repository.",
+    "read": "Aus Git lesen",
+    "connect": "Mit Git verbinden",
+    "settings": "Git-Einstellungen",
+    "check": "Git prüfen",
+    "off": "Von Git trennen",
+    "same": "Nichts Neues in Git",
+    "sameText": "Commit {commit} hat die gleiche Compose-Datei.",
+    "unsaved": "Speichere oder verwirf zuerst deine Änderungen",
+    "failed": "Aus Git konnte nicht gelesen werden",
+    "loaded": "Commit {commit} ist im Editor",
+    "loadedText": "Noch ist nichts gespeichert oder deployt. Sieh es dir an und speichere dann wie gewohnt.",
+    "discard": "Verwerfen",
+    "edited": "weicht von Git ab",
+    "overEdits": "Es ersetzt Änderungen, die hier gemacht wurden und nicht in Git sind.",
+    "envKept": "Im Repository stehen andere Umgebungswerte. Deine bleiben.",
+    "relative": "Diese Datei nutzt Dateien neben sich",
+    "relativeText": "Nexus liest nur die Compose-Datei. Pfade wie ./config zeigen auf einen neuen, leeren Ordner auf dem Gerät."
+  }
+}

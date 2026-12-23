@@ -44,6 +44,7 @@ docker_manage = true   # create and edit containers, stacks, images, volumes, ne
 container_exec = true  # open consoles inside containers
 host_shell = false     # open a shell on this machine, as the user Nexus runs as
 power = false          # reboot and shut down this machine
+services = false       # list systemd services and restart them (docs/alerts.md)
 backup = true          # make and restore backups (volumes, stacks, folders, Nexus settings)
 plugins = true         # plugins: use apps like Home Assistant and Jellyfin from the panel (docs/plugins.md)
 database_browser = false  # hub only: browse and edit PostgreSQL/MongoDB records (docs/databases.md)

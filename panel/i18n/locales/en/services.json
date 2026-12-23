@@ -1,0 +1,23 @@
+{
+  "services": {
+    "title": "Services",
+    "fine": "No service failed",
+    "someFailed": "{n} service failed | {n} services failed",
+    "count": "{n} of {total} services run",
+    "showIdle": "Show stopped services",
+    "state": {
+      "active": "running",
+      "inactive": "stopped",
+      "failed": "failed",
+      "activating": "starting",
+      "deactivating": "stopping",
+      "reloading": "reloading"
+    },
+    "restart": "Restart {name}",
+    "confirm": "Restart {name}?",
+    "confirmText": "The service is gone for a moment. Whatever uses it may lose its connection.",
+    "restartNow": "Restart",
+    "restarted": "{name} was restarted",
+    "failed": "{name} could not be restarted"
+  }
+}

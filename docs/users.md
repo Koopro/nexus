@@ -55,6 +55,24 @@ signed in, with browser, address and last activity, and lets you end any of them
 password ends your other sessions; an admin setting a new password, disabling or deleting an
 account ends all of that person's sessions.
 
+## API keys
+
+For scripts and other dashboards, admins create keys under **Users → API keys**. A key has a name, the
+viewer or operator role, and an end date (at most one year). It is shown once; Nexus stores only a
+fingerprint of it in `data_dir/apikeys.json`. Send it with every request:
+
+```sh
+curl -H "Authorization: Bearer nxk_..." http://nexus.local:8790/api/nodes
+```
+
+A key can never act as an admin. It also can't change accounts, sign in or open consoles. What it
+changes is in the audit log under its name, and deleting it ends it at once.
+
+## Messages on a phone or browser
+
+Everyone can turn on messages for their own devices under **Account**; see
+[Phones and browsers](monitoring.md#phones-and-browsers). Deleting or disabling an account ends them.
+
 ## Audit log
 
 Admins see it under **Audit log**. It records sign-ins (also failed ones and recovery codes),
@@ -75,4 +93,6 @@ change made through the API with a panel session (method, path, result). Kept in
 | `POST /api/account/2fa/disable`, `/2fa/recovery` `{password}` | signed in |
 | `DELETE /api/account/sessions/{id}`, `POST /api/account/sessions/revoke-others` | signed in |
 | `GET/POST /api/users`, `PUT/DELETE /api/users/{id}`, `POST /api/users/{id}/reset-2fa`, `POST /api/users/{id}/sign-out` | admin |
+| `GET/POST /api/push`, `DELETE /api/push/{id}` | signed in, own devices |
+| `GET/POST /api/keys`, `DELETE /api/keys/{id}` | admin    |
 | `GET /api/audit?limit=&before=&user=`        | admin    |

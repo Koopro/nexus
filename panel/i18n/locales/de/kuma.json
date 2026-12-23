@@ -1,0 +1,27 @@
+{
+  "kuma": {
+    "open": "Aus Uptime Kuma importieren",
+    "title": "Aus Uptime Kuma importieren",
+    "intro": "Die Datei bleibt in diesem Browser. Du wählst aus, was dazukommt.",
+    "file": "Backup-Datei von Uptime Kuma 1",
+    "fileHelp": "In Uptime Kuma: Einstellungen, Backup, Exportieren.",
+    "paste": "Oder die Metriken von Uptime Kuma 2",
+    "pasteHelp": "Version 2 hat keinen Export. Öffne die Adresse mit /metrics am Ende und füge den ganzen Text hier ein. Intervalle und Suchwörter stehen nicht darin.",
+    "read": "Lesen",
+    "unreadable": "Das ist weder ein Backup noch die Metriken von Uptime Kuma.",
+    "none": "Nichts davon lässt sich übernehmen.",
+    "there": "schon in Nexus",
+    "machine": "Gerät, auf dem die Container laufen",
+    "add": "{n} Monitor hinzufügen | {n} Monitore hinzufügen",
+    "added": "{n} Monitor hinzugefügt | {n} Monitore hinzugefügt",
+    "failed": "{n} Monitor konnte nicht hinzugefügt werden | {n} Monitore konnten nicht hinzugefügt werden",
+    "skipped": "{n} wird nicht übernommen | {n} werden nicht übernommen",
+    "skip": {
+      "type": "diese Prüfung gibt es in Nexus nicht",
+      "cron": "lege in Nexus einen Cron-Check an und nutze dessen neue Adresse",
+      "upside": "meldet sich, wenn etwas antwortet, das macht Nexus nicht",
+      "login": "nutzt Anmeldung, Header oder Inhalt, das macht Nexus nicht",
+      "target": "Adresse oder Suchwort fehlt"
+    }
+  }
+}

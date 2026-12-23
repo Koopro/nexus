@@ -16,6 +16,8 @@ const defaults: Record<AlertMetric, { threshold: number; for_secs: number }> = {
   restarts: { threshold: 0, for_secs: 0 },
   newdevice: { threshold: 0, for_secs: 0 },
   plugin: { threshold: 0, for_secs: 0 },
+  health: { threshold: 0, for_secs: 0 },
+  service: { threshold: 0, for_secs: 0 },
 }
 
 const form = reactive<AlertRule>({
@@ -51,11 +53,11 @@ const notifierItems = computed(() => props.notifiers.map((n) => ({ value: n.id!,
 const unit = computed(() => (form.metric === 'temperature' ? '°C' : '%'))
 const max = computed(() => (form.metric === 'temperature' ? 150 : 100))
 const filterLabel = computed(() => t(`alerts.form.filter.${form.metric}`))
-const showFilter = computed(() => ['disk', 'temperature', 'container', 'restarts', 'plugin'].includes(form.metric))
+const showFilter = computed(() => ['disk', 'temperature', 'container', 'restarts', 'plugin', 'health', 'service'].includes(form.metric))
 // A new device is said once: there is nothing to wait out or repeat.
 const lasting = computed(() => form.metric !== 'newdevice')
-const FILTER_PLACEHOLDER: Partial<Record<AlertMetric, string>> = { disk: '/, /mnt/data', temperature: 'cpu_thermal', container: 'jellyfin, *-db', restarts: 'jellyfin, *-db', plugin: 'Jellyfin*' }
-const note = computed(() => (['restarts', 'newdevice', 'plugin'].includes(form.metric) ? t(`alerts.form.note.${form.metric}`) : undefined))
+const FILTER_PLACEHOLDER: Partial<Record<AlertMetric, string>> = { disk: '/, /mnt/data', temperature: 'cpu_thermal', container: 'jellyfin, *-db', restarts: 'jellyfin, *-db', plugin: 'Jellyfin*', health: 'sda, md*', service: 'nginx, *-backup' }
+const note = computed(() => (['restarts', 'newdevice', 'plugin', 'health', 'service'].includes(form.metric) ? t(`alerts.form.note.${form.metric}`) : undefined))
 
 const saving = ref(false)
 async function submit() {

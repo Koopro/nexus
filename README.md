@@ -36,14 +36,14 @@ machine and a web panel on one of them, and it needs less memory than any one of
   <tr>
     <td width="50%" valign="top">
       <img src="docs/assets/icons/gauge.svg" width="22" align="left">&nbsp;<b>Live stats</b><br>
-      CPU, memory, network, disks and temperatures per machine, with ten minutes of history.
+      CPU, memory, network, disks and temperatures per machine, live and over the last 30 days.
       Problems such as a full disk or a crashed container show up first on the overview.
     </td>
     <td width="50%" valign="top">
       <img src="docs/assets/icons/container.svg" width="22" align="left">&nbsp;<b>Docker</b><br>
       Start, stop, edit and update containers, read logs, open a console. Compose stacks, built
-      by hand or visually and compared with what is running, images with Docker Hub search,
-      volumes and networks. Takes over stacks you started with Portainer.
+      by hand, visually or <a href="docs/docker.md#stacks-from-git">from Git</a> and compared with what is running, images with Docker Hub search
+      and a <a href="docs/docker.md#security-check">security check</a>, volumes and networks. Takes over stacks you started with Portainer.
     </td>
   </tr>
   <tr>
@@ -52,13 +52,15 @@ machine and a web panel on one of them, and it needs less memory than any one of
       HTTP, TCP, ping, DNS and container checks, <a href="docs/cron-checks.md">Cronjob check-ins</a>,
       planned or <a href="docs/monitoring.md#maintenance">quick maintenance</a> and public status
       pages. A <a href="docs/monitoring.md#watch-a-nexus-hub-from-a-second-hub">second hub</a> can
-      watch the main one.
+      watch the main one. <a href="docs/monitoring.md#coming-from-uptime-kuma">Imports</a> your
+      Uptime Kuma monitors.
     </td>
     <td valign="top">
       <img src="docs/assets/icons/bell.svg" width="22" align="left">&nbsp;<b>Alerts</b><br>
-      High CPU, full disks, hot Pis, machines that go offline, containers that stop or
-      keep restarting, new devices on your network. Sent via ntfy, Discord, Telegram, Gotify, email
-      or webhook, plus a <a href="docs/alerts.md#weekly-report">weekly report</a>. <a href="docs/alerts.md#group-linked-alerts">Group</a>
+      High CPU, full or <a href="docs/storage.md#health">failing disks</a>, hot Pis, machines that go offline, containers that stop or
+      keep restarting, <a href="docs/alerts.md#disks-and-system-services">system services</a> that fail, new devices on your network. Sent
+      <a href="docs/monitoring.md#phones-and-browsers">to your phone</a>, ntfy, Discord, Telegram, Gotify, email
+      or webhook, in English or German, plus a <a href="docs/alerts.md#weekly-report">weekly report</a>. <a href="docs/alerts.md#group-linked-alerts">Group</a>
       linked alerts, <a href="docs/alerts.md#saved-alert-views">save views</a> and
       <a href="docs/alerts.md#acknowledge-an-active-alert">take on an incident</a> without muting it.
     </td>
@@ -99,9 +101,10 @@ machine and a web panel on one of them, and it needs less memory than any one of
       Home Assistant, as a plugin. Restart, install updates and back up from Nexus.
     </td>
     <td valign="top">
-      <img src="docs/assets/icons/power.svg" width="22" align="left">&nbsp;<b>Wake-on-LAN</b><br>
+      <img src="docs/assets/icons/power.svg" width="22" align="left">&nbsp;<b>Wake-on-LAN and power cuts</b><br>
       Switch on sleeping PCs, servers and NAS boxes with one click or on a weekly schedule, from
-      any network a Nexus machine is in.
+      any network a Nexus machine is in. In a <a href="docs/power-cut.md">power cut</a>, Nexus shuts them
+      down in order before the UPS is empty.
     </td>
   </tr>
   <tr>
@@ -126,7 +129,8 @@ machine and a web panel on one of them, and it needs less memory than any one of
     </td>
     <td valign="top">
       <img src="docs/assets/icons/hard-drive.svg" width="22" align="left">&nbsp;<b>Storage and timeline</b><br>
-      Free space on every machine with nearly full disks first, and a timeline per machine of
+      Free space on every machine with nearly full disks first, when a disk will be full, the health
+      of drives, RAID and ZFS, and a timeline per machine of
       alerts, updates and backups. <a href="docs/service-passport.md">Service info</a> shows a
       container's volumes, backups and dependencies.
     </td>
@@ -135,7 +139,8 @@ machine and a web panel on one of them, and it needs less memory than any one of
     <td valign="top">
       <img src="docs/assets/icons/users.svg" width="22" align="left">&nbsp;<b>Users and 2FA</b><br>
       Accounts for everyone in the house, with viewer, operator and admin roles, two-factor
-      sign-in and an audit log of who changed what.
+      sign-in and an audit log of who changed what. <a href="docs/users.md#api-keys">API keys</a> for
+      scripts, limited and with an end date.
     </td>
     <td valign="top">
       <img src="docs/assets/icons/languages.svg" width="22" align="left">&nbsp;<b>Yours to adjust</b><br>
@@ -159,7 +164,7 @@ machine and a web panel on one of them, and it needs less memory than any one of
 </p>
 
 The sidebar is grouped by what you do: the overview and start page on top, then *Monitoring*
-(monitors, alerts), *Tools* (databases, storage, backups, network map, Wake-on-LAN, plugins) and your
+(monitors, alerts), *Tools* (databases, storage, backups, network map, Wake-on-LAN, power cut, plugins) and your
 machines. Admin pages fold into *Administration*; your account, look, language and sign-out sit
 behind your name at the bottom. <kbd>Ctrl</kbd> <kbd>K</kbd> jumps
 anywhere and also restarts a container or runs a backup.
@@ -245,12 +250,14 @@ Downloads are checked against `SHA256SUMS`.
 ## Opt-in extras
 
 Everything here stays out of the way until you use it. The two that touch database contents are
-off until you switch them on in `[features]` of the hub's `nexus.toml`.
+off until you switch them on in `[features]` of the hub's `nexus.toml`, and so are system services on
+each machine.
 
 | | |
 | --- | --- |
 | [Database browser](docs/databases.md) | `database_browser = true`. Admins only, over HTTPS or loopback, with a separate restricted database account. Reads pages of rows or documents and edits single fields; no SQL console, inserts or deletes. The password is never stored. |
 | [Restore drill](docs/restore-drill.md) | `restore_drill = true`. Restores a PostgreSQL or MongoDB volume backup into an isolated copy and checks it, without touching the live database. |
+| [System services](docs/alerts.md#disks-and-system-services) | `services = true` on a machine. Lists its systemd services, alerts when one fails, and lets operators restart it. |
 | [Visual Compose builder](docs/compose-workspace.md) | Assemble services, save a draft that doesn't start, review the change before deploying. |
 | [Service runbooks](docs/service-passport.md) | Plain-text troubleshooting notes, links and a checklist per service. |
 | [Diagnostic export](docs/diagnostic-summary.md) | A small redacted JSON file per machine: no host names, addresses, tokens or accounts. You see the exact bytes before downloading. |
@@ -288,7 +295,7 @@ reach the browser. Logs and consoles stream over WebSockets along the same path.
 
 Nexus can run commands on your machines, so treat it like SSH: keep it on your LAN or behind a
 VPN (the panel sets up Tailscale for you), and don't forward its port to the internet. Host shell and
-reboot stay off until you turn them on, and so do the database browser and restore drill.
+reboot stay off until you turn them on, and so do system services, the database browser and restore drill.
 Nexus runs as root and talks to the Docker socket, so give admin and operator roles only to
 people you would give SSH. Sign-in supports two-factor codes and is rate-limited,
 the panel only accepts changes from its own origin and runs under a strict
@@ -300,10 +307,10 @@ and every setting are in [docs/configuration.md](docs/configuration.md).
 | | |
 | --- | --- |
 | [Configuration and security](docs/configuration.md) | every setting in `nexus.toml`, hardening |
-| [Users, roles and 2FA](docs/users.md) | accounts, roles, two-factor sign-in, audit log |
+| [Users, roles and 2FA](docs/users.md) | accounts, roles, two-factor sign-in, API keys, audit log |
 | [Remote access](docs/remote-access.md) | Nexus from outside your home, rented servers |
 | [Apps](docs/apps.md) | installing apps in one click, folders, passwords, removing |
-| [Docker](docs/docker.md) | stacks, images, networks, moving off Portainer, live stack logs |
+| [Docker](docs/docker.md) | stacks, stacks from Git, images and their security check, networks, moving off Portainer, live stack logs |
 | [Compose workspace](docs/compose-workspace.md) | optional visual drafts, scoped review, read-only live comparison and image discovery |
 | [Service passports](docs/service-passport.md) | direct service dependencies, volume backup plans, operator notes and optional runbooks |
 | [Databases](docs/databases.md) | private PostgreSQL and MongoDB stacks, inventory, browsing and record editing |
@@ -313,12 +320,13 @@ and every setting are in [docs/configuration.md](docs/configuration.md).
 | [Diagnostic export](docs/diagnostic-summary.md) | exact local preview and redacted download |
 | [Plugins](docs/plugins.md) | Home Assistant, Jellyfin, Sonarr, Immich and other apps in Nexus; security; writing a package |
 | [Cronjob checks](docs/cron-checks.md) | optional authenticated completion signals and late-job alerts |
-| [Uptime monitoring](docs/monitoring.md) | checks, notifications, maintenance, status pages |
-| [Device alerts](docs/alerts.md) | CPU, memory, disk, temperature, offline, restart and network rules, weekly report |
-| [Storage](docs/storage.md) | machine filesystems, disk pressure and on-demand Docker usage |
+| [Uptime monitoring](docs/monitoring.md) | checks, notifications, messages on your phone, maintenance, status pages, Uptime Kuma import |
+| [Device alerts](docs/alerts.md) | CPU, memory, disk, temperature, offline, restart, disk health, service and network rules, language, weekly report |
+| [Storage](docs/storage.md) | free space, when a disk will be full, health of drives, RAID and ZFS, Docker usage |
 | [Backups](docs/backups.md) | plans, destinations, encryption, backup freshness, volume coverage, and a review before restoring |
 | [Home Assistant](docs/homeassistant.md) | the Home Assistant plugin, moving from the built-in page |
 | [Wake-on-LAN](docs/wake-on-lan.md) | devices, schedules, waking across networks |
+| [Power cut](docs/power-cut.md) | UPS through NUT, shutting machines down in order |
 | [Network map](docs/network-map.md) | how devices and switch ports are found |
 | [Updating Nexus](docs/updating.md) | self-update, signing releases |
 | [API](docs/api.md) | HTTP and WebSocket routes |

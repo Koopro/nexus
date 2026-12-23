@@ -1,0 +1,15 @@
+{
+  "keys": {
+    "title": "API keys",
+    "intro": "For scripts and other dashboards. A key can look or start and stop things, but never manage users, machines or passwords.",
+    "add": "Add API key",
+    "create": "Create key",
+    "example": "e.g. Home Assistant",
+    "days": "Works for",
+    "once": "Copy the key now. Nexus stores only a fingerprint of it and can't show it again.",
+    "how": "Send it with every request to this address:",
+    "ends": "works until {date}",
+    "ended": "ended on {date}",
+    "used": "last used {when}"
+  }
+}

@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0-alpha.7 (2026-12-22)
+## 1.0.0-alpha.7 (2026-12-23)
 
 - **Apps in one click:** the new *Apps* page installs Jellyfin, Immich, Nextcloud, Home Assistant,
   Paperless-ngx, Audiobookshelf, Navidrome, FreshRSS, Stirling PDF and a Minecraft server. It asks
@@ -19,8 +19,37 @@
   the hub itself has a public address, and `sudo nexusctl private` does it later.
 - **Simple view:** choose it during setup or in the menu behind your name. It shows only the pages
   you need day to day and explains problems and what to do in plain words.
-- The panel no longer ships the extended Latin letters of its code font (14 KB); the system's font
-  shows those.
+- **Disk health:** *Storage → Health* shows the SMART values of every drive, software RAID and ZFS
+  pools in plain words, and a new alert reports a drive that starts to fail. Sleeping disks are not
+  woken. SMART needs `smartmontools` on the machine.
+- **History:** a machine's charts go back 24 hours, 7 days or 30 days, with averages and peaks. The
+  storage page shows how each disk fills up and when it will be full. All of it takes about 270 KB
+  per machine and survives a restart. It replaces the *Storage trend* that only watched while the
+  page was open.
+- **Messages on your phone:** turn them on under *Account* and alerts reach the phone or browser
+  while Nexus is closed, without an extra app or account. They are encrypted for that one device.
+  Browsers allow this only over https; docs/monitoring.md shows how to get it with Tailscale.
+- **Messages in German or English:** alerts, the weekly report and backup and update notices follow
+  one language setting under *Monitors → Notifications*.
+- **API keys:** scripts and other dashboards get their own key that can look, or also start and stop
+  things, and that ends by itself. A machine's token, which can do everything, is no longer needed
+  for that.
+- **Import from Uptime Kuma:** reads the backup file of version 1 or the metrics page of version 2,
+  shows what it found and adds what you pick. It lists what it can't take over.
+- **System services:** see which systemd services run on a machine, get an alert when one fails and
+  restart it. Off until `services = true` in that machine's `nexus.toml`.
+- **Clean shutdown in a power cut:** Nexus reads a battery (UPS) from a NUT server, such as the one
+  in a Synology or QNAP, and shuts your machines down in the order you choose, the hub last. It
+  stops when the power comes back. Losing contact with the UPS never shuts anything down.
+- **Stacks from Git:** read a stack's compose file from a repository, look at what changed, then
+  save and deploy as usual. Nothing deploys on its own and local edits are never replaced silently.
+- **Security check for images:** one click looks for known security holes with Trivy, says what a
+  newer version fixes and whether the system inside the image still gets updates. The first check
+  needs 2 to 4 GB of disk space.
+- Existing hubs add the two new alert rules (*Disk health*, *System service failed*) by hand under
+  *Alerts*.
+- The program is smaller in spite of all this: less used parts are built for size instead of speed.
+  The panel's icons and fonts take less space too.
 - Fixed: *What's new* on the Nexus updates page shows the release notes with their formatting
   (headings, lists, bold, code, links) instead of raw Markdown. HTML in the notes stays plain
   text, images are not loaded and only https links can be clicked.

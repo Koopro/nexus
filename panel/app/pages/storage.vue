@@ -1,14 +1,12 @@
 <script setup lang="ts">
 import type { DockerUsage } from '~/composables/docker'
 import { diskCapacity, dockerStorageBytes } from '~/utils/storage'
-import { MAX_TREND_DISKS, observedStorageTrend, updateStorageTrend } from '~/utils/storageTrend'
-import type { StorageTrendState } from '~/utils/storageTrend'
 
 const { t } = useI18n()
 const { list } = useFleet()
 const { nodes } = useNodes()
 
-const normalView = ref<'mounts' | 'docker'>('mounts')
+const normalView = ref<'mounts' | 'health' | 'docker'>('mounts')
 const machine = ref('all')
 const attentionOnly = ref(false)
 
@@ -29,26 +27,32 @@ const allDisks = computed(() => selectedFleet.value.flatMap(s => {
     return capacity ? [{ key: JSON.stringify([s.node.id, disk.mount, disk.name]), node: s.node, disk, ...capacity }] : []
   })
 }).sort((a, b) => b.percent - a.percent || a.node.name.localeCompare(b.node.name) || a.disk.mount.localeCompare(b.disk.mount)))
-const trendEnabled = ref(false)
-const trendState = shallowRef<StorageTrendState>(new Map())
-const tabVisible = ref(true)
-function updateTabVisibility() {
-  tabVisible.value = document.visibilityState === 'visible'
+
+// Every machine writes down how full its disks are, four times a day.
+interface Trend { mount: string; days: number; delta: number; full_in: number | null }
+const trends = ref<Record<string, Trend[]>>({})
+watch(
+  () => selectedFleet.value.filter(s => !s.loading && !s.error).map(s => s.node.id).join(),
+  () => {
+    for (const s of selectedFleet.value) {
+      if (s.loading || s.error || s.node.id in trends.value) continue
+      trends.value[s.node.id] = []
+      api<Trend[]>(nodePath(s.node.id, 'storage/trend')).then(r => (trends.value[s.node.id] = r)).catch(() => {})
+    }
+  },
+  { immediate: true },
+)
+function trendOf(node: string, mount: string, total: number) {
+  const r = trends.value[node]?.find(x => x.mount === mount)
+  if (!r) return null
+  // Less than half a percent is noise.
+  const steady = Math.abs(r.delta) < total / 200
+  const text = steady ? t('storage.trend.steady', r.days) : t('storage.trend.change', { bytes: `${r.delta > 0 ? '+' : '−'}${formatBytes(Math.abs(r.delta))}`, n: r.days }, r.days)
+  const full = r.full_in !== null ? t('storage.trend.full', Math.max(1, r.full_in)) : ''
+  return { text: full ? `${text}, ${full}` : text, soon: r.full_in !== null && r.full_in <= 30 }
 }
-onMounted(() => {
-  updateTabVisibility()
-  document.addEventListener('visibilitychange', updateTabVisibility)
-})
-onBeforeUnmount(() => document.removeEventListener('visibilitychange', updateTabVisibility))
-watch([trendEnabled, tabVisible, normalView, selectedFleet], ([enabled, shown, view, machines]) => {
-  trendState.value = enabled && shown && view === 'mounts'
-    ? updateStorageTrend(trendState.value, machines.flatMap(s => !s.loading && !s.error && s.system && s.seenAt !== null ? [{
-      id: s.node.id, timestamp: s.system.timestamp, uptime: s.system.uptime_secs, observedAt: s.seenAt, disks: s.system.disks,
-    }] : []), Date.now())
-    : new Map()
-}, { flush: 'sync' })
 const visible = computed(() => allDisks.value.filter(d => !attentionOnly.value || d.level !== 'normal').map(d => ({
-  ...d, trend: trendEnabled.value ? observedStorageTrend(trendState.value, d.node.id, d.disk) : null,
+  ...d, trend: trendOf(d.node.id, d.disk.mount, d.disk.total),
 })))
 const critical = computed(() => allDisks.value.filter(d => d.level === 'critical').length)
 const warning = computed(() => allDisks.value.filter(d => d.level === 'warning').length)
@@ -56,7 +60,7 @@ const headline = computed(() => !allDisks.value.length
   ? t(loading.value ? 'common.loading' : 'storage.headline.none')
   : critical.value ? t('storage.headline.critical', critical.value) : warning.value ? t('storage.headline.warning', warning.value) : t('storage.headline.ok'))
 const tone = computed(() => !allDisks.value.length ? (loading.value ? 'loading' : 'idle') : critical.value ? 'error' : warning.value ? 'warning' : 'ok')
-const views = computed(() => [{ label: t('storage.mounts'), value: 'mounts' }, { label: t('storage.docker'), value: 'docker' }])
+const views = computed(() => [{ label: t('storage.mounts'), value: 'mounts' }, { label: t('storage.health.tab'), value: 'health' }, { label: t('storage.docker'), value: 'docker' }])
 
 const readyNodes = computed(() => list.value
   .filter(s => !s.loading && !!s.system && !s.error && s.containers !== null && !s.containersUnavailable)
@@ -129,16 +133,9 @@ const barColors = { normal: 'bg-inverted/65', warning: 'bg-warning', critical: '
         </div>
 
         <template v-if="normalView === 'mounts'">
-          <div class="space-y-2">
-            <div class="flex flex-wrap items-center gap-x-5 gap-y-3">
-              <USelect v-model="machine" :items="machineItems" icon="i-lucide-server" :aria-label="t('storage.machineFilter')" />
-              <USwitch v-model="attentionOnly" :label="t('storage.onlyAttention')" />
-              <USwitch v-model="trendEnabled" :label="t('storageTrend.observe')" />
-            </div>
-            <p v-if="trendEnabled" class="text-xs text-muted">
-              {{ t('storageTrend.description') }}
-              <template v-if="allDisks.length > MAX_TREND_DISKS">{{ t('storageTrend.limit', { n: MAX_TREND_DISKS }) }}</template>
-            </p>
+          <div class="flex flex-wrap items-center gap-x-5 gap-y-3">
+            <USelect v-model="machine" :items="machineItems" icon="i-lucide-server" :aria-label="t('storage.machineFilter')" />
+            <USwitch v-model="attentionOnly" :label="t('storage.onlyAttention')" />
           </div>
 
           <UAlert v-if="nodeUnknown" color="warning" variant="subtle" icon="i-lucide-circle-alert" :title="t('storage.unavailableCount', nodeUnknown)" />
@@ -151,11 +148,7 @@ const barColors = { normal: 'bg-inverted/65', warning: 'bg-warning', critical: '
               <div class="min-w-0">
                 <NuxtLink :to="`/nodes/${encodeURIComponent(entry.node.id)}`" class="block truncate font-medium hover:text-primary" :title="entry.disk.mount">{{ diskName(entry.disk.mount) }}</NuxtLink>
                 <p class="truncate text-xs text-muted">{{ entry.node.name }}<template v-if="entry.disk.fs"> · {{ entry.disk.fs }}</template></p>
-                <p v-if="trendEnabled" class="mt-1 flex items-start gap-1 text-xs" :class="entry.trend?.direction === 'growing' ? 'text-warning' : 'text-muted'">
-                  <UIcon v-if="entry.trend?.direction === 'growing'" name="i-lucide-trending-up" class="size-3.5 shrink-0" />
-                  <UIcon v-else-if="entry.trend?.direction === 'shrinking'" name="i-lucide-trending-down" class="size-3.5 shrink-0" />
-                  <span>{{ entry.disk.removable ? t('storageTrend.removable') : entry.trend ? t(`storageTrend.${entry.trend.direction}`, { bytes: formatBytes(Math.abs(entry.trend.delta)), minutes: entry.trend.minutes }) : t('storageTrend.insufficient') }}</span>
-                </p>
+                <p v-if="entry.trend" class="text-xs" :class="entry.trend.soon ? 'text-warning' : 'text-muted'">{{ entry.trend.text }}</p>
               </div>
               <div class="col-span-3 row-start-2 min-w-0 sm:col-span-1 sm:row-start-auto">
                 <div class="mb-1.5 flex flex-wrap items-center justify-between gap-1 text-xs text-muted">
@@ -175,6 +168,11 @@ const barColors = { normal: 'bg-inverted/65', warning: 'bg-warning', critical: '
             {{ t(attentionOnly && allDisks.length ? 'storage.noPressure' : 'storage.noMounts') }}
           </p>
           <p class="text-xs text-muted">{{ t('storage.mountNote') }}</p>
+        </template>
+
+        <template v-else-if="normalView === 'health'">
+          <USelect v-model="machine" :items="machineItems" icon="i-lucide-server" :aria-label="t('storage.machineFilter')" />
+          <LazyStorageHealth :machines="selectedFleet.map(s => ({ id: s.node.id, name: s.node.name }))" />
         </template>
 
         <section v-else class="space-y-4 rounded-xl border border-default p-4 sm:p-5">

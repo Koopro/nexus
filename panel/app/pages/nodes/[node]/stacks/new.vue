@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { GitCompose, GitSource } from '~/composables/docker'
 import { databaseCompose, type DatabaseEngine } from '~/utils/databaseTemplates'
 
 definePageMeta({ role: 'operator' })
@@ -13,11 +14,21 @@ const name = ref('')
 const compose = ref('')
 const env = ref('')
 const requested = route.query.template
-const template = ref<DatabaseEngine | 'custom'>(requested === 'postgresql' || requested === 'mongodb' ? requested : 'custom')
+const template = ref<DatabaseEngine | 'custom' | 'git'>(requested === 'postgresql' || requested === 'mongodb' ? requested : 'custom')
 const fromDatabases = route.query.from === 'databases'
 const back = computed(() => fromDatabases ? '/databases' : `/nodes/${node.value}/stacks`)
-const templates = ['custom', 'postgresql', 'mongodb'] as const
-const generated = computed(() => template.value === 'custom' ? null : databaseCompose(template.value))
+const templates = ['custom', 'git', 'postgresql', 'mongodb'] as const
+const generated = computed(() => template.value === 'custom' || template.value === 'git' ? null : databaseCompose(template.value))
+const git = ref<GitSource | null>(null)
+const relative = ref(false)
+function fromGit(file: GitCompose, source: GitSource) {
+  git.value = source
+  relative.value = file.relative
+  compose.value = file.compose
+  env.value = file.env
+  // "media/compose.yaml" is most likely the media stack.
+  name.value ||= (file.path.split('/').at(-2) ?? source.url.split('/').at(-1)!.replace(/\.git$/, '')).toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^[-_]+/, '').slice(0, 63)
+}
 const editorMode = ref<'yaml' | 'visual'>('yaml')
 const visual = ref('')
 const visualActive = computed(() => template.value === 'custom' && editorMode.value === 'visual')
@@ -43,7 +54,7 @@ async function submit() {
   try {
     const res = await api<{ name: string; job: string | null }>(nodePath(node.value, 'stacks'), {
       method: 'POST',
-      body: { name: name.value, compose: payload.value, env: generated.value === null && !visualActive.value ? env.value : '', deploy: !visualActive.value && deploy.value },
+      body: { name: name.value, compose: payload.value, env: generated.value === null && !visualActive.value ? env.value : '', deploy: !visualActive.value && deploy.value, git: template.value === 'git' ? git.value : undefined },
     })
     created.value = res.name
     if (res.job) {
@@ -92,7 +103,7 @@ watch(runner.open, (o) => {
               :variant="template === choice ? 'subtle' : 'outline'"
               :color="template === choice ? 'primary' : 'neutral'"
               :aria-pressed="template === choice"
-              :label="t(`databases.databaseTemplates.${choice}`)"
+              :label="choice === 'git' ? t('git.fromGit') : t(`databases.databaseTemplates.${choice}`)"
               @click="template = choice"
             />
           </div>
@@ -104,8 +115,12 @@ watch(runner.open, (o) => {
             <UTextarea :model-value="generated" readonly :rows="12" class="w-full font-mono" />
           </UFormField>
         </template>
-        <template v-if="generated === null">
-          <div class="space-y-2">
+        <template v-if="template === 'git'">
+          <LazyGitSource :node="node" @loaded="fromGit" />
+          <UAlert v-if="git && relative" color="warning" variant="subtle" icon="i-lucide-triangle-alert" :title="t('git.relative')" :description="t('git.relativeText')" />
+        </template>
+        <template v-if="generated === null && (template !== 'git' || git)">
+          <div v-if="template !== 'git'" class="space-y-2">
             <div class="flex flex-wrap gap-2">
               <UButton type="button" icon="i-lucide-code-xml" :label="t('composeBuilder.visual.yaml')" :aria-pressed="!visualActive" :variant="visualActive ? 'outline' : 'subtle'" :color="visualActive ? 'neutral' : 'primary'" @click="switchMode('yaml')" />
               <UButton type="button" icon="i-lucide-layout-template" :label="t('composeBuilder.visual.mode')" :aria-pressed="visualActive" :variant="visualActive ? 'subtle' : 'outline'" :color="visualActive ? 'primary' : 'neutral'" @click="switchMode('visual')" />

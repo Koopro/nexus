@@ -56,7 +56,7 @@ export interface MonitorDetail extends Monitor {
   events?: { time: number; status: 'up' | 'down'; message: string }[]
 }
 
-export type NotifierType = 'ntfy' | 'discord' | 'telegram' | 'gotify' | 'email' | 'webhook'
+export type NotifierType = 'ntfy' | 'discord' | 'telegram' | 'gotify' | 'email' | 'webhook' | 'push'
 export interface Notifier {
   id?: string
   name: string

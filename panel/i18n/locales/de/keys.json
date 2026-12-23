@@ -1,0 +1,15 @@
+{
+  "keys": {
+    "title": "API-Schlüssel",
+    "intro": "Für Skripte und andere Dashboards. Ein Schlüssel darf ansehen oder Dinge starten und stoppen, aber nie Benutzer, Geräte oder Passwörter verwalten.",
+    "add": "API-Schlüssel hinzufügen",
+    "create": "Schlüssel erstellen",
+    "example": "z. B. Home Assistant",
+    "days": "Gilt für",
+    "once": "Kopiere den Schlüssel jetzt. Nexus speichert nur einen Fingerabdruck davon und kann ihn nicht noch einmal zeigen.",
+    "how": "Schicke ihn bei jeder Anfrage an diese Adresse mit:",
+    "ends": "gilt bis {date}",
+    "ended": "abgelaufen am {date}",
+    "used": "zuletzt benutzt {when}"
+  }
+}

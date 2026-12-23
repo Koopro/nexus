@@ -70,6 +70,7 @@ const tools = computed<NavigationMenuItem[]>(() => [
     : [
         { label: t('nav.networkMap'), icon: 'i-lucide-network', to: '/network' },
         { label: t('wake.nav'), icon: 'i-lucide-sunrise', to: '/wake' },
+        ...(can('admin') ? [{ label: t('ups.title'), icon: 'i-lucide-battery-charging', to: '/ups' }] : []),
         { label: t('plugins.nav'), icon: 'i-lucide-puzzle', to: '/plugins' },
       ]),
 ])
@@ -191,6 +192,7 @@ const searchGroups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => [
         ? [
             { label: t('nav.addMachine'), icon: 'i-lucide-plus', to: '/settings' },
             { label: t('remote.title'), icon: 'i-lucide-globe', to: '/remote' },
+            { label: t('ups.title'), icon: 'i-lucide-battery-charging', to: '/ups' },
             { label: t('nav.setupGuide'), icon: 'i-lucide-list-checks', to: '/setup' },
             { label: t('users.title'), icon: 'i-lucide-users', to: '/users' },
             { label: t('audit.title'), icon: 'i-lucide-scroll-text', to: '/audit' },

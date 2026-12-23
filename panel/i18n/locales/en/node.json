@@ -62,6 +62,16 @@
       "connect": "Connect",
       "reconnect": "Reconnect",
       "disconnect": "Disconnect"
+    },
+    "history": {
+      "label": "Period",
+      "live": "Live",
+      "day": "24 hours",
+      "week": "7 days",
+      "month": "30 days",
+      "peak": "Peak",
+      "empty": "No values from this time yet",
+      "collecting": "Collecting data…"
     }
   }
 }

@@ -25,7 +25,7 @@ use bollard::{
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use super::{JobLog, compose, docker, jobs, manage};
+use super::{JobLog, compose, docker, git, jobs, manage};
 use crate::{
     AppState,
     error::{AppError, AppResult},
@@ -53,6 +53,9 @@ struct Meta {
     adopted_from: Option<String>,
     /// Last successful deploy.
     deployed: Option<u64>,
+    /// The Git repository its compose file is taken from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    git: Option<git::Source>,
 }
 
 fn now() -> u64 {
@@ -290,7 +293,7 @@ async fn read_env_near(dir: &FsPath) -> String {
 }
 
 /// Whether a compose file mounts paths relative to its folder.
-fn uses_relative_paths(compose: &str) -> bool {
+pub fn uses_relative_paths(compose: &str) -> bool {
     compose.lines().any(|l| {
         let t = l.trim_start().trim_start_matches("- ").trim_start_matches(['"', '\'']);
         t.starts_with("./")
@@ -361,6 +364,7 @@ pub async fn get(State(state): State<AppState>, Path(name): Path<String>) -> App
             "adopted_from": meta.adopted_from,
             "updated": meta.updated,
             "deployed": meta.deployed,
+            "git": meta.git.as_ref().map(|g| g.view(&compose)),
             "job": state.manage.jobs.running_for(&format!("stack:{name}")),
         })));
     }
@@ -401,6 +405,17 @@ pub struct StackInput {
     /// With `deploy`: pull images even if they are already here.
     #[serde(default)]
     pull: bool,
+    /// Where the file was taken from. Left out: stays as it is.
+    #[serde(default)]
+    git: Option<git::Source>,
+    /// The stack no longer follows its repository.
+    #[serde(default)]
+    git_off: bool,
+}
+
+/// The stored repository of a stack, with its token.
+pub async fn git_source(state: &AppState, name: &str) -> AppResult<Option<git::Source>> {
+    Ok(Stored::new(state, checked_name(name)?).meta().await.git)
 }
 
 fn check_files(input: &StackInput) -> AppResult<()> {
@@ -422,6 +437,11 @@ async fn store(state: &AppState, name: &str, input: &StackInput, new: bool) -> A
     let stored = Stored::new(state, name);
     if new && stored.exists() {
         return Err(AppError::bad_request(format!("A stack named {name} already exists")));
+    }
+    let mut source = input.git.clone();
+    if let Some(s) = &mut source {
+        s.keep_token(stored.meta().await.git.as_ref())
+            .map_err(AppError::bad_request)?;
     }
     let previous = if stored.exists() {
         Some((
@@ -450,6 +470,11 @@ async fn store(state: &AppState, name: &str, input: &StackInput, new: bool) -> A
         meta.created = t;
     }
     meta.updated = t;
+    if input.git_off {
+        meta.git = None;
+    } else if source.is_some() {
+        meta.git = source;
+    }
     stored.save_meta(&meta).await?;
     Ok(())
 }
@@ -527,6 +552,7 @@ pub async fn adopt(State(state): State<AppState>, Path(name): Path<String>) -> A
         project_dir: relative.then(|| dir.clone()),
         adopted_from: Some(file.display().to_string()),
         deployed: None,
+        git: None,
     };
     stored.save_meta(&meta).await?;
     tracing::info!(stack = %name, from = %file.display(), "stack taken over");

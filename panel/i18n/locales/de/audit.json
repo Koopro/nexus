@@ -25,7 +25,9 @@
       "user_sign_out": "Überall abgemeldet:",
       "setup_admin_created": "Nexus eingerichtet",
       "shell": "Host-Shell geöffnet",
-      "exec": "Container-Konsole geöffnet"
+      "exec": "Container-Konsole geöffnet",
+      "key_create": "API-Schlüssel erstellt",
+      "key_delete": "API-Schlüssel gelöscht"
     },
     "verbs": {
       "delete": "Löschen",

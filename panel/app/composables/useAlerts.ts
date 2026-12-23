@@ -1,6 +1,6 @@
 /** Device alerts: rules for CPU, memory, disks, temperature, offline machines and containers. */
 
-export type AlertMetric = 'cpu' | 'memory' | 'disk' | 'temperature' | 'offline' | 'container' | 'restarts' | 'newdevice' | 'plugin'
+export type AlertMetric = 'cpu' | 'memory' | 'disk' | 'temperature' | 'offline' | 'container' | 'restarts' | 'newdevice' | 'plugin' | 'health' | 'service'
 
 export interface AlertRule {
   id?: string
@@ -45,7 +45,7 @@ export interface AlertsOverview {
   interval: number
 }
 
-export const ALERT_METRICS: AlertMetric[] = ['cpu', 'memory', 'disk', 'temperature', 'offline', 'container', 'restarts', 'newdevice', 'plugin']
+export const ALERT_METRICS: AlertMetric[] = ['cpu', 'memory', 'disk', 'temperature', 'offline', 'container', 'health', 'restarts', 'service', 'newdevice', 'plugin']
 
 export function metricIcon(m: AlertMetric): string {
   return {
@@ -58,6 +58,8 @@ export function metricIcon(m: AlertMetric): string {
     restarts: 'i-lucide-rotate-ccw',
     newdevice: 'i-lucide-router',
     plugin: 'i-lucide-puzzle',
+    health: 'i-lucide-heart-pulse',
+    service: 'i-lucide-cog',
   }[m]
 }
 

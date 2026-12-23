@@ -1,0 +1,23 @@
+{
+  "services": {
+    "title": "Dienste",
+    "fine": "Kein Dienst ist abgestürzt",
+    "someFailed": "{n} Dienst ist abgestürzt | {n} Dienste sind abgestürzt",
+    "count": "{n} von {total} Diensten laufen",
+    "showIdle": "Gestoppte Dienste zeigen",
+    "state": {
+      "active": "läuft",
+      "inactive": "gestoppt",
+      "failed": "abgestürzt",
+      "activating": "startet",
+      "deactivating": "stoppt",
+      "reloading": "lädt neu"
+    },
+    "restart": "{name} neu starten",
+    "confirm": "{name} neu starten?",
+    "confirmText": "Der Dienst ist kurz weg. Was ihn nutzt, kann die Verbindung verlieren.",
+    "restartNow": "Neu starten",
+    "restarted": "{name} wurde neu gestartet",
+    "failed": "{name} konnte nicht neu gestartet werden"
+  }
+}

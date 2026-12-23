@@ -1,0 +1,30 @@
+{
+  "ups": {
+    "title": "Power cut",
+    "off": "Not set up",
+    "intro": "With a battery (UPS), Nexus can shut your machines down cleanly before it is empty.",
+    "onLine": "The power is on",
+    "onBattery": "Power cut, running on battery",
+    "unreachable": "The UPS can't be read",
+    "enabled": "Watch the UPS",
+    "nut": "Read from a NUT server. A Synology or QNAP with the UPS plugged in has one built in, called network UPS server.",
+    "host": "Address",
+    "name": "UPS name",
+    "test": "Test",
+    "answers": "It answers ({status}).",
+    "testFailed": "The UPS did not answer",
+    "charge": "battery at {pct}",
+    "left": "lasts {time}",
+    "load": "load {pct}",
+    "machines": "Shut down in this order",
+    "machinesHint": "Nexus waits for each one before it goes on, so put the storage others use last. It stops when the power comes back. Each machine needs power control turned on in its nexus.toml.",
+    "hubLast": "The hub, always last",
+    "hubOff": "The hub, always last. Power control is off here (features.power in nexus.toml).",
+    "earlier": "{name} earlier",
+    "minutes": "After minutes on battery",
+    "below": "Or below battery percent",
+    "zero": "0 turns this off",
+    "saved": "Saved",
+    "saveFailed": "Could not save"
+  }
+}

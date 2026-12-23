@@ -35,10 +35,10 @@ impl<S: Send + Sync> FromRequestParts<S> for ClientIp {
     }
 }
 
-fn me(who: &Principal) -> AppResult<User> {
+pub fn me(who: &Principal) -> AppResult<User> {
     match who {
         Principal::User(u) => Ok(u.clone()),
-        Principal::Token => Err(AppError::bad_request("Sign in with an account for this.")),
+        _ => Err(AppError::bad_request("Sign in with an account for this.")),
     }
 }
 
@@ -266,9 +266,10 @@ pub async fn revoke_other_sessions(
 
 // ---- admins: everyone's accounts ----
 
-fn actor(who: &Principal) -> String {
+pub fn actor(who: &Principal) -> String {
     match who {
         Principal::User(u) => u.username.clone(),
+        Principal::Key { name, .. } => format!("key:{name}"),
         Principal::Token => "token".into(),
     }
 }

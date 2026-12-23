@@ -308,8 +308,9 @@ async fn finish(st: &AppState, plan: &Plan, trigger: &str, started: i64, res: &a
             return;
         }
         let message = if run.ok {
-            format!(
+            tr!(
                 "Saved {} ({}) in {} s.",
+                "{} ({}) in {} s gesichert.",
                 run.file,
                 engine::human_bytes(run.size),
                 run.finished - run.started

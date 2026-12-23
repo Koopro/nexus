@@ -35,7 +35,7 @@ The optional product-level restore drill (N02) is a separate, manual product fea
 | --- | --- | --- | --- |
 | N01 | Change timeline | What changed just before this went down? | Implemented · bounded first pass |
 | N02 | [Restore drill](restore-drill.md) | Can I actually recover from this backup? | Pilot · local database presets |
-| N03 | [Storage overview](storage.md) | Where am I running out of space? | v1 implemented; history and SMART remain ideas |
+| N03 | [Storage overview](storage.md) | Where am I running out of space? | Implemented · history and disk health came with N27 and N28 |
 | N04 | Update preflight | What might be affected before I update? | Implemented · manual Docker update review |
 | N05 | Service dependencies | What else depends on this machine or service? | Implemented · direct manual links |
 | N06 | Database editor polish | Can I edit a value without thinking about JSON syntax? | Implemented · typed fields and conflict review |
@@ -52,21 +52,23 @@ The optional product-level restore drill (N02) is a separate, manual product fea
 | N17 | Backup coverage | Which Docker volumes have no matching plan or recorded successful run? | Implemented · on-demand check |
 | N18 | Saved views | Can I return to a filtered view in one click? | Implemented · Alerts page, browser-local |
 | N19 | Node rollout hold | Which Nexus machines should the next fleet update skip? | Implemented · enforced at rollout |
-| N20 | Storage usage trend | Which filesystem is filling fastest? | Pilot · observed in the open tab only, history is N28 |
+| N20 | Storage usage trend | Which filesystem is filling fastest? | Replaced by the history of N28 |
 | N21 | Compare saved Compose vs. live | Is my running stack different from its saved plan? | Implemented · supported plans only |
 | N22 | Acknowledge active alerts | Is someone already handling this incident? | Implemented · until recovery or hub restart |
 | N23 | Stack live logs | Where did this multi-container problem first appear? | Implemented · selected containers |
 | N24 | Homepage label import | Can I reuse my app shortcuts instead of entering them again? | Implemented · manual import |
 | N25 | Cronjob check-in | Did this scheduled script finish, fail, or never run? | Implemented · opt-in check-ins |
 | N26 | Encrypted backups | Can someone with access to my NAS read my passwords? | Implemented · optional |
-| N27 | Disk health | Which disk is about to fail? | Draft · next |
-| N28 | Metrics history | What did this machine look like last week? | Draft · next |
-| N29 | Uptime Kuma import | Can I move my monitors without retyping them? | Draft |
-| N30 | Scoped API keys | Can a script read Nexus without getting full control? | Draft |
-| N31 | systemd services | Which service outside Docker has crashed? | Draft |
-| N32 | UPS shutdown | Do my machines shut down cleanly in a power cut? | Draft |
-| N33 | Stacks from Git | Can my Compose files live in a repository? | Draft |
-| N34 | Image vulnerability check | Does this image have known security holes? | Draft |
+| N27 | Disk health | Which disk is about to fail? | Implemented · SMART, RAID and ZFS |
+| N28 | Metrics history | What did this machine look like last week? | Implemented · 30 days in 270 KB |
+| N29 | Uptime Kuma import | Can I move my monitors without retyping them? | Implemented · version 1 backup, version 2 metrics |
+| N30 | Scoped API keys | Can a script read Nexus without getting full control? | Implemented · viewer and operator |
+| N31 | systemd services | Which service outside Docker has crashed? | Implemented · opt-in per machine |
+| N32 | UPS shutdown | Do my machines shut down cleanly in a power cut? | Implemented · through a NUT server |
+| N33 | Stacks from Git | Can my Compose files live in a repository? | Implemented · on request only |
+| N34 | Image vulnerability check | Does this image have known security holes? | Implemented · Trivy on demand |
+| N35 | Phone push | Does my phone tell me about an alert while Nexus is closed? | Implemented · needs https |
+| N36 | Desktop app | Can I see the state of my servers without opening a browser? | Draft |
 
 ## First-pass designs
 
@@ -289,9 +291,9 @@ one two-service stack before deciding which advanced Compose controls need forms
 
 ### N26–N34 · Budget first
 
-On 20 December 2026 CI measured a 15,724 KB binary (limit 16,000 KB) and an 802 KB panel (limit
-840 KB). N26–N28 come first. Measure each one before starting the next; the full list needs
-space freed elsewhere. All of them are optional, like everything above.
+All of them have a first version since 1.0.0-alpha.7. They fit because the binary and the panel got
+smaller first; the sizes are in [scripts/size-budget.env](../scripts/size-budget.env). All of them
+are optional, like everything above. The sketches below are what they were built from.
 
 ### N26 · Encrypted backups
 
@@ -322,7 +324,8 @@ space freed elsewhere. All of them are optional, like everything above.
 - **Screen:** 24-hour, 7-day and 30-day ranges on the existing machine charts and the storage trend.
 - **Behavior:** Machines keep ten minutes in memory today. Also write five-minute averages and
   peaks to a small file with a fixed maximum size on each machine. Show gaps as gaps.
-- **Not in v1:** A time series database, per-container history or forecasts.
+- **Not in v1:** A time series database or per-container history. The storage page does estimate when
+  a disk will be full, once it has seen five days.
 - **Done when:** The history survives a restart, the file stays within its limit after a
   simulated month, and idle memory stays within budget.
 
@@ -367,6 +370,25 @@ space freed elsewhere. All of them are optional, like everything above.
   show counts by severity with available fixes. Explain the download size first. Prefer scanning
   an exported image over giving the scanner the Docker socket.
 - **Not in v1:** Scheduled scans, blocking updates or bundling a vulnerability database.
+
+### N35 · Phone push
+
+- **Behavior:** The installed web app (iPhone, Android) asks for permission on a tap. The hub then
+  sends alerts encrypted, straight to the push service of the phone's browser, without a relay
+  of our own. Existing channels such as ntfy keep working.
+- **Needs:** HTTPS in front of the hub, because browsers allow push only on a secure connection. The
+  simplest route is `tailscale serve`; see [Phones and browsers](monitoring.md#phones-and-browsers).
+- **Not in v1:** Native phone apps. They need a central push relay and store accounts.
+
+### N36 · Desktop app
+
+- **Behavior:** A small Tauri app for Windows, macOS and Linux in its own repository
+  (`nexus-app`). It remembers several hubs, opens the panel each hub serves, and shows status and
+  alerts from the tray. Pages from a hub get no access to the computer.
+- **Needs:** Device keys on the hub with the user's role, paired by a one-time code and revocable
+  one by one; design them together with N30. The machine token must never be stored in an app.
+- **Budget:** Aim for a download of at most 10 MB per system; a first prototype has to prove it.
+- **Not in v1:** Store releases.
 
 ## Add an idea
 

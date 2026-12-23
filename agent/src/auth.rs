@@ -22,7 +22,7 @@ use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
 
 use crate::{
-    AppState,
+    AppState, apikeys, audit,
     error::AppError,
     roles, security,
     users::{self, PublicUser, Role, User},
@@ -273,6 +273,11 @@ pub enum Principal {
     /// The machine token: a hub reaching this node, or a script. Full access.
     Token,
     User(User),
+    /// An API key: a script with the viewer or operator role, see `apikeys`.
+    Key {
+        name: String,
+        role: Role,
+    },
 }
 
 impl Principal {
@@ -280,6 +285,7 @@ impl Principal {
         match self {
             Principal::Token => Role::Admin,
             Principal::User(u) => u.role,
+            Principal::Key { role, .. } => *role,
         }
     }
 }
@@ -296,6 +302,10 @@ pub fn session_user(state: &AppState, jar: &CookieJar) -> Option<User> {
 
 pub fn principal(state: &AppState, headers: &HeaderMap, jar: &CookieJar) -> Option<Principal> {
     if let Some(t) = bearer(headers) {
+        if t.starts_with(apikeys::PREFIX) && state.cfg.panel.enabled {
+            let (name, role) = state.api_keys.check(t, users::now())?;
+            return Some(Principal::Key { name, role });
+        }
         return token_matches(t, &state.cfg.agent_token).then_some(Principal::Token);
     }
     session_user(state, jar).map(Principal::User)
@@ -318,6 +328,12 @@ pub async fn require_auth(State(state): State<AppState>, jar: CookieJar, mut req
             need.as_str()
         ))
         .into_response();
+    }
+    // Accounts and consoles are for people, not for scripts with a limited key.
+    if matches!(who, Principal::Key { .. })
+        && (roles::required(req.method(), req.uri().path()).is_none() || audit::is_terminal(req.uri().path()))
+    {
+        return AppError::forbidden("An API key can't do this.").into_response();
     }
     req.extensions_mut().insert(who);
     next.run(req).await
@@ -552,7 +568,7 @@ pub async fn logout(State(state): State<AppState>, jar: CookieJar, req: Request)
 pub async fn me(State(state): State<AppState>, headers: HeaderMap, jar: CookieJar) -> Json<serde_json::Value> {
     match principal(&state, &headers, &jar) {
         Some(Principal::User(u)) => Json(json!({ "authenticated": true, "user": PublicUser::from(&u) })),
-        Some(Principal::Token) => Json(json!({ "authenticated": true, "user": null })),
+        Some(_) => Json(json!({ "authenticated": true, "user": null })),
         None => Json(json!({ "authenticated": false })),
     }
 }

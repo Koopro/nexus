@@ -21,6 +21,9 @@ pub struct Store {
     pub quiet_maintenance: Vec<Maintenance>,
     #[serde(default)]
     pub status_pages: Vec<StatusPage>,
+    /// Language of the messages, see [`crate::lang`]. Empty means English.
+    #[serde(default)]
+    pub language: String,
 }
 
 // ---------------------------------------------------------------------------------------------

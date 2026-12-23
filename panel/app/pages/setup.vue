@@ -6,7 +6,7 @@ definePageMeta({ layout: false })
 const { status, load, setGuideDone } = useSetup()
 const { nodes, refresh: refreshNodes } = useNodes()
 const toast = useToast()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const route = useRoute()
 const { me } = useMe()
 
@@ -87,7 +87,7 @@ async function setPassword() {
   pwBusy.value = true
   pwError.value = null
   try {
-    await $fetch('/api/setup/password', { method: 'POST', body: { code: pw.code, username: pw.username.trim(), password: pw.password }, credentials: 'same-origin' })
+    await $fetch('/api/setup/password', { method: 'POST', body: { code: pw.code, username: pw.username.trim(), password: pw.password, language: locale.value }, credentials: 'same-origin' })
     useState('authed').value = true
     useMe().me.value = null
     await load()

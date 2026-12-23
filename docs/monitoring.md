@@ -22,7 +22,28 @@ Notification channels: ntfy, Discord, Telegram, Gotify, email (SMTP with STARTTL
 and webhooks (JSON POST). Alerts go out when a monitor goes down, when it is up again (with how
 long it was down), and when a certificate gets close to expiring. "Send test" checks a channel.
 Tokens, passwords and webhook URLs are stored in `data_dir/monitoring.json` (mode 0600) and are
-never sent back to the browser.
+never sent back to the browser. The [language](alerts.md#language-of-the-messages) is one setting for
+all of them.
+
+### Phones and browsers
+
+Nexus can send straight to a phone or browser, also while it is closed, without an extra app or
+account. Open Nexus on that device, go to **Account** and turn on **Messages on this device**. The
+first time, this adds a channel *Phones and browsers* that alert rules and monitors can use like any
+other. It sends to every device that was turned on.
+
+Browsers allow this only over https. With Tailscale you get an https address for your own devices:
+
+```sh
+sudo tailscale serve --bg 8790
+```
+
+Run it on the hub and open the address it prints. On an iPhone or iPad, first add Nexus to the home
+screen (Share, Add to Home Screen) and open it from there.
+
+The message travels through the push service of the browser's maker (Google, Mozilla, Apple or
+Microsoft). The text is encrypted for the one device, so that service can't read it. Devices and the
+hub's key are in `data_dir/push.json` (mode 0600). The hub needs internet access for this.
 
 ## Maintenance
 
@@ -57,8 +78,17 @@ History lives in `data_dir/monitoring/<id>.jsonl` (one line per check) and `<id>
 
 ## Coming from Uptime Kuma
 
-Nexus has no importer yet. Re-create monitors in the panel; the types and options map one to one
-for HTTP, keyword, TCP, ping, DNS and Docker.
+**Monitors → Import from Uptime Kuma** (on a computer) reads what you give it in the browser, lists
+what it found and adds what you choose.
+
+- **Version 1:** in Uptime Kuma, open *Settings → Backup → Export* and choose the file.
+- **Version 2** has no export. Open its address with `/metrics` at the end and paste the text. It
+  contains only name, type and address, so check intervals and keywords afterwards.
+
+HTTP, keyword, TCP, ping, DNS and Docker checks are taken over. Checks with a login, headers or a
+body, *upside down* checks and types Nexus doesn't have are listed with the reason. Push monitors
+become a [Cronjob check](cron-checks.md) by hand. History, status pages, notification channels and
+passwords are not taken over.
 
 ## Watch a Nexus hub from a second hub
 

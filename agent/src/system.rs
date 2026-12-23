@@ -118,17 +118,18 @@ fn is_noise_mount(mount: &str, fs: &str) -> bool {
         || mount.starts_with("/boot/efi")
 }
 
-pub fn spawn_sampler() -> SharedMetrics {
+pub fn spawn_sampler(data_dir: std::path::PathBuf) -> SharedMetrics {
     let shared: SharedMetrics = Arc::default();
     let out = shared.clone();
     std::thread::Builder::new()
         .name("nexus-sampler".into())
-        .spawn(move || sample_loop(out))
+        .spawn(move || sample_loop(out, data_dir))
         .expect("spawning sampler thread");
     shared
 }
 
-fn sample_loop(shared: SharedMetrics) {
+fn sample_loop(shared: SharedMetrics, data_dir: std::path::PathBuf) {
+    let mut recorder = crate::history::Recorder::new(data_dir);
     let refresh = RefreshKind::nothing()
         .with_cpu(CpuRefreshKind::everything())
         .with_memory(MemoryRefreshKind::everything());
@@ -258,6 +259,7 @@ fn sample_loop(shared: SharedMetrics) {
             tx: snap.networks.iter().map(|n| n.tx_rate).sum(),
         };
 
+        recorder.observe(&point, &snap.disks);
         let json = bytes::Bytes::from(serde_json::to_vec(&snap).unwrap_or_default());
         let mut m = shared.blocking_write();
         m.latest = snap;

@@ -32,6 +32,7 @@ const FIELDS: Record<NotifierType, Field[]> = {
     { key: 'to', placeholder: 'me@example.com', help: true },
   ],
   webhook: [{ key: 'url', kind: 'secret', placeholder: 'https://example.com/hook', help: true }],
+  push: [],
 }
 const DEFAULTS: Record<NotifierType, Record<string, unknown>> = {
   ntfy: { server: 'https://ntfy.sh', topic: '', token: '', priority: 4 },
@@ -40,6 +41,7 @@ const DEFAULTS: Record<NotifierType, Record<string, unknown>> = {
   gotify: { server: '', token: '' },
   email: { host: '', port: 587, security: 'starttls', username: '', password: '', from: '', to: '' },
   webhook: { url: '' },
+  push: {},
 }
 
 const form = reactive<Notifier>(props.notifier ? { ...props.notifier } : { name: '', type: 'ntfy', default_on: true, ...DEFAULTS.ntfy })
@@ -116,6 +118,7 @@ async function save() {
         autocomplete="off"
       />
     </UFormField>
+    <p v-if="form.type === 'push'" class="text-sm text-muted">{{ t('push.channelHint') }} <NuxtLink to="/account" class="text-primary underline">{{ t('account.title') }}</NuxtLink></p>
     <UCheckbox v-model="form.default_on" :label="t('uptime.notifiers.defaultOn')" />
     <div class="flex gap-2 pt-2">
       <UButton color="neutral" variant="outline" icon="i-lucide-send" :loading="testing" :label="t('uptime.notifiers.test')" @click="test" />

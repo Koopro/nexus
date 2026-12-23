@@ -34,6 +34,7 @@ pub fn routes() -> Router<AppState> {
         .route("/api/monitors/{id}/pause", post(pause))
         .route("/api/notifiers", get(list::<Notifier>).post(create::<Notifier>))
         .route("/api/notifiers/test", post(test_notifier))
+        .route("/api/notifiers/language", get(language).put(set_language))
         .route(
             "/api/notifiers/{id}",
             put(update::<Notifier>).delete(remove::<Notifier>),
@@ -172,7 +173,51 @@ impl Item for StatusPage {
     }
 }
 
-fn new_id() -> String {
+/// Adds a channel and picks it in every monitor. Used when web push is turned on.
+pub async fn store_notifier(st: &AppState, mut n: Notifier) -> AppResult<String> {
+    n.id = new_id();
+    n.validate().map_err(AppError::bad_request)?;
+    let id = n.id.clone();
+    let mut store = st.monitoring.store.write().await;
+    let mut next = store.clone();
+    next.notifiers.push(n);
+    for m in &mut next.monitors {
+        m.notifiers.push(id.clone());
+    }
+    st.monitoring.save(&next).await?;
+    *store = next;
+    Ok(id)
+}
+
+async fn language() -> Json<Value> {
+    Json(json!({ "language": if crate::lang::german() { "de" } else { "en" } }))
+}
+
+#[derive(Deserialize)]
+struct Language {
+    language: String,
+}
+
+async fn set_language(State(st): State<AppState>, Json(l): Json<Language>) -> AppResult<Json<Value>> {
+    store_language(&st, &l.language).await?;
+    Ok(language().await)
+}
+
+/// The language of messages, also set once by the first setup.
+pub async fn store_language(st: &AppState, language: &str) -> AppResult<()> {
+    if !crate::lang::LANGUAGES.contains(&language) {
+        return Err(AppError::bad_request("unknown language"));
+    }
+    let mut store = st.monitoring.store.write().await;
+    let mut next = store.clone();
+    next.language = language.into();
+    st.monitoring.save(&next).await?;
+    *store = next;
+    crate::lang::set(language);
+    Ok(())
+}
+
+pub fn new_id() -> String {
     uuid::Uuid::new_v4().simple().to_string()[..12].to_string()
 }
 
@@ -572,7 +617,7 @@ async fn test_notifier(State(st): State<AppState>, Json(mut n): Json<Notifier>) 
         message: String::new(),
         time: now(),
     };
-    super::notify::send(&st.http, &n.channel, &alert)
+    super::notify::send(&st, &n.channel, &alert)
         .await
         .map_err(AppError::bad_request)?;
     Ok(Json(json!({ "ok": true })))

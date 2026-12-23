@@ -7,11 +7,13 @@ mod apps;
 pub mod autoupdate;
 mod compose;
 mod containers;
+mod git;
 mod image_discovery;
 mod images;
 mod jobs;
 mod registries;
 mod resources;
+mod scan;
 mod stacks;
 pub mod update_alerts;
 
@@ -36,6 +38,7 @@ pub struct Manager {
     registries: registries::Registries,
     stacks_dir: std::path::PathBuf,
     updates: images::UpdateCache,
+    scans: scan::Scans,
     pub autoupdate: autoupdate::AutoUpdate,
     /// Hub only: which update events go to which notification channels.
     pub update_alerts: update_alerts::UpdateAlerts,
@@ -50,6 +53,7 @@ impl Manager {
             registries: registries::Registries::load(data_dir)?,
             stacks_dir,
             updates: images::UpdateCache::default(),
+            scans: scan::Scans::new(data_dir),
             autoupdate: autoupdate::AutoUpdate::load(data_dir)?,
             update_alerts: update_alerts::UpdateAlerts::load(data_dir)?,
         }))
@@ -118,6 +122,8 @@ pub fn routes() -> Router<AppState> {
         .route("/api/v1/images/discovery", get(image_discovery::discover))
         .route("/api/v1/images/discovery/tags", get(image_discovery::tags))
         .route("/api/v1/images/prune", post(images::prune))
+        .route("/api/v1/images/scans", get(scan::list))
+        .route("/api/v1/images/scan", post(scan::start))
         .route(
             "/api/v1/images/updates",
             get(images::updates).post(images::check_updates),
@@ -163,6 +169,7 @@ pub fn routes() -> Router<AppState> {
         )
         .route("/api/v1/stacks/{name}/adopt", post(stacks::adopt))
         .route("/api/v1/stacks/{name}/{action}", post(stacks::action))
+        .route("/api/v1/git/compose", post(git::preview))
         // Help for installing apps
         .route("/api/v1/apps/port", get(apps::free_port))
         .route("/api/v1/apps/folders", get(apps::folders))

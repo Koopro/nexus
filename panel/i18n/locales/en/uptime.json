@@ -101,7 +101,8 @@
       "telegram": "Telegram",
       "gotify": "Gotify",
       "email": "Email",
-      "webhook": "Webhook"
+      "webhook": "Webhook",
+      "push": "Phones and browsers"
     },
     "fields": {
       "server": "Server",
@@ -121,14 +122,22 @@
       "url": "URL"
     },
     "fieldHelp": {
-      "ntfy": { "topic": "Subscribe to the same topic in the ntfy app." },
-      "discord": { "webhook_url": "Channel settings › Integrations › Webhooks › Copy URL." },
+      "ntfy": {
+        "topic": "Subscribe to the same topic in the ntfy app."
+      },
+      "discord": {
+        "webhook_url": "Channel settings › Integrations › Webhooks › Copy URL."
+      },
       "telegram": {
         "bot_token": "Create a bot with {'@'}BotFather.",
         "chat_id": "Send your bot a message, then ask {'@'}userinfobot for your ID."
       },
-      "email": { "to": "Several addresses separated by commas." },
-      "webhook": { "url": "Receives a JSON POST for every alert." }
+      "email": {
+        "to": "Several addresses separated by commas."
+      },
+      "webhook": {
+        "url": "Receives a JSON POST for every alert."
+      }
     },
     "notifiers": {
       "intro": "Where alerts go when a monitor goes down or comes back.",

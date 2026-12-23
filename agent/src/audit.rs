@@ -189,17 +189,19 @@ fn recorded_elsewhere(path: &str) -> bool {
     path.starts_with("/api/auth/")
         || path.starts_with("/api/account")
         || path.starts_with("/api/users")
+        || path.starts_with("/api/keys")
         || path == "/api/setup/password"
         // The dashboard's status lights; a read, however it is sent.
         || path == "/api/dashboard/ping"
         || path == "/api/monitors/test"
         || path == "/api/notifiers/test"
+        || path == "/api/ups/test"
         // Job reports are frequent and authorize a scoped credential, not an operator action.
         || path.starts_with("/api/cron-checkin/")
 }
 
 /// Opening a terminal is a GET (a WebSocket) but worth recording.
-fn is_terminal(path: &str) -> bool {
+pub fn is_terminal(path: &str) -> bool {
     let p = crate::roles::agent_path(path);
     p.as_deref()
         .is_some_and(|p| p == "/api/v1/shell" || (p.starts_with("/api/v1/containers/") && p.ends_with("/exec")))
@@ -215,11 +217,14 @@ pub async fn record_changes(State(state): State<AppState>, jar: CookieJar, req: 
     if !interesting {
         return next.run(req).await;
     }
-    let user = auth::session_user(&state, &jar).map(|u| u.username);
+    // Calls with the machine token come from a hub, which records them itself.
+    let user = match auth::principal(&state, req.headers(), &jar) {
+        None | Some(auth::Principal::Token) => None,
+        Some(who) => Some(crate::accounts::actor(&who)),
+    };
     let ip = security::client_ip(&req);
     let res = next.run(req).await;
-    // Without a session the request was refused before doing anything; bearer-token calls
-    // come from a hub, which records them itself.
+    // Without a session or key the request was refused before doing anything.
     if let Some(user) = user {
         let status = res.status();
         state.audit.record(Entry {

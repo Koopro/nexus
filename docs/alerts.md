@@ -12,6 +12,8 @@ Nexus can tell you when something is wrong with a machine, not only with a servi
 | Container stopped or unhealthy | a container that was running stops, or its health check fails | 1 min             |
 | Container keeps restarting     | a container starts 4 times within 15 minutes                 | right away         |
 | Problem reported by a plugin   | a connected app needs attention, such as a pending restart   | right away         |
+| Disk health                    | a drive, RAID or ZFS pool reports a problem                  | right away         |
+| System service failed          | a systemd service is in the state *failed*                   | right away         |
 | New device on the network      | the network scan finds a device it has not seen before       | off, add the rule  |
 
 Open **Alerts** in the sidebar to see active alerts, change the rules and read the recent history.
@@ -50,13 +52,33 @@ Hubs set up before 1.0.0-alpha.6 keep their rules: add these three with **Add ru
   laptops that use a new private address show up as new; the message says when an address is
   private. A device not seen for a month counts as new again.
 
+## Disks and system services
+
+Hubs set up before 1.0.0-alpha.7 add these two with **Add rule**.
+
+- **Disk health** follows the [Health view](storage.md#health) and checks every 15 minutes. It needs
+  `smartmontools` on the machine for SMART values. A disk that can't be read raises no alert.
+- **System service failed** needs `services = true` under `[features]` in the `nexus.toml` of each
+  machine it should watch, then a restart of Nexus. It checks every 2 minutes. The filter takes
+  service names (`smbd, *backup*`).
+
+The same switch adds a **Services** tab to the machine's page. It lists the systemd services and
+lets operators restart one that runs or failed. Nexus's own service can't be restarted there, and
+nothing can be stopped, disabled or edited.
+
+## Language of the messages
+
+**Monitors → Notifications** has one setting, English or German, for everything Nexus sends: alerts,
+monitors, the weekly report, backup and update notices. New hubs take the language of the setup.
+What a machine or program reports itself, such as an error text from Docker, stays in English.
+
 ## Weekly report
 
 At the bottom of **Alerts**, turn on **Weekly report**, pick day, time and channels. One message
 sums up the last 7 days: outages with their length, alerts, failed backups, and updates that
 wait. **Show preview** shows what it would say now. It is made from the history the hub keeps
 anyway. A report missed while the hub was off goes out after the start. Webhooks get
-`"event": "report"`. Like all notifications, the message is in English.
+`"event": "report"`.
 
 ## Group linked alerts
 

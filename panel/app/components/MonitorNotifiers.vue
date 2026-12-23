@@ -28,6 +28,22 @@ async function remove(id: string) {
     removing.value = null
   }
 }
+
+// Messages leave without anyone looking at the panel, so they have one language for everyone.
+const { can } = useMe()
+const { locales } = useI18n()
+const language = ref<string>()
+onMounted(async () => {
+  language.value = (await api<{ language: string }>('/api/notifiers/language').catch(() => null))?.language
+})
+async function setLanguage(l: string) {
+  try {
+    await api('/api/notifiers/language', { method: 'PUT', body: { language: l } })
+    language.value = l
+  } catch (e) {
+    toast.add({ title: t('common.requestFailed'), description: apiError(e), color: 'error' })
+  }
+}
 const icon: Record<string, string> = {
   ntfy: 'i-lucide-bell-ring',
   discord: 'i-lucide-message-circle',
@@ -35,6 +51,7 @@ const icon: Record<string, string> = {
   gotify: 'i-lucide-bell',
   email: 'i-lucide-mail',
   webhook: 'i-lucide-webhook',
+  push: 'i-lucide-smartphone',
 }
 </script>
 
@@ -66,6 +83,10 @@ const icon: Record<string, string> = {
       </li>
     </ul>
     <p v-else-if="notifiers" class="mt-4 rounded-xl border border-dashed border-default px-4 py-8 text-center text-sm text-muted">{{ t('uptime.notifiers.empty') }}</p>
+    <div v-if="language && can('admin')" class="mt-5 flex flex-wrap items-center gap-3 text-sm">
+      <label for="message-language" class="text-muted">{{ t('push.language') }}</label>
+      <USelect id="message-language" :model-value="language" :items="locales.map((l) => ({ value: l.code as string, label: l.name }))" class="w-36" @update:model-value="setLanguage" />
+    </div>
 
     <UModal v-model:open="open" :title="editing ? t('uptime.notifiers.edit') : t('uptime.notifiers.add')">
       <template #body>

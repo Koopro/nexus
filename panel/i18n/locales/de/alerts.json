@@ -37,7 +37,9 @@
       "container": "Container gestoppt oder unhealthy",
       "restarts": "Container startet ständig neu",
       "newdevice": "Neues Gerät im Netzwerk",
-      "plugin": "Problem aus einem Plugin"
+      "plugin": "Problem aus einem Plugin",
+      "health": "Zustand der Platten",
+      "service": "Systemdienst abgestürzt"
     },
     "rule": {
       "cpu": "CPU über {value}",
@@ -48,7 +50,9 @@
       "container": "Container gestoppt oder unhealthy",
       "restarts": "Container startet ständig neu",
       "newdevice": "Neues Gerät im Netzwerk",
-      "plugin": "Problem aus einem Plugin"
+      "plugin": "Problem aus einem Plugin",
+      "health": "Eine Platte oder ein RAID braucht Aufmerksamkeit",
+      "service": "Systemdienst abgestürzt"
     },
     "firing": {
       "cpu": "Hohe CPU-Last",
@@ -59,7 +63,9 @@
       "container": "Container {subject} gestoppt oder unhealthy",
       "restarts": "Container {subject} startet ständig neu",
       "newdevice": "Neues Gerät im Netzwerk: {subject}",
-      "plugin": "{subject}"
+      "plugin": "{subject}",
+      "health": "Platte {subject} braucht Aufmerksamkeit",
+      "service": "Dienst {subject} ist abgestürzt"
     },
     "resolved": {
       "cpu": "CPU-Last wieder normal",
@@ -70,7 +76,9 @@
       "container": "Container {subject} läuft wieder",
       "restarts": "Container {subject} läuft wieder stabil",
       "newdevice": "Neues Gerät im Netzwerk: {subject}",
-      "plugin": "{subject} ist behoben"
+      "plugin": "{subject} ist behoben",
+      "health": "Platte {subject} ist wieder in Ordnung",
+      "service": "Dienst {subject} läuft wieder"
     },
     "form": {
       "metric": "Alert bei",
@@ -90,7 +98,9 @@
         "temperature": "Sensoren",
         "container": "Container",
         "restarts": "Container",
-        "plugin": "Verbindungen"
+        "plugin": "Verbindungen",
+        "health": "Platten",
+        "service": "Dienste"
       },
       "filterHelp": "Mit Komma getrennt, * passt auf alles. Leer heißt alle.",
       "repeat": "Wiederholen alle",
@@ -101,7 +111,9 @@
       "note": {
         "restarts": "Ab 4 Starts in 15 Minuten. Vorbei, wenn der Container 5 Minuten durchläuft.",
         "newdevice": "Kommt einmal pro Gerät, das der Netzwerk-Scan noch nicht kennt. Der Scan läuft alle 15 Minuten.",
-        "plugin": "Zum Beispiel „Jellyfin braucht einen Neustart“. Nexus fragt verbundene Apps alle 5 Minuten."
+        "plugin": "Zum Beispiel „Jellyfin braucht einen Neustart“. Nexus fragt verbundene Apps alle 5 Minuten.",
+        "health": "Aus SMART-Werten, Software-RAID und ZFS, alle 15 Minuten gelesen. Für SMART braucht das Gerät das Paket smartmontools.",
+        "service": "Für Geräte, bei denen Dienste in der nexus.toml eingeschaltet sind. Geprüft alle 2 Minuten."
       }
     }
   }

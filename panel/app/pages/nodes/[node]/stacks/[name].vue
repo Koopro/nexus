@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
 import type { UpdateScope } from '~/utils/updatePreflight'
-import type { StackDetail } from '~/composables/docker'
+import type { GitCompose, GitSource, StackDetail } from '~/composables/docker'
 import { readVisual } from '~/utils/composeVisual'
 
 const route = useRoute()
@@ -55,6 +55,50 @@ const managed = computed(() => stack.value?.managed ?? false)
 const readable = computed(() => stack.value?.compose != null)
 const running = computed(() => stack.value?.containers.filter((c) => c.state === 'running').length ?? 0)
 
+// Git: a newer file goes into the editor, from there it takes the same way as any other edit.
+const gitOpen = ref(false)
+const gitBusy = ref(false)
+const gitNext = ref<GitSource | null>(null)
+const gitNote = ref<{ relative: boolean; env: boolean } | null>(null)
+function fromGit(file: GitCompose, source: GitSource) {
+  gitOpen.value = false
+  if (stack.value?.git && !file.changed && file.compose.trimEnd() === saved.value.compose.trimEnd()) {
+    toast.add({ title: t('git.same'), description: t('git.sameText', { commit: file.commit.slice(0, 7) }), color: 'success', icon: 'i-lucide-circle-check' })
+    return
+  }
+  gitNext.value = source
+  gitNote.value = { relative: file.relative, env: !!file.env && file.env.trim() !== saved.value.env.trim() }
+  compose.value = file.compose
+  // An .env in the repository is often only an example; what runs here stays.
+  if (!saved.value.env.trim()) env.value = file.env
+}
+async function checkGit() {
+  const s = stack.value?.git
+  if (!s || gitBusy.value) return
+  if (dirty.value) return void toast.add({ title: t('git.unsaved'), color: 'warning' })
+  gitBusy.value = true
+  try {
+    const file = await api<GitCompose>(nodePath(node.value, 'git/compose'), { method: 'POST', body: { stack: name.value } })
+    fromGit(file, { url: s.url, branch: s.branch, path: s.path || file.path, token: s.token, commit: file.commit, hash: file.hash })
+  } catch (e) {
+    toast.add({ title: t('git.failed'), description: apiError(e), color: 'error' })
+  } finally {
+    gitBusy.value = false
+  }
+}
+async function gitDetach() {
+  try {
+    await api(nodePath(node.value, `stacks/${name.value}`), { method: 'PUT', body: { compose: saved.value.compose, env: saved.value.env, deploy: false, git_off: true } })
+    gitOpen.value = false
+    await load()
+  } catch (e) {
+    toast.add({ title: t('common.requestFailed'), description: apiError(e), color: 'error' })
+  }
+}
+watch(dirty, (d) => {
+  if (!d) gitNext.value = gitNote.value = null
+})
+
 async function save(deploy: boolean) {
   if (saving.value) return
   saving.value = true
@@ -62,7 +106,7 @@ async function save(deploy: boolean) {
   try {
     const res = await api<{ job: string | null }>(nodePath(node.value, `stacks/${name.value}`), {
       method: 'PUT',
-      body: { compose: compose.value, env: env.value, deploy },
+      body: { compose: compose.value, env: env.value, deploy, git: gitNext.value ?? undefined },
     })
     saved.value = { compose: compose.value, env: env.value }
     if (res.job) runner.watchJob(res.job, () => load())
@@ -242,6 +286,26 @@ function dot(state: string) {
               <span v-if="stack.project_dir" class="text-xs text-dimmed">{{ t('docker.stacks.projectDir', { dir: stack.project_dir }) }}</span>
               <span v-if="!managed && readable" class="text-xs text-dimmed">{{ t('docker.stacks.readOnly') }}</span>
             </div>
+            <div v-if="managed && canManage" class="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+              <template v-if="stack.git">
+                <span class="flex min-w-0 items-center gap-1.5 text-muted">
+                  <UIcon name="i-lucide-git-branch" class="size-4 shrink-0" />
+                  <span class="min-w-0 break-all">{{ stack.git.url.replace('https://', '') }} · {{ stack.git.path }}<template v-if="stack.git.commit"> · {{ stack.git.commit.slice(0, 7) }}</template></span>
+                </span>
+                <UBadge v-if="stack.git.edited && !dirty" color="warning" variant="subtle" size="sm" :label="t('git.edited')" />
+                <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-refresh-cw" :label="t('git.check')" :loading="gitBusy" @click="checkGit" />
+              </template>
+              <UButton size="sm" color="neutral" variant="ghost" :icon="stack.git ? undefined : 'i-lucide-git-branch'" :label="t(stack.git ? 'git.settings' : 'git.connect')" :disabled="dirty" @click="gitOpen = true" />
+            </div>
+            <UAlert
+              v-if="gitNext"
+              color="info"
+              variant="subtle"
+              icon="i-lucide-git-branch"
+              :title="t('git.loaded', { commit: gitNext.commit.slice(0, 7) })"
+              :description="[t('git.loadedText'), stack.git?.edited ? t('git.overEdits') : '', gitNote?.relative ? t('git.relativeText') : '', gitNote?.env ? t('git.envKept') : ''].filter(Boolean).join(' ')"
+              :actions="[{ label: t('git.discard'), color: 'neutral', variant: 'outline', onClick: () => { compose = saved.compose; env = saved.env } }]"
+            />
             <StackEditor v-model:compose="compose" v-model:env="env" :readonly="!canManage || (!managed && readable)" />
             <UAlert v-if="saveError" color="error" variant="subtle" icon="i-lucide-circle-alert" :description="saveError" class="whitespace-pre-wrap" />
             <div v-if="canManage && (managed || !readable)" class="flex flex-wrap gap-2">
@@ -263,6 +327,14 @@ function dot(state: string) {
       />
       <LazyStackChangeReview v-if="reviewOpen" v-model:open="reviewOpen" :before="reviewBefore" :proposed="proposal" :proceeding="reviewIntent !== 'inspect'" @proceed="reviewed" />
       <JobModal v-model:open="runner.open.value" :node="node" :job="runner.job.value" @finished="runner.finished" />
+
+      <UModal v-model:open="gitOpen" :title="t('git.settings')" :description="t('git.intro')" :ui="{ content: 'sm:max-w-2xl' }">
+        <template #body>
+          <LazyGitSource :node="node" :stack="name" :source="stack?.git" @loaded="fromGit">
+            <UButton v-if="stack?.git" type="button" color="neutral" variant="ghost" :label="t('git.off')" @click="gitDetach" />
+          </LazyGitSource>
+        </template>
+      </UModal>
 
       <UModal v-model:open="removeOpen" :title="t('docker.stacks.removeTitle', { name })">
         <template #body>

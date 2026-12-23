@@ -1,0 +1,29 @@
+{
+  "git": {
+    "fromGit": "From Git",
+    "intro": "Nexus reads the compose file from there when you ask. It never deploys on its own.",
+    "url": "Repository",
+    "urlHelp": "Its https address. Works with GitHub, GitLab, Forgejo, Gitea and others.",
+    "path": "Compose file",
+    "branch": "Branch",
+    "token": "Access token",
+    "tokenHelp": "The token is only for private repositories. Give it read access to this one repository.",
+    "read": "Read from Git",
+    "connect": "Connect to Git",
+    "settings": "Git settings",
+    "check": "Check Git",
+    "off": "Disconnect from Git",
+    "same": "Nothing new in Git",
+    "sameText": "Commit {commit} has the same compose file.",
+    "unsaved": "Save or discard your changes first",
+    "failed": "Could not read from Git",
+    "loaded": "Commit {commit} is in the editor",
+    "loadedText": "Nothing is saved or deployed yet. Look at it, then save as usual.",
+    "discard": "Discard",
+    "edited": "differs from Git",
+    "overEdits": "It replaces changes that were made here and are not in Git.",
+    "envKept": "The repository has different environment values. Yours stay.",
+    "relative": "This file uses files next to it",
+    "relativeText": "Nexus reads only the compose file. Paths like ./config point to a new, empty folder on the machine."
+  }
+}

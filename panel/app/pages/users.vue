@@ -176,6 +176,8 @@ function menu(u: User): DropdownMenuItem[][] {
             <p class="mt-2 text-sm text-muted">{{ t(`users.roleDetail.${r}`) }}</p>
           </div>
         </section>
+
+        <LazyApiKeys />
       </div>
 
       <UModal v-model:open="form.open" :title="form.mode === 'create' ? t('users.add') : t('users.setPasswordFor', { name: form.username })">

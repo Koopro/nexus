@@ -9,8 +9,8 @@ use std::{
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::{Ctr, Level};
-use crate::{AppState, discovery::NetworkMap, nodes::LOCAL};
+use super::{Ctr, Level, Metric};
+use crate::{AppState, discovery::NetworkMap, health::Status, nodes::LOCAL, services::Service};
 
 /// This many starts within [`LOOP_WINDOW`] count as a loop.
 const LOOP_STARTS: usize = 4;
@@ -69,51 +69,141 @@ impl Restarts {
     }
 }
 
-/// How often plugins and network maps are asked, in seconds. Scans run every 15 minutes.
+/// How often network maps are asked, in seconds. Scans run every 15 minutes.
 const SLOW: i64 = 5 * 60;
 
-/// One value of a plugin that its package calls a problem.
+/// One thing a machine reported as a problem, or as fine: a plugin value, a drive, a service.
 #[derive(Debug, Clone, PartialEq)]
-pub struct PluginFact {
+pub struct Fact {
     pub subject: String,
     pub message: String,
     pub level: Level,
 }
 
-/// The last plugin answers per machine, kept between checks.
-#[derive(Default)]
-pub struct PluginFacts(HashMap<String, (i64, Vec<PluginFact>)>);
+/// Kinds of alerts whose facts are asked for less often than every check, with the seconds
+/// between two questions.
+pub const ASKED: [(Metric, i64); 3] = [
+    (Metric::Plugin, SLOW),
+    (Metric::Health, 15 * 60),
+    (Metric::Service, 120),
+];
 
-impl PluginFacts {
-    pub fn due(&self, machine: &str, t: i64) -> bool {
-        self.0.get(machine).is_none_or(|(at, _)| t - at >= SLOW)
-    }
-    /// A machine without an answer keeps what it had: silence is not "solved".
-    pub fn put(&mut self, machine: &str, t: i64, answer: Option<Value>) {
-        let slot = self.0.entry(machine.to_owned()).or_default();
-        slot.0 = t;
-        if let Some(v) = answer {
-            slot.1 = facts(&v);
+/// The last answers per kind and machine, kept between checks.
+#[derive(Default)]
+pub struct Facts(HashMap<(Metric, String), (i64, Vec<Fact>)>);
+
+impl Facts {
+    /// Asks the machines that `wanted` names and whose last answer is old enough.
+    pub async fn refresh(&mut self, state: &AppState, wanted: &[(Metric, &str)], t: i64) {
+        self.0
+            .retain(|(k, m), _| wanted.iter().any(|(kind, id)| kind == k && id == m));
+        let due: Vec<(Metric, &str)> = wanted.iter().copied().filter(|(k, m)| self.due(*k, m, t)).collect();
+        let answers = futures_util::future::join_all(due.iter().map(|(k, m)| facts(state, *k, m))).await;
+        for ((k, m), a) in due.into_iter().zip(answers) {
+            self.put(k, m, t, a);
         }
     }
-    pub fn get(&self, machine: &str) -> &[PluginFact] {
-        self.0.get(machine).map_or(&[], |(_, f)| f.as_slice())
+    fn due(&self, kind: Metric, machine: &str, t: i64) -> bool {
+        let every = ASKED.iter().find(|a| a.0 == kind).map_or(SLOW, |a| a.1);
+        self.0
+            .get(&(kind, machine.to_owned()))
+            .is_none_or(|(at, _)| t - at >= every)
     }
-    pub fn clear(&mut self) {
-        self.0.clear();
+    /// A machine without an answer keeps what it had: silence is not "solved".
+    fn put(&mut self, kind: Metric, machine: &str, t: i64, answer: Option<Vec<Fact>>) {
+        let slot = self.0.entry((kind, machine.to_owned())).or_default();
+        slot.0 = t;
+        if let Some(f) = answer {
+            slot.1 = f;
+        }
+    }
+    pub fn get(&self, kind: Metric, machine: &str) -> &[Fact] {
+        self.0
+            .get(&(kind, machine.to_owned()))
+            .map_or(&[], |(_, f)| f.as_slice())
     }
 }
 
-/// A label's English text, or whichever language it has.
-fn english(v: &Value) -> &str {
+async fn facts(state: &AppState, kind: Metric, id: &str) -> Option<Vec<Fact>> {
+    match kind {
+        Metric::Health => {
+            let r: crate::health::Report = if id == LOCAL {
+                state.health.report().await
+            } else {
+                ask(state, id, "storage/health").await?.json().await.ok()?
+            };
+            Some(r.items.iter().map(drive_fact).collect())
+        }
+        Metric::Service => {
+            let all: Vec<Service> = if id == LOCAL {
+                crate::services::read(state).await.ok()?
+            } else {
+                ask(state, id, "services").await?.json().await.ok()?
+            };
+            Some(all.into_iter().map(service_fact).collect())
+        }
+        _ => plugin_summary(state, id).await.map(|v| plugin_facts(&v)),
+    }
+}
+
+fn drive_fact(i: &crate::health::Item) -> Fact {
+    let subject = i.label();
+    let level = match i.status {
+        Status::Ok => Level::Clear,
+        Status::Unknown => Level::Hold,
+        Status::Warning | Status::Failing => Level::Breached,
+    };
+    let message = if level == Level::Clear {
+        tr!("{subject} is healthy again", "{subject} ist wieder in Ordnung")
+    } else {
+        format!("{subject}: {}", i.why())
+    };
+    Fact {
+        subject,
+        message,
+        level,
+    }
+}
+
+fn service_fact(s: Service) -> Fact {
+    let name = &s.name;
+    let (level, message) = match s.active.as_str() {
+        "failed" => (
+            Level::Breached,
+            tr!(
+                "service {name} failed ({})",
+                "Dienst {name} ist ausgefallen ({})",
+                s.description
+            ),
+        ),
+        // Between two tries of a crash loop: neither failed nor fine.
+        "activating" | "deactivating" => (Level::Hold, String::new()),
+        _ => (
+            Level::Clear,
+            tr!(
+                "service {name} is no longer failed",
+                "Dienst {name} ist nicht mehr ausgefallen"
+            ),
+        ),
+    };
+    Fact {
+        subject: s.name,
+        message,
+        level,
+    }
+}
+
+/// A label's text in the language of messages, in English, or whichever it has.
+fn label_text(v: &Value) -> &str {
     v.as_str()
+        .or_else(|| v[if crate::lang::german() { "de" } else { "en" }].as_str())
         .or_else(|| v["en"].as_str())
         .or_else(|| v.as_object()?.values().next()?.as_str())
         .unwrap_or_default()
 }
 
 /// Reads a machine's `/api/v1/plugins/summary`.
-fn facts(summary: &Value) -> Vec<PluginFact> {
+fn plugin_facts(summary: &Value) -> Vec<Fact> {
     let mut out = vec![];
     for c in summary.as_array().into_iter().flatten() {
         let name = c["name"].as_str().unwrap_or_default();
@@ -124,13 +214,13 @@ fn facts(summary: &Value) -> Vec<PluginFact> {
                 (Value::Bool(false), _) => Level::Clear,
                 _ => continue,
             };
-            let label = english(&i["label"]);
+            let label = label_text(&i["label"]);
             let message = match (&i["message"], level) {
-                (_, Level::Clear) => format!("{name}: {label} is fine again"),
+                (_, Level::Clear) => tr!("{name}: {label} is fine again", "{name}: {label} ist wieder in Ordnung"),
                 (Value::Null, _) => format!("{name}: {label}"),
-                (m, _) => format!("{name}: {}", english(m)),
+                (m, _) => format!("{name}: {}", label_text(m)),
             };
-            out.push(PluginFact {
+            out.push(Fact {
                 subject: format!("{name}: {label}"),
                 message,
                 level,
@@ -269,15 +359,22 @@ impl Newcomers {
                     .clone()
                     .or_else(|| d.hostname.clone())
                     .unwrap_or_else(|| d.ip.to_string());
-                let mut message = format!("{subject} joined the network at {}", d.ip);
+                let mut message = tr!(
+                    "{subject} joined the network at {}",
+                    "{subject} ist neu im Netzwerk mit der Adresse {}",
+                    d.ip
+                );
                 if let Some(v) = &d.vendor {
-                    message.push_str(&format!(", made by {v}"));
+                    message.push_str(&tr!(", made by {v}", ", hergestellt von {v}"));
                 }
                 if let Some(m) = &d.mac {
                     message.push_str(&format!(" ({m})"));
                 }
                 if d.randomized_mac {
-                    message.push_str(". It uses a private address, so it can be a known phone or laptop.");
+                    message.push_str(&tr!(
+                        ". It uses a private address, so it can be a known phone or laptop.",
+                        ". Es nutzt eine private Adresse, kann also ein bekanntes Handy oder ein bekannter Laptop sein."
+                    ));
                 }
                 out.push(NewDevice {
                     machine: (*id).to_owned(),
@@ -366,14 +463,50 @@ mod tests {
             { "label": "Down", "value": null, "alert": false, "message": null },
             { "label": "Streams", "value": 2, "alert": null, "message": null }
         ]}]);
-        let mut p = PluginFacts::default();
-        assert!(p.due("pi", 0));
-        p.put("pi", 0, Some(v));
-        assert!(!p.due("pi", 60));
-        let levels: Vec<_> = p.get("pi").iter().map(|f| f.level).collect();
+        let mut p = Facts::default();
+        let kind = Metric::Plugin;
+        assert!(p.due(kind, "pi", 0));
+        p.put(kind, "pi", 0, Some(plugin_facts(&v)));
+        assert!(!p.due(kind, "pi", 60));
+        assert!(p.due(kind, "pi", 300) && p.due(Metric::Health, "pi", 0));
+        let levels: Vec<_> = p.get(kind, "pi").iter().map(|f| f.level).collect();
         assert_eq!(levels, [Level::Breached, Level::Clear, Level::Hold]);
-        assert_eq!(p.get("pi")[0].message, "Jellyfin: needs a restart");
-        p.put("pi", 400, None);
-        assert_eq!(p.get("pi").len(), 3);
+        assert_eq!(p.get(kind, "pi")[0].message, "Jellyfin: needs a restart");
+        p.put(kind, "pi", 400, None);
+        assert_eq!(p.get(kind, "pi").len(), 3);
+    }
+
+    #[test]
+    fn drives_and_services_become_facts() {
+        let mut i = crate::health::Item {
+            kind: "drive".into(),
+            id: "sda".into(),
+            status: Status::Warning,
+            reasons: vec![crate::health::Reason {
+                code: "pending".into(),
+                n: 8,
+            }],
+            ..Default::default()
+        };
+        let f = drive_fact(&i);
+        assert_eq!(
+            (f.level, f.message.as_str()),
+            (Level::Breached, "drive sda: 8 unreadable sectors")
+        );
+        crate::lang::set("de");
+        assert_eq!(drive_fact(&i).message, "Laufwerk sda: 8 nicht lesbare Sektoren");
+        i.status = Status::Unknown;
+        assert_eq!(drive_fact(&i).level, Level::Hold);
+        let s = |active: &str| Service {
+            name: "nginx".into(),
+            active: active.into(),
+            sub: String::new(),
+            description: "Web".into(),
+        };
+        let levels: Vec<_> = ["failed", "activating", "active", "inactive"]
+            .iter()
+            .map(|a| service_fact(s(a)).level)
+            .collect();
+        assert_eq!(levels, [Level::Breached, Level::Hold, Level::Clear, Level::Clear]);
     }
 }

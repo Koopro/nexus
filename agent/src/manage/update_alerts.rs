@@ -104,22 +104,31 @@ pub async fn fetch(state: &AppState, node: &str, after: u64) -> Result<(Vec<Entr
 
 fn alert_for(machine: &str, e: &Entry) -> Alert {
     let (event, title) = match e.kind {
-        EntryKind::Available | EntryKind::Held => (Event::Notice, format!("⬆️ Update available: {}", e.image)),
-        EntryKind::Updated => (Event::Notice, format!("✅ Updated: {}", e.image)),
-        EntryKind::RolledBack => (Event::Warning, format!("↩️ Update rolled back: {}", e.image)),
-        EntryKind::Failed => (Event::Warning, format!("⚠️ Update failed: {}", e.image)),
+        EntryKind::Available | EntryKind::Held => (
+            Event::Notice,
+            tr!("⬆️ Update available: {}", "⬆️ Update verfügbar: {}", e.image),
+        ),
+        EntryKind::Updated => (Event::Notice, tr!("✅ Updated: {}", "✅ Aktualisiert: {}", e.image)),
+        EntryKind::RolledBack => (
+            Event::Warning,
+            tr!("↩️ Update rolled back: {}", "↩️ Update zurückgenommen: {}", e.image),
+        ),
+        EntryKind::Failed => (
+            Event::Warning,
+            tr!("⚠️ Update failed: {}", "⚠️ Update fehlgeschlagen: {}", e.image),
+        ),
     };
     let containers = if e.containers.is_empty() {
         String::new()
     } else {
-        format!("\nContainers: {}", e.containers.join(", "))
+        tr!("\nContainers: {}", "\nContainer: {}", e.containers.join(", "))
     };
     Alert {
         event,
         monitor_id: String::new(),
         monitor: title,
         kind: "container-update",
-        target: format!("on {machine}"),
+        target: tr!("on {machine}", "auf {machine}"),
         message: format!("{}{containers}", e.message),
         time: e.t,
     }

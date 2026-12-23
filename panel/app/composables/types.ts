@@ -11,6 +11,7 @@ export interface Features {
   host_shell: boolean
   power: boolean
   plugins?: boolean
+  services?: boolean
 }
 
 export interface NodeInfo {

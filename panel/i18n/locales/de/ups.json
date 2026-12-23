@@ -1,0 +1,30 @@
+{
+  "ups": {
+    "title": "Stromausfall",
+    "off": "Nicht eingerichtet",
+    "intro": "Mit einer Batterie (USV) kann Nexus deine Geräte sauber herunterfahren, bevor sie leer ist.",
+    "onLine": "Der Strom ist da",
+    "onBattery": "Stromausfall, Betrieb über Batterie",
+    "unreachable": "Die USV ist nicht erreichbar",
+    "enabled": "USV überwachen",
+    "nut": "Gelesen von einem NUT-Server. Ein Synology oder QNAP mit angeschlossener USV hat einen eingebaut, er heißt Netzwerk-USV-Server.",
+    "host": "Adresse",
+    "name": "Name der USV",
+    "test": "Testen",
+    "answers": "Sie antwortet ({status}).",
+    "testFailed": "Die USV hat nicht geantwortet",
+    "charge": "Batterie bei {pct}",
+    "left": "reicht {time}",
+    "load": "Last {pct}",
+    "machines": "In dieser Reihenfolge herunterfahren",
+    "machinesHint": "Nexus wartet auf jedes Gerät, bevor es weitergeht. Setze also den Speicher, den andere nutzen, ans Ende. Kommt der Strom zurück, hört es auf. Jedes Gerät braucht die Energiesteuerung in seiner nexus.toml.",
+    "hubLast": "Der Hub, immer zuletzt",
+    "hubOff": "Der Hub, immer zuletzt. Die Energiesteuerung ist hier aus (features.power in der nexus.toml).",
+    "earlier": "{name} früher",
+    "minutes": "Nach Minuten auf Batterie",
+    "below": "Oder unter Batterie-Prozent",
+    "zero": "0 schaltet das aus",
+    "saved": "Gespeichert",
+    "saveFailed": "Konnte nicht gespeichert werden"
+  }
+}

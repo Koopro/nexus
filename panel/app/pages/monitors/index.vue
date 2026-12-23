@@ -39,6 +39,7 @@ const order: Record<string, number> = { down: 0, pending: 1, unknown: 2, mainten
 const sorted = computed(() => [...list.value].sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9) || a.name.localeCompare(b.name)))
 
 const open = ref(false)
+const kuma = ref(false)
 const notifiers = ref<Notifier[]>([])
 async function add() {
   notifiers.value = await api<Notifier[]>('/api/notifiers').catch(() => [])
@@ -57,6 +58,7 @@ async function saved(m: Monitor) {
       <UDashboardNavbar :title="t('uptime.title')">
         <template #leading><UDashboardSidebarCollapse /></template>
         <template #right>
+          <UButton v-if="tab === 'monitors' && list.length" class="max-sm:hidden" color="neutral" variant="ghost" :label="t('kuma.open')" @click="kuma = true" />
           <UButton v-if="tab === 'monitors'" icon="i-lucide-plus" :label="t('uptime.add')" @click="add" />
         </template>
       </UDashboardNavbar>
@@ -109,7 +111,10 @@ async function saved(m: Monitor) {
             <UIcon name="i-lucide-activity" class="size-8 text-dimmed" />
             <p class="mt-3 font-medium">{{ t('uptime.empty.title') }}</p>
             <p class="mx-auto mt-1 max-w-md text-sm text-muted">{{ t('uptime.empty.text') }}</p>
-            <UButton class="mt-4" icon="i-lucide-plus" :label="t('uptime.add')" @click="add" />
+            <div class="mt-4 flex flex-wrap justify-center gap-2">
+              <UButton icon="i-lucide-plus" :label="t('uptime.add')" @click="add" />
+              <UButton color="neutral" variant="outline" :label="t('kuma.open')" @click="kuma = true" />
+            </div>
           </div>
         </template>
 
@@ -119,6 +124,7 @@ async function saved(m: Monitor) {
         <MonitorStatusPages v-else-if="tab === 'pages'" :monitors="list" />
       </div>
 
+      <LazyKumaImport v-if="kuma" v-model:open="kuma" :monitors="list" @done="poll" />
       <UModal v-model:open="open" :title="t('uptime.add')" :ui="{ content: 'sm:max-w-xl' }">
         <template #body>
           <MonitorForm :notifiers="notifiers" @saved="saved" @cancel="open = false" />

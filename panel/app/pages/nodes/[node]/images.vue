@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { UpdateScope } from '~/utils/updatePreflight'
-import type { DockerUsage, ImageRow, RegistryRow, UpdateStatus } from '~/composables/docker'
+import type { DockerUsage, ImageRow, ImageScanResult, RegistryRow, UpdateStatus } from '~/composables/docker'
 
 const route = useRoute()
 const node = computed(() => String(route.params.node))
@@ -35,6 +35,38 @@ function statusOf(img: ImageRow) {
     if (u) return u
   }
   return null
+}
+
+// Security check, only when asked
+const scans = ref<{ scans: Record<string, ImageScanResult>; job: string | null; ready: boolean } | null>(null)
+async function loadScans() {
+  scans.value = await api<NonNullable<typeof scans.value>>(nodePath(node.value, 'images/scans')).catch(() => null)
+}
+onMounted(loadScans)
+const imageName = (i: ImageRow) => i.tags[0] ?? i.id.replace('sha256:', '').slice(0, 12)
+const scanTarget = ref<ImageRow | null>(null)
+const scanShown = ref<ImageRow | null>(null)
+function askScan(img: ImageRow) {
+  scanShown.value = null
+  // The first one downloads the scanner and its list, so that is said before.
+  if (scans.value?.ready) runScan(img)
+  else scanTarget.value = img
+}
+function runScan(img: ImageRow) {
+  scanTarget.value = null
+  runner.start('images/scan', { id: img.id }, async (j) => {
+    await loadScans()
+    if (j.state === 'ok' && scans.value?.scans[img.id]) {
+      runner.open.value = false
+      scanShown.value = img
+    }
+  })
+}
+function scanBadge(s: ImageScanResult) {
+  const bad = (s.counts.critical ?? 0) + (s.counts.high ?? 0)
+  if (s.outdated) return { color: 'error' as const, label: t('scan.outdatedShort') }
+  if (bad) return { color: s.counts.critical ? ('error' as const) : ('warning' as const), label: t('scan.serious', bad) }
+  return { color: 'neutral' as const, label: t('scan.noSerious') }
 }
 
 // Pull
@@ -217,6 +249,20 @@ async function removeRegistry(r: RegistryRow) {
                 · {{ img.containers.length ? t('docker.inUseBy', { list: img.containers.join(', ') }) : t('docker.unused') }}
               </p>
             </div>
+            <UButton
+              v-if="scans?.scans[img.id]"
+              size="sm"
+              variant="subtle"
+              icon="i-lucide-shield"
+              :color="scanBadge(scans.scans[img.id]!).color"
+              :label="scanBadge(scans.scans[img.id]!).label"
+              :ui="{ label: 'max-sm:hidden' }"
+              :aria-label="scanBadge(scans.scans[img.id]!).label"
+              @click="scanShown = img"
+            />
+            <UTooltip v-else-if="scans && canUpdate" :text="t('scan.check')">
+              <UButton class="nx-reveal" size="sm" color="neutral" variant="ghost" icon="i-lucide-shield" :aria-label="t('scan.check')" @click="askScan(img)" />
+            </UTooltip>
             <template v-if="statusOf(img)">
               <UTooltip v-if="statusOf(img)!.error" :text="t('docker.images.cantCheck', { reason: statusOf(img)!.error })">
                 <UIcon name="i-lucide-circle-help" class="size-4 text-dimmed" />
@@ -242,6 +288,20 @@ async function removeRegistry(r: RegistryRow) {
       <JobModal v-model:open="runner.open.value" :node="node" :job="runner.job.value" @finished="runner.finished" />
 
       <UpdatePreflight :node="node" :scope="updateScope" :enabled="canUpdate" @close="updateScope = null" @confirm="runUpdate" />
+
+      <LazyImageScan v-if="scanShown && scans?.scans[scanShown.id]" :open="true" :name="imageName(scanShown)" :scan="scans.scans[scanShown.id]!" :can-scan="canUpdate" @update:open="(o) => o || (scanShown = null)" @again="askScan(scanShown)" />
+      <UModal :open="!!scanTarget" :title="t('scan.firstTitle')" @update:open="(o) => o || (scanTarget = null)">
+        <template #body>
+          <p class="text-sm">{{ t('scan.first') }}</p>
+          <p class="mt-2 text-sm text-muted">{{ t('scan.firstPrivacy') }}</p>
+        </template>
+        <template #footer>
+          <div class="flex w-full justify-end gap-2">
+            <UButton color="neutral" variant="ghost" :label="t('common.cancel')" @click="scanTarget = null" />
+            <UButton icon="i-lucide-shield" :label="t('scan.start')" @click="scanTarget && runScan(scanTarget)" />
+          </div>
+        </template>
+      </UModal>
 
       <UModal :open="!!removeTarget" :title="t('docker.images.removeImageTitle', { name: removeTarget?.tags[0] ?? removeTarget?.id.slice(7, 19) ?? '' })" @update:open="(o) => !o && (removeTarget = null)">
         <template #body>

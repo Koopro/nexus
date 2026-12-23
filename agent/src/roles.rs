@@ -23,10 +23,19 @@ fn is_read(m: &Method) -> bool {
 /// The least role that may make this request. `None`: any signed-in person
 /// (their own account, signing out).
 pub fn required(method: &Method, path: &str) -> Option<Role> {
-    if path.starts_with("/api/account") || path.starts_with("/api/auth/") {
+    // Everyone signs up their own phone.
+    if path.starts_with("/api/account")
+        || path == "/api/push"
+        || path.starts_with("/api/push/")
+        || path.starts_with("/api/auth/")
+    {
         return None;
     }
-    if path.starts_with("/api/users") || path.starts_with("/api/audit") || path == "/api/setup/guide" {
+    if path.starts_with("/api/users")
+        || path.starts_with("/api/keys")
+        || path.starts_with("/api/audit")
+        || path == "/api/setup/guide"
+    {
         return Some(Role::Admin);
     }
     if path == "/api/database-browser" || path.starts_with("/api/database-browser/") {
@@ -42,6 +51,10 @@ pub fn required(method: &Method, path: &str) -> Option<Role> {
     // Notification channels hold webhook URLs, tokens and mail passwords (the list shows
     // them redacted).
     if path.starts_with("/api/notifiers") {
+        return Some(if is_read(method) { Role::Viewer } else { Role::Admin });
+    }
+    // Decides when machines are turned off.
+    if path.starts_with("/api/ups") {
         return Some(if is_read(method) { Role::Viewer } else { Role::Admin });
     }
     // Backup plans read and write any file as the user Nexus runs as and hold share and SSH
@@ -162,8 +175,12 @@ mod tests {
         assert_eq!(r(Method::POST, "/api/v1/remote"), Some(Admin));
         assert_eq!(r(Method::GET, "/api/users"), Some(Admin));
         assert_eq!(r(Method::GET, "/api/audit"), Some(Admin));
+        assert_eq!(r(Method::GET, "/api/keys"), Some(Admin));
+        assert_eq!(r(Method::DELETE, "/api/keys/x"), Some(Admin));
+        assert_eq!(r(Method::POST, "/api/v1/services/x/restart"), Some(Operator));
         assert_eq!(r(Method::POST, "/api/account/password"), None);
         assert_eq!(r(Method::POST, "/api/auth/logout"), None);
+        assert_eq!(r(Method::DELETE, "/api/push/x"), None);
         assert_eq!(r(Method::GET, "/api/nodes/local/registries"), Some(Admin));
         assert_eq!(r(Method::GET, "/api/nodes/local/images/discovery"), Some(Operator));
         assert_eq!(
@@ -177,6 +194,9 @@ mod tests {
         assert_eq!(r(Method::GET, "/api/notifiers"), Some(Viewer));
         assert_eq!(r(Method::POST, "/api/notifiers"), Some(Admin));
         assert_eq!(r(Method::POST, "/api/monitors"), Some(Operator));
+        assert_eq!(r(Method::GET, "/api/ups"), Some(Viewer));
+        assert_eq!(r(Method::PUT, "/api/ups"), Some(Admin));
+        assert_eq!(r(Method::POST, "/api/ups/test"), Some(Admin));
         assert_eq!(r(Method::GET, "/api/nodes/pi/plugins"), Some(Viewer));
         assert_eq!(
             r(Method::GET, "/api/nodes/pi/plugins/connections/c1/pages/server"),

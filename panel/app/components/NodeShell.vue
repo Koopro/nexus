@@ -15,6 +15,7 @@ const status = computed(() => {
 const running = computed(() => state.value?.containers?.filter((c) => c.state === 'running').length)
 
 const { can } = useMe()
+const { info } = useNodeInfo(() => props.node)
 const toolbar = useTemplateRef<HTMLElement>('toolbar')
 useActiveTabInView(toolbar)
 const tabs = computed(() => [
@@ -26,6 +27,7 @@ const tabs = computed(() => [
   { label: t('updates.tab'), icon: 'i-lucide-refresh-cw', to: `/nodes/${props.node}/updates` },
   { label: t('docker.tabs.volumes'), icon: 'i-lucide-hard-drive', to: `/nodes/${props.node}/volumes` },
   { label: t('docker.tabs.networks'), icon: 'i-lucide-waypoints', to: `/nodes/${props.node}/networks` },
+  ...(info.value?.features.services ? [{ label: t('services.title'), icon: 'i-lucide-cog', to: `/nodes/${props.node}/services` }] : []),
   // The host shell is root on the machine: admins only.
   ...(can('admin') ? [{ label: t('node.tabs.terminal'), icon: 'i-lucide-square-terminal', to: `/nodes/${props.node}/terminal` }] : []),
 ])

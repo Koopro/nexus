@@ -151,6 +151,7 @@ impl Monitoring {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Store::default(),
             Err(e) => return Err(e.into()),
         };
+        crate::lang::set(&store.language);
         let cutoff = now() - RETENTION;
         let mut live = HashMap::new();
         for m in &store.monitors {
@@ -347,7 +348,11 @@ impl Monitoring {
                 tracing::warn!(monitor = %m.name, "down: {message}");
             } else if was == Some(DOWN) {
                 let text = match live.down_since.take() {
-                    Some(since) => format!("{message} (was down for {})", human_duration(t - since)),
+                    Some(since) => tr!(
+                        "{message} (was down for {})",
+                        "{message} (war {} ausgefallen)",
+                        human_duration(t - since)
+                    ),
                     None => message.clone(),
                 };
                 if !muted && !was_deferred {
@@ -364,8 +369,9 @@ impl Monitoring {
             ));
             alerts.push(alert(
                 Event::Down,
-                format!(
+                tr!(
                     "{message} (still down after maintenance; down for {})",
+                    "{message} (nach der Wartung noch ausgefallen, seit {})",
                     human_duration(t - since)
                 ),
             ));
@@ -435,12 +441,11 @@ impl Monitoring {
 
     pub fn notify(&self, state: &AppState, notifiers: &[model::Notifier], alert: Alert) {
         for n in notifiers {
-            let http = state.http.clone();
             let st = state.clone();
             let n = n.clone();
             let alert = alert.clone();
             tokio::spawn(async move {
-                let res = notify::send(&http, &n.channel, &alert).await;
+                let res = notify::send(&st, &n.channel, &alert).await;
                 let mut errs = st.monitoring.notify_errors.lock().unwrap();
                 match res {
                     Ok(()) => {
@@ -481,11 +486,16 @@ fn cert_alert(live: &mut Live, m: &Monitor, days: i64, t: i64) -> Option<Alert> 
         kind: m.check.kind(),
         target: m.check.target(),
         message: if days < 0 {
-            "The TLS certificate has expired.".into()
+            tr!("The TLS certificate has expired.", "Das TLS-Zertifikat ist abgelaufen.")
         } else {
-            format!(
+            tr!(
                 "The TLS certificate expires in {days} day{}.",
-                if days == 1 { "" } else { "s" }
+                "Das TLS-Zertifikat läuft in {days} Tag{} ab.",
+                match (days, crate::lang::german()) {
+                    (1, _) => "",
+                    (_, true) => "en",
+                    _ => "s",
+                }
             )
         },
         time: t,
@@ -496,13 +506,13 @@ pub fn human_duration(secs: i64) -> String {
     let secs = secs.max(0);
     let (d, h, m) = (secs / 86_400, secs % 86_400 / 3600, secs % 3600 / 60);
     if d > 0 {
-        format!("{d}d {h}h")
+        tr!("{d}d {h}h", "{d} Tg. {h} Std.")
     } else if h > 0 {
-        format!("{h}h {m}m")
+        tr!("{h}h {m}m", "{h} Std. {m} Min.")
     } else if m > 0 {
-        format!("{m}m")
+        tr!("{m}m", "{m} Min.")
     } else {
-        format!("{secs}s")
+        tr!("{secs}s", "{secs} Sek.")
     }
 }
 

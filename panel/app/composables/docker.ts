@@ -57,7 +57,20 @@ export interface StackDetail {
   project_dir?: string | null
   adopted_from?: string | null
   deployed?: number | null
+  git?: (GitSource & { edited: boolean }) | null
   job: string | null
+}
+
+/** A stack's compose file in a Git repository. */
+export interface GitSource { url: string; branch: string; path: string; token: string; commit: string; hash: string }
+export interface GitCompose { compose: string; env: string; path: string; commit: string; hash: string; relative: boolean; changed: boolean }
+
+export interface ImageScanResult {
+  time: number
+  counts: Partial<Record<'critical' | 'high' | 'medium' | 'low' | 'unknown', number>>
+  fixable: number
+  outdated: boolean
+  top: { severity: string; id: string; package: string; installed: string; fixed: string; title: string }[]
 }
 
 export interface ImageRow { id: string; tags: string[]; size: number; created: number; containers: string[]; dangling: boolean }

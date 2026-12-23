@@ -1,0 +1,28 @@
+{
+  "scan": {
+    "check": "Check for security holes",
+    "start": "Download and check",
+    "firstTitle": "Check images for known security holes?",
+    "first": "The first check downloads the scanner Trivy and its list of known holes. They take 2 to 4 GB of disk space. Later checks take a few seconds to minutes. Everything can be deleted again: the volume is called nexus-trivy-cache.",
+    "firstPrivacy": "The image is checked on this machine and never uploaded. The scanner gets no access to Docker.",
+    "when": "Checked {when}",
+    "again": "Check again",
+    "serious": "{n} serious hole | {n} serious holes",
+    "noSerious": "No serious holes",
+    "clean": "No known holes",
+    "outdatedShort": "Outdated system",
+    "outdated": "The system in this image gets no more fixes",
+    "outdatedText": "Its distribution has ended, so new holes stay open and the list here is incomplete. Look for a newer version of the image.",
+    "fixable": "{n} of them is fixed in a newer version. Updating the image usually brings it. | {n} of them are fixed in newer versions. Updating the image usually brings them.",
+    "noFix": "There is no fix for them yet.",
+    "fixedIn": "fixed in {version}",
+    "more": "Only the most serious ones are listed.",
+    "level": {
+      "critical": "critical",
+      "high": "high",
+      "medium": "medium",
+      "low": "low",
+      "unknown": "not rated"
+    }
+  }
+}

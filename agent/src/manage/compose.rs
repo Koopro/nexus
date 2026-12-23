@@ -186,7 +186,7 @@ impl Drop for TempDir {
     }
 }
 
-fn tempdir() -> anyhow::Result<TempDir> {
+pub fn tempdir() -> anyhow::Result<TempDir> {
     let mut b = [0u8; 8];
     rand::fill(&mut b);
     let p = std::env::temp_dir().join(format!("nexus-docker-{}", hex::encode(b)));

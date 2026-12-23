@@ -239,6 +239,8 @@ async function revokeOthers() {
           </div>
         </section>
 
+        <LazyPushDevices />
+
         <!-- Password -->
         <section>
           <h2 class="text-lg font-semibold">{{ t('account.password.title') }}</h2>

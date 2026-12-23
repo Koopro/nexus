@@ -595,9 +595,15 @@ async fn notify(st: &AppState, id: &str, job: &Job, event: Event, now: i64) {
         .cloned()
         .collect::<Vec<_>>();
     let message = match job.health {
-        Health::Failed => "The job reported a failure.",
-        Health::Overdue => "No completion report arrived before the deadline.",
-        _ => "The job reported a successful completion.",
+        Health::Failed => tr!("The job reported a failure.", "Der Job hat einen Fehler gemeldet."),
+        Health::Overdue => tr!(
+            "No completion report arrived before the deadline.",
+            "Bis zum Termin kam keine Fertigmeldung."
+        ),
+        _ => tr!(
+            "The job reported a successful completion.",
+            "Der Job hat sich fertig gemeldet."
+        ),
     };
     st.monitoring.notify(
         st,
@@ -608,7 +614,7 @@ async fn notify(st: &AppState, id: &str, job: &Job, event: Event, now: i64) {
             monitor: job.settings.name.clone(),
             kind: "cron",
             target: "Cron check".into(),
-            message: message.into(),
+            message,
             time: now,
         },
     );

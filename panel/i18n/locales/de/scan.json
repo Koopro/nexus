@@ -1,0 +1,28 @@
+{
+  "scan": {
+    "check": "Auf Sicherheitslücken prüfen",
+    "start": "Laden und prüfen",
+    "firstTitle": "Images auf bekannte Sicherheitslücken prüfen?",
+    "first": "Die erste Prüfung lädt den Scanner Trivy und seine Liste bekannter Lücken. Sie belegen 2 bis 4 GB Speicherplatz. Spätere dauern Sekunden bis Minuten. Alles lässt sich wieder löschen: Das Volume heißt nexus-trivy-cache.",
+    "firstPrivacy": "Das Image wird auf diesem Gerät geprüft und nie hochgeladen. Der Scanner bekommt keinen Zugriff auf Docker.",
+    "when": "Geprüft {when}",
+    "again": "Noch einmal prüfen",
+    "serious": "{n} ernste Lücke | {n} ernste Lücken",
+    "noSerious": "Keine ernsten Lücken",
+    "clean": "Keine bekannten Lücken",
+    "outdatedShort": "Veraltetes System",
+    "outdated": "Das System in diesem Image bekommt keine Korrekturen mehr",
+    "outdatedText": "Seine Distribution ist ausgelaufen. Neue Lücken bleiben offen und diese Liste ist unvollständig. Such nach einer neueren Version des Images.",
+    "fixable": "{n} davon ist in einer neueren Version behoben. Ein Update des Images bringt sie meist mit. | {n} davon sind in neueren Versionen behoben. Ein Update des Images bringt sie meist mit.",
+    "noFix": "Dafür gibt es noch keine Korrektur.",
+    "fixedIn": "behoben in {version}",
+    "more": "Nur die ernstesten sind aufgelistet.",
+    "level": {
+      "critical": "kritisch",
+      "high": "hoch",
+      "medium": "mittel",
+      "low": "niedrig",
+      "unknown": "ohne Einstufung"
+    }
+  }
+}

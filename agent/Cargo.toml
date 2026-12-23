@@ -60,6 +60,57 @@ mimalloc = { version = "0.1", default-features = false }
 
 [profile.release]
 lto = "fat"
-opt-level = "s"
+# Smallest code: the hub mostly waits. Work that runs often or on a lot of data (compression,
+# hashing, encryption, JSON, HTTP, metrics) keeps the faster setting below.
+opt-level = "z"
 strip = true
 codegen-units = 1
+
+[profile.release.package.aes]
+opt-level = "s"
+[profile.release.package.aes-gcm]
+opt-level = "s"
+[profile.release.package.argon2]
+opt-level = "s"
+[profile.release.package.blake2]
+opt-level = "s"
+[profile.release.package.bytes]
+opt-level = "s"
+[profile.release.package.chacha20]
+opt-level = "s"
+[profile.release.package.crc32fast]
+opt-level = "s"
+[profile.release.package.curve25519-dalek]
+opt-level = "s"
+[profile.release.package.flate2]
+opt-level = "s"
+[profile.release.package.hashbrown]
+opt-level = "s"
+[profile.release.package.httparse]
+opt-level = "s"
+[profile.release.package.hyper]
+opt-level = "s"
+[profile.release.package.memchr]
+opt-level = "s"
+[profile.release.package.miniz_oxide]
+opt-level = "s"
+[profile.release.package.p256]
+opt-level = "s"
+[profile.release.package.poly1305]
+opt-level = "s"
+[profile.release.package.russh]
+opt-level = "s"
+[profile.release.package.scrypt]
+opt-level = "s"
+[profile.release.package.serde_json]
+opt-level = "s"
+[profile.release.package.sha1]
+opt-level = "s"
+[profile.release.package.sha2]
+opt-level = "s"
+[profile.release.package.sysinfo]
+opt-level = "s"
+[profile.release.package.tar]
+opt-level = "s"
+[profile.release.package.tokio]
+opt-level = "s"

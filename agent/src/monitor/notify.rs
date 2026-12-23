@@ -57,6 +57,8 @@ pub enum Channel {
     Webhook {
         url: String,
     },
+    /// Every phone and browser that signed up, see `crate::push`.
+    Push {},
 }
 
 fn default_ntfy() -> String {
@@ -158,6 +160,7 @@ impl Channel {
                     http_url(url, "URL")?;
                 }
             }
+            Channel::Push {} => {}
         }
         Ok(())
     }
@@ -171,6 +174,7 @@ impl Channel {
             Channel::Email { password, .. } => vec![password],
             // The URL may carry a token in its path or query.
             Channel::Webhook { url } => vec![url],
+            Channel::Push {} => vec![],
         }
     }
 
@@ -233,26 +237,33 @@ pub enum Event {
 }
 
 impl Alert {
-    fn title(&self) -> String {
+    pub fn title(&self) -> String {
         match self.event {
-            Event::Down => format!("🔴 {} is down", self.monitor),
-            Event::Up => format!("✅ {} is up", self.monitor),
-            Event::CertExpiring => format!("⚠️ {}: certificate expires soon", self.monitor),
+            Event::Down => tr!("🔴 {} is down", "🔴 {} ist ausgefallen", self.monitor),
+            Event::Up => tr!("✅ {} is up", "✅ {} ist wieder da", self.monitor),
+            Event::CertExpiring => tr!(
+                "⚠️ {}: certificate expires soon",
+                "⚠️ {}: Zertifikat läuft bald ab",
+                self.monitor
+            ),
             Event::DeviceAlert => format!("⚠️ {}", self.monitor),
             Event::DeviceResolved => format!("✅ {}", self.monitor),
-            Event::Test => "Nexus test notification".into(),
-            Event::BackupFailed => format!("🔴 Backup {} failed", self.monitor),
-            Event::BackupOk => format!("✅ Backup {} done", self.monitor),
+            Event::Test => tr!("Nexus test notification", "Testnachricht von Nexus"),
+            Event::BackupFailed => tr!("🔴 Backup {} failed", "🔴 Backup {} fehlgeschlagen", self.monitor),
+            Event::BackupOk => tr!("✅ Backup {} done", "✅ Backup {} fertig", self.monitor),
             Event::Notice | Event::Warning | Event::Report => self.monitor.clone(),
         }
     }
     /// Down and device alerts get the channel's full priority, everything else one less.
-    fn urgent(&self) -> bool {
+    pub fn urgent(&self) -> bool {
         matches!(self.event, Event::Down | Event::DeviceAlert | Event::BackupFailed)
     }
-    fn body(&self) -> String {
+    pub fn body(&self) -> String {
         if self.event == Event::Test {
-            return "If you can read this, alerts from Nexus will reach you here.".into();
+            return tr!(
+                "If you can read this, alerts from Nexus will reach you here.",
+                "Wenn du das liest, kommen Alerts von Nexus hier an."
+            );
         }
         format!("{}\n{}", self.message, self.target)
     }
@@ -273,7 +284,8 @@ impl Alert {
     }
 }
 
-pub async fn send(http: &reqwest::Client, channel: &Channel, alert: &Alert) -> Result<(), String> {
+pub async fn send(state: &crate::AppState, channel: &Channel, alert: &Alert) -> Result<(), String> {
+    let http = &state.http;
     let res = match channel {
         Channel::Ntfy {
             server,
@@ -357,6 +369,7 @@ pub async fn send(http: &reqwest::Client, channel: &Channel, alert: &Alert) -> R
                 .send()
                 .await
         }
+        Channel::Push {} => return crate::push::send(state, alert, None).await,
         Channel::Email {
             host,
             port,

@@ -19,6 +19,7 @@ container_exec = true     # consoles inside containers
 host_shell = false        # shell on the host
 power = false             # reboot / shutdown
 backup = true             # backups and restores (see backups.md)
+services = false          # list systemd services and restart them (see alerts.md)
 plugins = true            # plugins such as Home Assistant and Jellyfin (see plugins.md)
 database_browser = false  # hub only: PostgreSQL/MongoDB record browser (see databases.md)
 restore_drill = false     # hub only: isolated database restore drill (see restore-drill.md)
@@ -49,7 +50,8 @@ Nexus can run commands on your machines, so treat it like SSH:
   and end theirs. Sign-ins and every change are kept in an audit log.
 - Changes and consoles made with a session cookie must come from the panel's own origin, so other
   web apps on the same machine or domain cannot use your session (no CSRF, no cross-site
-  WebSocket hijacking). Scripts and other hubs use the bearer token instead.
+  WebSocket hijacking). Other hubs use the bearer token instead. Scripts use an
+  [API key](users.md#api-keys): it has the viewer or operator role and an end date.
 - Five wrong passwords from one address lock that address out for 15 minutes.
 - The panel is served with a strict Content-Security-Policy (only its own scripts run), and API
   answers, including anything a node sends back through the hub, can never run as a page.

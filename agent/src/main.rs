@@ -1,8 +1,12 @@
 //! Nexus: one binary per machine. Every node serves the agent API; a node with the panel
 //! enabled is also the hub that serves the web UI and reaches the other nodes.
 
+#[macro_use]
+mod lang;
+
 mod accounts;
 mod alerts;
+mod apikeys;
 mod audit;
 mod auth;
 mod backup;
@@ -13,20 +17,25 @@ mod database_browser;
 mod discovery;
 mod docker;
 mod error;
+mod health;
+mod history;
 mod manage;
 mod monitor;
 mod nodes;
 mod plugins;
 mod power;
+mod push;
 mod remote;
 mod report;
 mod roles;
 mod security;
 mod selfupdate;
 mod service_passport;
+mod services;
 mod setup;
 mod shell;
 mod system;
+mod ups;
 mod users;
 mod wake;
 
@@ -63,6 +72,7 @@ pub struct AppState {
     pub docker: Option<bollard::Docker>,
     pub metrics: SharedMetrics,
     pub docker_cache: Arc<docker::Cache>,
+    pub health: Arc<health::Health>,
     pub manage: Arc<manage::Manager>,
     pub sessions: Arc<auth::Sessions>,
     pub registry: Arc<nodes::Registry>,
@@ -70,6 +80,7 @@ pub struct AppState {
     pub discovery: Arc<discovery::Discovery>,
     pub setup: Arc<setup::Setup>,
     pub users: Arc<users::Users>,
+    pub api_keys: Arc<apikeys::ApiKeys>,
     pub audit: Arc<audit::Audit>,
     pub dashboard: Arc<dashboard::Dashboard>,
     pub service_passports: Arc<service_passport::Passports>,
@@ -81,6 +92,8 @@ pub struct AppState {
     pub alerts: Arc<alerts::Alerts>,
     pub backups: Arc<backup::Backups>,
     pub report: Arc<report::Report>,
+    pub push: Arc<push::Push>,
+    pub ups: Arc<ups::Ups>,
     pub selfupdate: Arc<selfupdate::SelfUpdate>,
     /// Content-Security-Policy for the panel, with hashes of index.html's inline scripts.
     pub panel_csp: Option<Arc<str>>,
@@ -289,6 +302,8 @@ async fn serve(config_path: PathBuf) -> anyhow::Result<()> {
         wake: wake::Wake::load(&cfg.data_dir)?,
         alerts: Arc::new(alerts::Alerts::load(&cfg.data_dir)?),
         report: Arc::new(report::Report::load(&cfg.data_dir)?),
+        push: Arc::new(push::Push::load(&cfg.data_dir)?),
+        ups: Arc::new(ups::Ups::load(&cfg.data_dir)?),
         backups: Arc::new(backup::Backups::load(&cfg.data_dir, &config_path)?),
         selfupdate: selfupdate::SelfUpdate::load(&cfg, &config_path),
         setup: Arc::new(setup::Setup::load(
@@ -298,16 +313,18 @@ async fn serve(config_path: PathBuf) -> anyhow::Result<()> {
             cfg.panel.password_hash.is_some(),
         )?),
         users,
+        api_keys: Arc::new(apikeys::ApiKeys::load(&cfg.data_dir)?),
         audit: Arc::new(audit::Audit::start(&cfg.data_dir)),
         plugins: plugins::Plugins::load(&cfg.data_dir)?,
         manage: manage::Manager::load(&cfg.data_dir)?,
         dashboard: dashboard::Dashboard::load(&cfg.data_dir)?,
         service_passports: Arc::new(service_passport::Passports::load(&cfg.data_dir)),
         sessions: Arc::new(auth::Sessions::take_over(&cfg.data_dir)),
+        metrics: system::spawn_sampler(cfg.data_dir.clone()),
         cfg: Arc::new(cfg),
         docker,
-        metrics: system::spawn_sampler(),
         docker_cache: Arc::default(),
+        health: Arc::default(),
         login_guard: Arc::default(),
         panel_csp: None,
         http: http_client(|| {
@@ -337,6 +354,7 @@ async fn serve(config_path: PathBuf) -> anyhow::Result<()> {
         backup::Backups::start(&state);
         manage::update_alerts::start(&state);
         report::start(&state);
+        ups::start(&state);
         selfupdate::SelfUpdate::start(&state);
         discovery::local_name::start(&state);
     }
@@ -411,6 +429,10 @@ fn agent_api(state: AppState) -> Router {
         .route("/api/v1/info", get(info))
         .route("/api/v1/system", get(system_snapshot))
         .route("/api/v1/system/history", get(system_history))
+        .route("/api/v1/storage/health", get(health::get))
+        .route("/api/v1/storage/trend", get(history::trends))
+        .route("/api/v1/services", get(services::list))
+        .route("/api/v1/services/{name}/restart", post(services::restart))
         .route("/api/v1/containers", get(docker::list))
         .route("/api/v1/remote", get(remote::status).post(remote::connect))
         .route("/api/v1/dashboard-apps/homepage", get(docker::homepage_preview))
@@ -460,6 +482,12 @@ pub fn build_app(state: AppState) -> Router {
             .route("/api/users/{id}", put(accounts::edit).delete(accounts::remove))
             .route("/api/users/{id}/reset-2fa", post(accounts::reset_two_factor))
             .route("/api/users/{id}/sign-out", post(accounts::sign_out))
+            .route("/api/ups", get(ups::get).put(ups::put))
+            .route("/api/ups/test", post(ups::test))
+            .route("/api/push", get(push::get).post(push::add))
+            .route("/api/push/{id}", delete(push::remove))
+            .route("/api/keys", get(apikeys::list).post(apikeys::create))
+            .route("/api/keys/{id}", delete(apikeys::remove))
             .route("/api/audit", get(audit::list))
             .route("/api/install", get(install_info))
             .merge(monitor::api::routes())
@@ -624,8 +652,16 @@ async fn system_snapshot(State(state): State<AppState>) -> Response {
 struct HistoryQuery {
     /// Only points newer than this unix time, so a live chart fetches what it lacks.
     since: Option<u64>,
+    /// "day", "week" or "month": recorded averages and peaks instead of the live points.
+    range: Option<String>,
 }
 
 async fn system_history(State(state): State<AppState>, Query(q): Query<HistoryQuery>) -> Response {
+    if let Some(name) = &q.range {
+        return match history::range(&state, name).await {
+            Some(r) => Json(r).into_response(),
+            None => error::AppError::bad_request("range is day, week or month").into_response(),
+        };
+    }
     json_response(state.metrics.read().await.history_json(q.since.unwrap_or(0)))
 }

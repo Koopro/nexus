@@ -88,16 +88,26 @@ impl Report {
     }
 }
 
-/// `n thing` or `n things`.
+/// `n thing` or `n things`. German plurals are irregular, so each has its own word.
 fn count(n: usize, one: &str) -> String {
-    format!("{n} {one}{}", if n == 1 { "" } else { "s" })
+    if !crate::lang::german() {
+        return format!("{n} {one}{}", if n == 1 { "" } else { "s" });
+    }
+    let (single, many) = match one {
+        "monitor" => ("Monitor", "Monitore"),
+        "outage" => ("Ausfall", "Ausfälle"),
+        "alert" => ("Alert", "Alerts"),
+        "backup" => ("Backup", "Backups"),
+        _ => ("Update", "Updates"),
+    };
+    format!("{n} {}", if n == 1 { single } else { many })
 }
 
 /// The first few names, then how many more there are.
 fn some(names: &[String]) -> String {
     let mut s = names[..names.len().min(NAMES)].join(", ");
     if names.len() > NAMES {
-        s.push_str(&format!(" and {} more", names.len() - NAMES));
+        s.push_str(&tr!(" and {} more", " und {} weitere", names.len() - NAMES));
     }
     s
 }
@@ -159,7 +169,11 @@ async fn write(st: &AppState, to: i64) -> (String, String) {
             .collect();
         down.sort_unstable_by(|a, b| b.cmp(a));
         if down.is_empty() {
-            good.push(format!("{} without an outage", count(names.len(), "monitor")));
+            good.push(tr!(
+                "{} without an outage",
+                "{} ohne Ausfall",
+                count(names.len(), "monitor")
+            ));
         } else {
             let total = down.iter().map(|d| d.1).sum();
             let list: Vec<String> = down
@@ -207,17 +221,21 @@ async fn write(st: &AppState, to: i64) -> (String, String) {
         let n = week.iter().filter(|r| !r.ok).count();
         if n > 0 {
             let now_ok = if week.last().is_some_and(|r| r.ok) {
-                ", fine again"
+                tr!(", fine again", ", geht wieder")
             } else {
-                ""
+                String::new()
             };
             failed.push(format!("{} ({n}×{now_ok})", p.name));
         }
     }
     if !failed.is_empty() {
-        bad.push(format!("🔴 Failed backups: {}", some(&failed)));
+        bad.push(tr!(
+            "🔴 Failed backups: {}",
+            "🔴 Fehlgeschlagene Backups: {}",
+            some(&failed)
+        ));
     } else if runs > 0 {
-        good.push(count(runs, "backup") + " done");
+        good.push(tr!("{} done", "{} fertig", count(runs, "backup")));
     }
 
     let mut machines = vec![(LOCAL.to_string(), st.cfg.display_name())];
@@ -228,30 +246,40 @@ async fn write(st: &AppState, to: i64) -> (String, String) {
     let mut updates = vec![];
     for ((_, name), h) in machines.iter().zip(histories) {
         for image in h.map(|(e, _)| waiting(&e)).unwrap_or_default() {
-            updates.push(if many { format!("{image} on {name}") } else { image });
+            updates.push(if many {
+                tr!("{image} on {name}", "{image} auf {name}")
+            } else {
+                image
+            });
         }
     }
     if let Some(v) = st.selfupdate.newer().await {
         updates.insert(0, format!("Nexus {v}"));
     }
     if !updates.is_empty() {
+        let german = crate::lang::german();
+        let wait = match (german, updates.len()) {
+            (true, 1) => "wartet",
+            (true, _) => "warten",
+            _ => "waiting",
+        };
         bad.push(format!(
-            "⬆️ {}: {}",
-            count(updates.len(), "update") + " waiting",
+            "⬆️ {} {wait}: {}",
+            count(updates.len(), "update"),
             some(&updates)
         ));
     }
 
     let title = if bad.is_empty() {
-        "✅ Your week: everything ran".to_owned()
+        tr!("✅ Your week: everything ran", "✅ Deine Woche: alles lief")
     } else {
-        "📋 Your week with Nexus".to_owned()
+        tr!("📋 Your week with Nexus", "📋 Deine Woche mit Nexus")
     };
     if !good.is_empty() {
         bad.push(format!("✅ {}", good.join(", ")));
     }
     if bad.is_empty() {
-        bad.push("Nothing to report.".into());
+        bad.push(tr!("Nothing to report.", "Nichts zu berichten."));
     }
     (title, bad.join("\n"))
 }
@@ -370,5 +398,8 @@ mod tests {
         let l: Vec<String> = (1..=7).map(|i| i.to_string()).collect();
         assert_eq!(some(&l), "1, 2, 3, 4, 5 and 2 more");
         assert_eq!(count(1, "outage"), "1 outage");
+        crate::lang::set("de");
+        assert_eq!(some(&l), "1, 2, 3, 4, 5 und 2 weitere");
+        assert_eq!(count(2, "outage"), "2 Ausfälle");
     }
 }

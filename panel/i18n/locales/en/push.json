@@ -1,0 +1,22 @@
+{
+  "push": {
+    "title": "Messages on this device",
+    "intro": "Get alerts on your phone or browser, also while Nexus is closed. No extra app and no account anywhere.",
+    "https": "Browsers only allow this when Nexus is opened over https.",
+    "httpsHow": "With Tailscale you get an https address for free. Run this on the hub, then open the address it prints:",
+    "apple": "On an iPhone or iPad, first add Nexus to the home screen: Share, then Add to Home Screen. Open it from there and come back to this page.",
+    "unsupported": "This browser can't receive messages in the background.",
+    "off": "This device gets no messages yet.",
+    "turnOn": "Turn on for this device",
+    "turnOff": "Turn off",
+    "blocked": "The browser blocks notifications for this page. Allow them in the site settings and try again.",
+    "on": "This device gets messages now",
+    "connected": "All alert rules and monitors send here too. You can change that in each of them.",
+    "lookOut": "The first one should show up now.",
+    "notSent": "Turned on, but the first message did not arrive",
+    "failed": "Could not turn on messages",
+    "noChannel": "No alert uses this yet. An admin can add the channel \"Phones and browsers\" under Uptime, Notifications.",
+    "channelHint": "Goes to every phone and browser that turned on messages under",
+    "language": "Language of all messages"
+  }
+}

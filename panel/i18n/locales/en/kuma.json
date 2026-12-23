@@ -1,0 +1,27 @@
+{
+  "kuma": {
+    "open": "Import from Uptime Kuma",
+    "title": "Import from Uptime Kuma",
+    "intro": "The file stays in this browser. You choose what gets added.",
+    "file": "Backup file of Uptime Kuma 1",
+    "fileHelp": "In Uptime Kuma: Settings, Backup, Export.",
+    "paste": "Or the metrics of Uptime Kuma 2",
+    "pasteHelp": "Version 2 has no export. Open its address with /metrics at the end and paste the whole text here. Intervals and keywords are not in it.",
+    "read": "Read",
+    "unreadable": "This is neither a backup nor the metrics of Uptime Kuma.",
+    "none": "Nothing in it can be taken over.",
+    "there": "already in Nexus",
+    "machine": "Machine the containers run on",
+    "add": "Add {n} monitor | Add {n} monitors",
+    "added": "{n} monitor added | {n} monitors added",
+    "failed": "{n} monitor could not be added | {n} monitors could not be added",
+    "skipped": "{n} is not taken over | {n} are not taken over",
+    "skip": {
+      "type": "Nexus has no such check",
+      "cron": "make a cron check in Nexus and use its new address",
+      "upside": "it alerts when something answers, which Nexus does not do",
+      "login": "it uses a login, headers or a body, which Nexus does not do",
+      "target": "address or keyword is missing"
+    }
+  }
+}

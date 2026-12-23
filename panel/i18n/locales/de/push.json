@@ -1,0 +1,22 @@
+{
+  "push": {
+    "title": "Nachrichten auf diesem Gerät",
+    "intro": "Bekomme Alerts auf dein Handy oder in den Browser, auch wenn Nexus geschlossen ist. Ohne extra App und ohne Konto irgendwo.",
+    "https": "Browser erlauben das nur, wenn Nexus über https geöffnet ist.",
+    "httpsHow": "Mit Tailscale bekommst du kostenlos eine https-Adresse. Führe das auf dem Hub aus und öffne dann die angezeigte Adresse:",
+    "apple": "Auf iPhone und iPad füge Nexus zuerst zum Home-Bildschirm hinzu: Teilen, dann Zum Home-Bildschirm. Öffne es von dort und komm auf diese Seite zurück.",
+    "unsupported": "Dieser Browser kann im Hintergrund keine Nachrichten empfangen.",
+    "off": "Dieses Gerät bekommt noch keine Nachrichten.",
+    "turnOn": "Auf diesem Gerät einschalten",
+    "turnOff": "Ausschalten",
+    "blocked": "Der Browser blockiert Benachrichtigungen für diese Seite. Erlaube sie in den Website-Einstellungen und versuche es noch einmal.",
+    "on": "Dieses Gerät bekommt jetzt Nachrichten",
+    "connected": "Alle Alert-Regeln und Monitore senden jetzt auch hierher. Du kannst das in jedem davon ändern.",
+    "lookOut": "Die erste sollte gleich erscheinen.",
+    "notSent": "Eingeschaltet, aber die erste Nachricht kam nicht an",
+    "failed": "Nachrichten konnten nicht eingeschaltet werden",
+    "noChannel": "Noch kein Alert nutzt das. Ein Admin kann unter Uptime, Benachrichtigungen den Kanal „Handys und Browser“ hinzufügen.",
+    "channelHint": "Geht an jedes Handy und jeden Browser mit eingeschalteten Nachrichten unter",
+    "language": "Sprache aller Nachrichten"
+  }
+}

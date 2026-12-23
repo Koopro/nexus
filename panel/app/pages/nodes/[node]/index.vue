@@ -15,9 +15,39 @@ const sys = usePolling(async () => {
   return snap
 }, 2000)
 
+// Live, or the averages the machine writes down every five minutes.
+const RANGES = { live: 0, day: 86_400, week: 7 * 86_400, month: 30 * 86_400 } as const
+type PastPoint = HistoryPoint & { cpu_max: number; mem_max: number; rx_max: number; tx_max: number }
+const range = ref<keyof typeof RANGES>('live')
+const rangeItems = computed(() => (Object.keys(RANGES) as (keyof typeof RANGES)[]).map((value) => ({ value, label: t(`node.history.${value}`) })))
+const past = ref<{ range: string; step: number; points: PastPoint[] } | null>(null)
+async function loadPast() {
+  const want = range.value
+  if (want === 'live') return
+  try {
+    const r = await api<{ step: number; points: PastPoint[] }>(nodePath(node.value, `system/history?range=${want}`))
+    // Older agents don't know ranges and answer with the plain live list.
+    if (range.value === want) past.value = Array.isArray(r) ? { range: want, step: 300, points: [] } : { range: want, ...r }
+  } catch (e) {
+    toast.add({ title: t('common.requestFailed'), description: apiError(e), color: 'error' })
+  }
+}
+watch(range, loadPast)
+usePolling(loadPast, 5 * 60 * 1000)
+const chart = computed(() => {
+  if (range.value === 'live') return { points: h.value, more: {} }
+  const p = past.value?.range === range.value ? past.value : null
+  return { points: p?.points ?? [], more: { span: RANGES[range.value], step: p?.step, empty: p ? t('node.history.empty') : t('common.loading') } }
+})
+function line(key: 'cpu' | 'mem' | 'rx' | 'tx', label: string, color = 'var(--ui-primary)') {
+  const points = chart.value.points
+  return { label, color, values: points.map((p) => p[key]), peaks: range.value === 'live' ? undefined : (points as PastPoint[]).map((p) => p[`${key}_max`]) }
+}
+
 // The full 10-minute history once, then only the points added since the last one we have.
 let histNode = ''
 const hist = usePolling(async (): Promise<HistoryPoint[]> => {
+  if (range.value !== 'live' && hist.data.value) return hist.data.value
   const have: HistoryPoint[] = histNode === node.value ? (hist.data.value ?? []) : []
   const since = have.at(-1)?.t ?? 0
   const fresh = await api<HistoryPoint[]>(nodePath(node.value, `system/history${since ? `?since=${since}` : ''}`))
@@ -42,7 +72,7 @@ async function retry() {
   retrying.value = false
 }
 const h = computed(() => hist.data.value ?? [])
-const times = computed(() => h.value.map((p) => p.t))
+const times = computed(() => chart.value.points.map((p) => p.t))
 const memPct = computed(() => (s.value ? percentOf(s.value.memory.used, s.value.memory.total) : 0))
 const rx = computed(() => s.value?.networks.reduce((a, n) => a + n.rx_rate, 0) ?? 0)
 const tx = computed(() => s.value?.networks.reduce((a, n) => a + n.tx_rate, 0) ?? 0)
@@ -120,20 +150,19 @@ const powerItems = computed(() => [
         </div>
 
         <template v-if="s">
+          <UTabs v-model="range" :items="rangeItems" :content="false" size="xs" color="neutral" class="w-full sm:w-auto sm:max-w-md" :aria-label="t('node.history.label')" />
           <div class="grid gap-4 lg:grid-cols-3">
             <MetricTile label="CPU" :value="formatPercent(s.cpu.usage)" :sub="t('node.coresLoad', { n: s.cpu.cores, load: formatNumber(s.load[0], 2) })" :tone="usageColor(s.cpu.usage)">
-              <TimeChart :times="times" :series="[{ label: 'CPU', values: h.map((p) => p.cpu), color: 'var(--ui-primary)' }]" :max="100" :height="72" :format="(v) => formatPercent(v)" />
+              <TimeChart :times="times" :series="[line('cpu', 'CPU')]" v-bind="chart.more" :max="100" :height="72" :format="(v) => formatPercent(v)" />
             </MetricTile>
             <MetricTile :label="t('node.memory')" :value="formatPercent(memPct)" :sub="t('node.usedOf', { used: formatBytes(s.memory.used), total: formatBytes(s.memory.total) })" :tone="usageColor(memPct)">
-              <TimeChart :times="times" :series="[{ label: t('node.memory'), values: h.map((p) => p.mem), color: 'var(--ui-primary)' }]" :max="100" :height="72" :format="(v) => formatPercent(v)" />
+              <TimeChart :times="times" :series="[line('mem', t('node.memory'))]" v-bind="chart.more" :max="100" :height="72" :format="(v) => formatPercent(v)" />
             </MetricTile>
             <MetricTile :label="t('node.network')" :value="formatRate(rx + tx)" :sub="`↓ ${formatRate(rx)}   ↑ ${formatRate(tx)}`">
               <TimeChart
                 :times="times"
-                :series="[
-                  { label: t('node.download'), values: h.map((p) => p.rx), color: 'var(--ui-primary)' },
-                  { label: t('node.upload'), values: h.map((p) => p.tx), color: 'var(--ui-info)' },
-                ]"
+                :series="[line('rx', t('node.download')), line('tx', t('node.upload'), 'var(--ui-info)')]"
+                v-bind="chart.more"
                 :height="72"
                 :format="formatRate"
               />

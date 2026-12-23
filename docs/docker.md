@@ -19,6 +19,21 @@ Needs the Docker Compose plugin on the machine (`docker compose version`). Docke
 packages include it (`docker-compose-plugin`); the standalone `docker-compose` also works. The
 Nexus container image ships the CLI and the plugin.
 
+## Stacks from Git
+
+**New stack → From Git** reads the compose file of a repository over https (GitHub, GitLab, Forgejo,
+Gitea and others): address, branch and file. For a private repository add a token with read access
+to only that repository. It stays on the machine, in the stack's `stack.json` (mode 0600), and is
+never sent back to the browser or to another address.
+
+Later, **Check Git** on the stack's page fetches the file again and puts a newer version into the
+editor. Nothing is saved or deployed until you do it. When the file was also changed in Nexus, the
+page says so first. `.env` values you set stay yours.
+
+Nexus reads only the compose file and the `.env` next to it. Files the stack mounts from its folder
+(`./config`) are not copied, and `include` or `extends` of other files doesn't work. Needs `git` on
+the machine; the Nexus container image doesn't have it. There are no automatic deploys and no webhooks.
+
 ## Moving off Portainer
 
 1. Open **Stacks**. Stacks Portainer started are listed with the label *From Portainer*.
@@ -34,7 +49,8 @@ Nexus container image ships the CLI and the plugin.
 Nexus finds Portainer's files by translating `/data/compose/<id>/…` through the mounts of the
 Portainer container, so the Portainer container must still exist when you take over (it may be
 stopped). If the file can't be read, paste it into the stack page and save: that takes the
-stack over too. Stacks Portainer pulled from Git have to be pasted the same way.
+stack over too. For a stack Portainer pulled from Git, take it over the same way and then use
+**Connect to Git** on its page.
 
 Running Nexus itself in Docker: relative paths in compose files resolve inside the Nexus
 container, which Docker on the host doesn't see. Use absolute paths or named volumes there, and
@@ -69,6 +85,22 @@ for an image that was built locally can't be checked.
 Nexus won't recreate the container it runs in, as that would stop the update halfway; update
 Nexus itself with `docker compose pull && docker compose up -d` or `nexusctl`.
 
+## Security check
+
+**Images → Check for security holes** (the shield next to an image) runs
+[Trivy](https://github.com/aquasecurity/trivy) on that machine and shows the known holes by severity,
+which of them a newer version fixes, and whether the distribution inside the image still gets
+updates. The result stays until the next check.
+
+It runs only when you ask. The first check downloads the scanner and its list of known holes; they
+take 2 to 4 GB of disk space in the end. The scanner's version is fixed by its digest, it runs in a
+container that is removed afterwards, and it has no access to Docker: Nexus hands it the image. The
+image itself is not uploaded anywhere. To free the space, delete the volume `nexus-trivy-cache` and
+the image `aquasec/trivy`.
+
+A long list is normal for older images. Most holes can't be used in a home network; an outdated
+system or an app that faces the internet matters most.
+
 ## Registries
 
 **Images → Registries** stores logins for private registries (GitHub, GitLab, self-hosted) per
@@ -91,6 +123,7 @@ All under `/api/v1` on a node (through the hub: `/api/nodes/{node}/…`).
 | GET, POST | `/stacks` | List (managed and found), create `{name, compose, env, deploy}` |
 | GET, PUT, DELETE | `/stacks/{name}` | Files and containers; save (`deploy`); take down and forget (`?volumes=true` deletes volumes) |
 | POST | `/stacks/{name}/{deploy\|update\|start\|stop\|restart\|down}` | Job |
+| POST | `/git/compose` | Compose file and `.env` from a repository as they are now; saves nothing |
 | POST | `/stacks/{name}/adopt` | Take over a stack started elsewhere |
 | POST | `/containers` | Create `{spec, pull, start}`, job |
 | GET | `/containers/{id}/spec` | Editable settings |
@@ -100,6 +133,7 @@ All under `/api/v1` on a node (through the hub: `/api/nodes/{node}/…`).
 | GET | `/images` | Images with the containers using them |
 | POST | `/images/pull`, `/images/update` | `{image}`, job |
 | GET, POST | `/images/updates` | Last check results; start a check (job) |
+| GET, POST | `/images/scans`, `/images/scan` | Last security checks; check `{image}`, job |
 | POST | `/images/prune` | `{all}` |
 | DELETE | `/images/{id}?force=` | Remove |
 | GET, POST | `/volumes` | List, create `{name, driver}` |

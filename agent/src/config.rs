@@ -126,6 +126,9 @@ pub struct Features {
     /// Plugins: connect apps like Jellyfin and use them from the panel (docs/plugins.md).
     #[serde(default = "yes")]
     pub plugins: bool,
+    /// List systemd services, restart them and alert when one fails.
+    #[serde(default)]
+    pub services: bool,
 }
 
 impl Default for Features {
@@ -141,6 +144,7 @@ impl Default for Features {
             homeassistant: None,
             backup: true,
             plugins: true,
+            services: false,
         }
     }
 }

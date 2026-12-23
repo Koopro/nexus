@@ -1,7 +1,7 @@
 {
   "storage": {
     "title": "Speicher",
-    "subtitle": "Docker-Belegung auf Abruf",
+    "subtitle": "Platz, Zustand der Platten und Docker-Belegung",
     "views": "Speicheransicht",
     "mounts": "Datenträger",
     "docker": "Docker-Belegung",
@@ -38,6 +38,49 @@
       "critical": "{n} Datenträger ist fast voll | {n} Datenträger sind fast voll",
       "none": "Keine Speicherdaten"
     },
-    "count": "{n} Datenträger | {n} Datenträger"
+    "count": "{n} Datenträger | {n} Datenträger",
+    "health": {
+      "tab": "Zustand",
+      "failing": "{n} Platte braucht jetzt Aufmerksamkeit | {n} Platten brauchen jetzt Aufmerksamkeit",
+      "warning": "{n} Platte zeigt Verschleiß | {n} Platten zeigen Verschleiß",
+      "ok": "Alle Platten sind gesund",
+      "none": "Noch keine Werte",
+      "hours": "lief {when}",
+      "years": "{n} Jahre",
+      "asleep": "schläft, Werte von vorher",
+      "missing": "Auf {names} fehlen SMART-Werte",
+      "missingHint": "Installiere dort das Paket smartmontools, zum Beispiel mit: sudo apt install smartmontools",
+      "unreachable": "Keine Antwort von {names}",
+      "note": "Wird beim Öffnen dieser Seite gelesen, höchstens alle 15 Minuten. Schlafende Platten werden nicht geweckt. Der Alert „Zustand der Platten“ sagt dir, wenn sich etwas ändert.",
+      "status": {
+        "ok": "Gesund",
+        "warning": "Verschleiß",
+        "failing": "Fällt aus",
+        "unknown": "Unbekannt"
+      },
+      "reason": {
+        "smart_failed": "Die Platte meldet selbst, dass sie ausfällt. Sichere deine Daten jetzt.",
+        "reallocated": "{n} defekter Sektor wurde ersetzt | {n} defekte Sektoren wurden ersetzt",
+        "pending": "{n} Sektor war nicht lesbar | {n} Sektoren waren nicht lesbar",
+        "uncorrectable": "{n} Sektor ist nicht reparierbar | {n} Sektoren sind nicht reparierbar",
+        "nvme_critical": "Die SSD meldet ein kritisches Problem. Sichere deine Daten jetzt.",
+        "spare": "Nur noch {n} % der Reserveblöcke übrig",
+        "worn": "{n} % der erwarteten Lebensdauer verbraucht",
+        "media_errors": "{n} Lese- oder Schreibfehler bisher | {n} Lese- oder Schreibfehler bisher",
+        "unreadable": "Keine SMART-Werte, zum Beispiel wegen eines USB-Adapters oder einer virtuellen Platte",
+        "raid_failed": "{n} Platte darin ist ausgefallen | {n} Platten darin sind ausgefallen",
+        "raid_degraded": "{n} Platte fehlt. Ersetze sie bald. | {n} Platten fehlen. Ersetze sie bald.",
+        "raid_rebuilding": "Wird wiederhergestellt, {n} % fertig",
+        "raid_inactive": "Das RAID läuft nicht",
+        "pool_degraded": "Der Pool läuft ohne volle Ausfallsicherheit",
+        "pool_faulted": "Der Pool ist nicht verfügbar"
+      },
+      "asleepNew": "schläft, noch nicht gelesen"
+    },
+    "trend": {
+      "change": "{bytes} in {n} Tag | {bytes} in {n} Tagen",
+      "steady": "Kaum Änderung in {n} Tag | Kaum Änderung in {n} Tagen",
+      "full": "voll in etwa {n} Tag | voll in etwa {n} Tagen"
+    }
   }
 }

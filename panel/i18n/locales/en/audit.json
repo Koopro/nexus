@@ -25,7 +25,9 @@
       "user_sign_out": "Signed out everywhere:",
       "setup_admin_created": "Set up Nexus",
       "shell": "Opened host shell",
-      "exec": "Opened container console"
+      "exec": "Opened container console",
+      "key_create": "Made API key",
+      "key_delete": "Deleted API key"
     },
     "verbs": {
       "delete": "Delete",
